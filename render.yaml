@@ -1,0 +1,18 @@
+# Render Blueprint — 《빅게임》 무료 웹 배포
+# 단일 Web Service(무료 plan) + gunicorn 1 worker / 8 threads.
+# ※ SQLite 파일과 메모리 _EMOTES 버퍼를 한 프로세스가 함께 쓰므로 workers 는 반드시 1 을 유지한다.
+services:
+  - type: web
+    name: biggame-web
+    runtime: python
+    plan: free
+    region: singapore
+    branch: main
+    buildCommand: pip install -r requirements.txt
+    startCommand: gunicorn app:app --bind 0.0.0.0:$PORT --workers 1 --threads 8 --timeout 60
+    healthCheckPath: /healthz
+    autoDeploy: true
+    envVars:
+      - key: PYTHON_VERSION
+        value: "3.12.6"
+      # DATA_DIR 를 비워 두면 app.py 가 자기 폴더에 neon_board.db 를 만든다 (무료 인스턴스는 임시 디스크)

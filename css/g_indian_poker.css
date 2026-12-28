@@ -1,0 +1,706 @@
+/* 미니멀 테이블 — 인디언 포커 기본 (css/g_indian_poker.css)
+   담당: .ip-* / .tt-ip (v1.5 1인칭 3D 테이블 · 카드 · 칩 · 상대 좌석).
+   ※ v1.7.1 이후 UI 개편은 css/g_indian_poker_ui.css (바로 다음 로드) */
+/* ---------------- 인디언 포커 ---------------- */
+.ip-wrap { display: flex; flex-direction: column; gap: 10px; flex: 1; }
+.ip-top { display: flex; gap: 6px; justify-content: center; flex-wrap: wrap; }
+.ip-chip {
+  display: inline-flex; align-items: baseline; gap: 4px; padding: 4px 12px; border-radius: 999px;
+  border: 1px solid var(--line); background: var(--card); font-size: 11.5px; color: var(--muted);
+  box-shadow: var(--shadow), inset 0 1px 0 var(--rim); white-space: nowrap;
+}
+.ip-chip b { font-family: var(--font-num); font-size: 17px; color: var(--ink); }
+.ip-pot {
+  display: inline-flex; align-items: center; gap: 6px; padding: 3px 12px 3px 8px; border-radius: 999px;
+  border: 1px solid var(--amber); background: var(--amber-soft); box-shadow: var(--shadow);
+}
+.ip-cchip {
+  position: absolute; left: 2px; bottom: calc(var(--i, 0) * 3px); width: 20px; height: 20px; border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #FDE68A, #D97706 58%, #92400E 100%);
+  border: 2px dashed rgba(255, 255, 255, 0.7); box-shadow: 0 2px 3px rgba(0, 0, 0, 0.25);
+}
+.ip-seat {
+  padding: 10px; border-radius: 14px; border: 1px solid var(--line);
+  background: linear-gradient(165deg, var(--card), var(--card-2));
+  box-shadow: var(--shadow), inset 0 1px 0 var(--rim);
+  transition: border-color 0.18s ease, opacity 0.2s ease, transform 0.18s ease;
+  min-width: 0;
+}
+.ip-seat.turn { border-color: var(--amber); box-shadow: 0 0 0 2px var(--amber-soft), var(--shadow); }
+.ip-seat.me { border-color: var(--line-strong); }
+.ip-seat.folded { opacity: 0.55; }
+.ip-seat.out { opacity: 0.4; }
+.ip-coin { color: var(--amber); font-size: 9px; }
+.ip-card {
+  width: 44px; height: 62px; border-radius: 8px; border: 1px solid var(--paper-line);
+  background: linear-gradient(160deg, #FFFFFF 0%, var(--paper) 55%, #EDE6D6 100%);
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px;
+  box-shadow: 0 3px 0 var(--paper-line), 0 6px 10px var(--shade); font-family: var(--font-num); flex: none;
+}
+.ip-card.red { color: #C81E1E; }
+.ip-card.black { color: #111827; }
+.ip-card .ip-rank { font-weight: 700; font-size: 24px; line-height: 1; }
+.ip-card .ip-suit { font-size: 16px; line-height: 1; }
+.ip-card.back {
+  background: repeating-linear-gradient(135deg, rgba(255, 255, 255, 0.13) 0 2px, transparent 2px 7px), linear-gradient(160deg, #3B4254, #1E2430);
+  border-color: #454E63; color: #D7DCE8; gap: 1px;
+}
+.ip-back-lbl { font-size: 8px; font-family: var(--font-ui); letter-spacing: -0.3px; opacity: 0.85; }
+.ip-card.reveal { animation: ipFlip 0.38s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+@keyframes ipFlip { from { transform: rotateY(70deg) scale(0.9); opacity: 0.4; } to { transform: none; opacity: 1; } }
+.ip-ctrl { display: flex; flex-direction: column; gap: 8px; }
+.ip-btns { display: flex; gap: 8px; }
+.ip-btns .btn { flex: 1; min-height: 52px; font-size: 16px; }
+.ip-raise-btn { min-height: 44px; font-family: var(--font-num); font-size: 15px; }
+.ip-raise-btn.allin { color: var(--red); border-color: var(--red); background: var(--red-soft); }
+.ip-seat { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+@media (max-width: 380px) {
+.ip-seat { padding: 8px; }
+.ip-card { width: 38px; height: 54px; }
+.ip-card .ip-rank { font-size: 20px; }
+}
+
+/* --- 인디언 포커 (현재 구조 유지 + 한 화면 압축) --- */
+.ip-wrap { gap: 4px; flex: 1 1 auto; min-height: 0; }
+.ip-top { gap: 4px; }
+.ip-chip { padding: 2px 9px; font-size: 10.5px; gap: 3px; }
+.ip-chip b { font-size: 14px; }
+.ip-pot { padding: 2px 9px 2px 6px; }
+.ip-cchip { width: 16px; height: 16px; bottom: calc(var(--i, 0) * 2.5px); }
+.ip-seat { padding: 5px 6px; border-radius: 10px; }
+.ip-card { width: 34px; height: 46px; border-radius: 6px; }
+.ip-card .ip-rank { font-size: 19px; }
+.ip-card .ip-suit { font-size: 12px; }
+.ip-back-lbl { font-size: 7px; }
+.ip-ctrl { gap: 4px; }
+.ip-btns { gap: 5px; }
+.ip-btns .btn { min-height: 44px; font-size: 14px; padding: 0 8px; }
+.ip-raise-btn { min-height: 38px; font-size: 12.5px; padding: 0 9px; }
+@media (max-width: 380px) {
+.ip-card { width: 31px; height: 42px; }
+.ip-card .ip-rank { font-size: 17px; }
+}
+
+/* ============================================================
+   v1.5 — 인디언 포커 1인칭 3D 테이블 (캐주얼 토이 3D)
+   파스텔 크림 원형 테이블 + 좌석별 파스텔 토이 캐릭터 + 이마 카드 + 청키 칩 스택
+   WebGL 없이 CSS 3D(perspective/rotateX)와 SVG 그라디언트만 사용
+   ============================================================ */
+.ip-fp {
+  --ip-ink: #5B4635;
+  --ip-sub: #92785C;
+  --ip-plate-bg: #FFF9EC;
+  --ip-plate-bd: #E8D2AE;
+  --ip-card-bg: #FFFEFA;
+  --ip-chip-bg: #FFF9EC;
+  --ip-chip-bd: #E8D2AE;
+  gap: 3px; flex: 1 1 auto; min-height: 0; overflow: hidden; position: relative;
+}
+html[data-mood="sunset"] .ip-fp {
+  --ip-ink: #4B3626; --ip-sub: #7D6047; --ip-plate-bg: #FCEED8; --ip-plate-bd: #E2BF92;
+  --ip-card-bg: #FFF8EC; --ip-chip-bg: #FCEED8; --ip-chip-bd: #E2BF92;
+}
+html[data-mood="night"] .ip-fp {
+  --ip-ink: #F0E9DB; --ip-sub: #B7AB9C; --ip-plate-bg: #35324C; --ip-plate-bd: #56516F;
+  --ip-card-bg: #F8F3E9; --ip-chip-bg: #35324C; --ip-chip-bd: #56516F;
+}
+
+/* 상단 슬림 정보 */
+.ip-fp .ip-top { flex: 0 0 auto; gap: 4px; justify-content: center; }
+.ip-fp .ip-chip {
+  padding: 1px 9px; border-radius: 999px; border: 1.5px solid var(--ip-chip-bd);
+  background: var(--ip-chip-bg); color: var(--ip-sub); font-size: 10px; box-shadow: 0 2px 0 rgba(140,105,60,.16);
+}
+.ip-fp .ip-chip b { font-size: 13px; color: var(--ip-ink); }
+.ip-fp .ip-chip-pot { border-color: #F0B37E; }
+html[data-mood="night"] .ip-fp .ip-chip-pot { border-color: #C78A54; }
+
+/* 스테이지: 1인칭 원근 */
+.ip-fp .ip-stage {
+  position: relative; flex: 1 1 auto; min-height: 0; width: 100%;
+  perspective: 720px; perspective-origin: 50% 22%;
+  overflow: hidden; border-radius: 18px;
+}
+.ip-fp .ip-scene { position: absolute; inset: 0; transform-style: preserve-3d; }
+.ip-fp .ip-table {
+  position: absolute; left: 50%; bottom: -24%; width: 152%; height: 94%;
+  transform: translateX(-50%) rotateX(56deg); transform-origin: 50% 100%;
+  border-radius: 50%; pointer-events: none;
+  background: radial-gradient(ellipse at 50% 26%, #FFFAF0 0%, #FBF0DA 40%, #F1DFBE 72%, #E4CBA2 100%);
+  border: 5px solid #E6CFA7;
+  box-shadow: inset 0 10px 22px rgba(255,255,255,.7), inset 0 -18px 28px rgba(160,120,70,.20), 0 24px 34px rgba(110,80,40,.22);
+}
+.ip-fp .ip-table-inner { position: absolute; inset: 6%; border-radius: 50%; border: 2px dashed rgba(190,150,96,.32); }
+html[data-mood="sunset"] .ip-fp .ip-table {
+  background: radial-gradient(ellipse at 50% 26%, #FFF1DC 0%, #F6DFC0 42%, #E8C79B 74%, #D5AC7A 100%);
+  border-color: #D8B183;
+}
+html[data-mood="night"] .ip-fp .ip-table {
+  background: radial-gradient(ellipse at 50% 26%, #4A4568 0%, #3A3657 42%, #2D2A46 74%, #232036 100%);
+  border-color: #514C72;
+  box-shadow: inset 0 10px 22px rgba(255,255,255,.08), inset 0 -18px 28px rgba(0,0,0,.3), 0 24px 34px rgba(0,0,0,.4);
+}
+html[data-mood="night"] .ip-fp .ip-table-inner { border-color: rgba(200,180,255,.14); }
+
+/* 상대 좌석 (맞은편·좌·우) */
+.ip-fp .ip-opp {
+  position: absolute; display: flex; flex-direction: column; align-items: center; gap: 2px;
+  width: 116px; margin-left: -58px; padding: 0; border: 0; background: transparent; box-shadow: none; border-radius: 0;
+  z-index: 3; transition: opacity .25s ease;
+}
+.ip-fp .ip-pos-center { left: 50%; top: 6%; }
+.ip-fp .ip-pos-left { left: 19%; top: 10%; }
+.ip-fp .ip-pos-right { left: 81%; top: 10%; }
+.ip-cnt-4 .ip-pos-center { top: 10px; }
+.ip-cnt-4 .ip-pos-left, .ip-cnt-4 .ip-pos-right { top: 12%; }
+.ip-cnt-3 .ip-pos-left { left: 21%; }
+.ip-cnt-3 .ip-pos-right { left: 79%; }
+.ip-fp .ip-figure { position: relative; width: 94px; height: 98px; }
+.ip-fp .ip-bust { width: 94px; height: 98px; }
+.ip-fp .ip-opp.turn .ip-figure { animation: ipBob 1.7s ease-in-out infinite; }
+@keyframes ipBob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-3px); } }
+.ip-fp .ip-opp.folded .ip-figure { opacity: .42; filter: grayscale(.4); transform: translateY(5px) scale(.94); }
+.ip-fp .ip-opp.folded .ip-plate { opacity: .88; }
+.ip-fp .ip-opp.out { opacity: .5; }
+
+/* 이마에 붙은 정면 카드 */
+.ip-fp .ip-card.ip-fhead {
+  position: absolute; left: 50%; top: -10px; width: 46px; height: 62px; margin-left: -23px;
+  border-radius: 8px; background: var(--ip-card-bg); border: 2px solid #FFFFFF;
+  box-shadow: 0 5px 10px rgba(110,80,40,.28), inset 0 0 0 1px rgba(200,180,150,.28);
+  display: flex; align-items: center; justify-content: center; z-index: 4;
+  transition: transform .45s ease, opacity .45s ease;
+}
+.ip-fp .ip-tilt-left { transform: rotate(-7deg); }
+.ip-fp .ip-tilt-center { transform: rotate(1.5deg); }
+.ip-fp .ip-tilt-right { transform: rotate(7deg); }
+.ip-fp .ip-card.ip-fhead .ip-rank {
+  position: static; font-family: var(--font-head); font-weight: 800; font-size: 33px; line-height: 1; letter-spacing: -1px;
+}
+.ip-fp .ip-card.ip-fhead .ip-suit { position: absolute; top: 3px; left: 5px; font-size: 13px; line-height: 1; }
+.ip-fp .ip-card.ip-fhead .ip-suit-br { position: absolute; bottom: 3px; right: 5px; font-size: 13px; line-height: 1; transform: rotate(180deg); }
+.ip-fp .ip-card.red { color: #E0564F; }
+.ip-fp .ip-card.black { color: #3C7AD9; }
+.ip-fp .ip-opp.folded .ip-card.ip-fhead { transform: translateY(18px) rotate(-18deg) scale(.86); opacity: .5; }
+.ip-fp .ip-opp.folded.ip-pos-right .ip-card.ip-fhead { transform: translateY(18px) rotate(18deg) scale(.86); }
+
+/* 내 숨겨진 카드 (별·파스텔 패턴) / 쇼다운 플립 */
+.ip-fp .ip-card.ip-back-toy {
+  position: relative; color: #FFFFFF; overflow: hidden;
+  background:
+    radial-gradient(circle at 24% 22%, rgba(255,255,255,.9) 0 7%, transparent 8%),
+    radial-gradient(circle at 78% 74%, rgba(255,255,255,.75) 0 5%, transparent 6%),
+    linear-gradient(155deg, #C9C2F7 0%, #F3B7CC 52%, #F8DFA0 100%);
+  border: 2px solid #FFFFFF;
+  box-shadow: 0 4px 0 #E7D6E8, 0 8px 12px rgba(110,80,40,.22);
+}
+.ip-fp .ip-card.ip-back-toy::before { content: ""; position: absolute; inset: 4px; border-radius: 6px; border: 1.5px solid rgba(255,255,255,.78); }
+.ip-fp .ip-back-star { font-size: 22px; line-height: 1; color: #FFF7D6; text-shadow: 0 1px 2px rgba(160,110,90,.45); }
+.ip-fp .ip-back-lbl { position: absolute; left: 0; right: 0; bottom: 4px; text-align: center; font-family: var(--font-head); font-size: 7.5px; font-weight: 800; letter-spacing: .3px; color: #7A5E86; }
+.ip-fp .ip-flip { animation: ipFlipIn .6s cubic-bezier(.2,.8,.25,1.1) both; }
+@keyframes ipFlipIn {
+  0% { transform: rotateY(90deg) scale(.94); opacity: .2; }
+  60% { transform: rotateY(-10deg) scale(1.04); opacity: 1; }
+  100% { transform: rotateY(0) scale(1); opacity: 1; }
+}
+
+/* 내 자리 (화면 아래, 1인칭 시선 아래) */
+.ip-fp .ip-me {
+  position: absolute; left: 50%; bottom: 0; transform: translateX(-50%);
+  display: flex; flex-direction: column; align-items: center; gap: 1px;
+  padding: 0; border: 0; background: transparent; box-shadow: none; border-radius: 0; width: auto; z-index: 5;
+}
+.ip-fp .ip-mycard { width: 54px; height: 74px; display: grid; place-items: center; filter: drop-shadow(0 6px 6px rgba(110,80,40,.22)); }
+.ip-fp .ip-mycard .ip-card { width: 54px; height: 74px; border-radius: 9px; }
+.ip-fp .ip-mycard .ip-card .ip-rank { position: static; font-family: var(--font-head); font-weight: 800; font-size: 34px; line-height: 1; }
+.ip-fp .ip-mycard .ip-card .ip-suit { position: absolute; top: 3px; left: 5px; font-size: 13px; line-height: 1; }
+.ip-fp .ip-mycard .ip-card .ip-suit-br { position: absolute; bottom: 3px; right: 5px; font-size: 13px; line-height: 1; transform: rotate(180deg); }
+.ip-fp .ip-me.folded .ip-mycard { opacity: .45; }
+.ip-fp .ip-me-row { display: flex; align-items: center; gap: 4px; }
+
+/* 이름표: 실제 닉네임/아이디 + 칩 + 상태 배지 (좌석 색으로 식별) */
+.ip-fp .ip-plate {
+  display: inline-flex; align-items: center; gap: 4px;
+  padding: 2px 8px 2px 5px; border-radius: 999px;
+  background: var(--ip-plate-bg); border: 2px solid var(--pcd, var(--ip-plate-bd));
+  box-shadow: 0 2px 0 rgba(140,105,60,.2), 0 4px 8px rgba(110,80,40,.12);
+  max-width: 122px; min-width: 0; position: relative; z-index: 4;
+}
+.ip-fp .ip-pdot { width: 9px; height: 9px; border-radius: 50%; flex: none; background: var(--pc); box-shadow: 0 0 0 2px #FFFFFF, 0 1px 2px rgba(0,0,0,.18); }
+.ip-fp .ip-pname { font-family: var(--font-head); font-weight: 800; font-size: 11px; color: var(--ip-ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 78px; }
+.ip-fp .ip-pchips { font-size: 9px; color: var(--ip-sub); white-space: nowrap; display: flex; align-items: center; gap: 2px; }
+.ip-fp .ip-pchips b { font-family: var(--font-num); font-size: 12px; font-weight: 700; color: var(--ip-ink); }
+.ip-fp .ip-coin { color: #E9B24A; font-size: 8px; }
+.ip-fp .ip-badge {
+  flex: none; padding: 1px 6px; border-radius: 999px;
+  font-family: var(--font-head); font-weight: 800; font-size: 9px; line-height: 1.35; white-space: nowrap;
+  border: 1.5px solid var(--ip-plate-bd); background: var(--ip-plate-bg); color: var(--ip-ink);
+  box-shadow: 0 1px 0 rgba(140,105,60,.18);
+}
+.ip-fp .ip-badge.turn { background: #F6DE8E; color: #5A4211; border-color: #E2BC52; }
+.ip-fp .ip-badge.call { background: #BDEBDD; color: #17604E; border-color: #79CCB2; }
+.ip-fp .ip-badge.raise { background: #FBD3A6; color: #7B440D; border-color: #F0AE6E; }
+.ip-fp .ip-badge.allin { background: #F9B9B9; color: #8A1F1F; border-color: #EE8B8B; }
+.ip-fp .ip-badge.fold, .ip-fp .ip-badge.bet, .ip-fp .ip-badge.out { background: #E7E2DA; color: #6F6355; border-color: #CBC2B5; }
+html[data-mood="night"] .ip-fp .ip-badge.turn { color: #3A2B08; }
+html[data-mood="night"] .ip-fp .ip-badge.call { color: #0E3F33; }
+html[data-mood="night"] .ip-fp .ip-badge.raise { color: #5A3008; }
+html[data-mood="night"] .ip-fp .ip-badge.allin { color: #6A1616; }
+
+/* 중앙 청키 파스텔 칩 스택 + POT */
+.ip-fp .ip-center-pot {
+  position: absolute; left: 50%; top: 46%; transform: translateX(-50%);
+  display: flex; flex-direction: column; align-items: center; gap: 4px; z-index: 3;
+}
+.ip-fp .ip-pot-stacks { display: flex; align-items: flex-end; gap: 4px; }
+.ip-fp .ip-pot-stack { display: flex; flex-direction: column-reverse; align-items: center; }
+.ip-fp .ip-pot-stack.tall { margin-bottom: 5px; }
+.ip-fp .ip-pot-stack .ip-cchip {
+  position: relative; left: auto; bottom: auto; display: block;
+  width: 30px; height: 12px; border-radius: 50%;
+  border: 2.5px solid #FFFDF8; box-shadow: 0 2px 0 rgba(110,80,40,.2);
+}
+.ip-fp .ip-pot-stack .ip-cchip + .ip-cchip { margin-top: -5px; }
+.ip-fp .ip-pot-stack .ip-cchip.coral { background: radial-gradient(ellipse at 50% 35%, #FFD9D2 0%, #F59E9E 55%, #E27F82 100%); }
+.ip-fp .ip-pot-stack .ip-cchip.mint { background: radial-gradient(ellipse at 50% 35%, #D8F6EC 0%, #9FE0C8 55%, #6FC2A6 100%); }
+.ip-fp .ip-pot-stack .ip-cchip.lavender { background: radial-gradient(ellipse at 50% 35%, #E6E3FC 0%, #B9B4F0 55%, #8F88D8 100%); }
+.ip-fp .ip-pot-stack .ip-cchip.butter { background: radial-gradient(ellipse at 50% 35%, #FDF3CF 0%, #F6DE8E 55%, #DCBB5A 100%); }
+.ip-fp .ip-pot-label {
+  display: inline-flex; align-items: baseline; gap: 4px; padding: 2px 10px; border-radius: 999px;
+  background: var(--ip-plate-bg); border: 2px solid var(--ip-plate-bd);
+  box-shadow: 0 2px 0 rgba(140,105,60,.18); font-family: var(--font-head);
+}
+.ip-fp .ip-pot-label b { font-family: var(--font-num); font-size: 15px; color: var(--ip-ink); }
+
+/* 베팅 칩이 좌석에서 중앙으로 날아가는 연출 */
+.ip-fp .ip-fly { position: absolute; left: 50%; top: 24%; width: 0; height: 0; z-index: 6; pointer-events: none; }
+.ip-fp .ip-fly-chip {
+  position: absolute; left: -10px; top: -5px; width: 20px; height: 9px; border-radius: 50%;
+  border: 2px solid #FFFDF8; box-shadow: 0 1px 2px rgba(110,80,40,.3);
+  animation: ipFly .62s cubic-bezier(.3,.7,.4,1) var(--fd, 0s) forwards; opacity: 0;
+}
+.ip-fp .ip-fly-chip.coral { background: #F59E9E; }
+.ip-fp .ip-fly-chip.mint { background: #9FE0C8; }
+.ip-fp .ip-fly-chip.lavender { background: #B9B4F0; }
+.ip-fp .ip-pos-left .ip-fly-chip { --fx: 86px; --fy: 104px; }
+.ip-fp .ip-pos-center .ip-fly-chip { --fx: 0px; --fy: 124px; }
+.ip-fp .ip-pos-right .ip-fly-chip { --fx: -86px; --fy: 104px; }
+@keyframes ipFly {
+  0% { transform: translate(0, 0) scale(.7); opacity: 0; }
+  15% { opacity: 1; transform: translate(calc(var(--fx) * .15), calc(var(--fy) * .15 - 14px)) scale(1.05); }
+  100% { transform: translate(var(--fx), var(--fy)) scale(.85); opacity: 0; }
+}
+
+/* 결과 / 안내 한 줄 */
+/* 하단 조작 바: 쿠션형 알약 버튼 한 줄 */
+.ip-fp .ip-ctrl { flex: 0 0 auto; gap: 3px; }
+.ip-fp .ip-btns { gap: 5px; }
+.ip-fp .ip-btn {
+  flex: 1 1 0; min-width: 0; min-height: 46px; padding: 3px 4px 10px; border-radius: 16px;
+  border: 2px solid rgba(255,255,255,.88);
+  font-family: var(--font-head); font-weight: 800; font-size: 13.5px; color: #FFFFFF;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0;
+  position: relative; white-space: nowrap; text-shadow: 0 1px 1px rgba(0,0,0,.18);
+  box-shadow: 0 4px 0 rgba(110,80,40,.25), 0 6px 10px rgba(110,80,40,.15), inset 0 2px 0 rgba(255,255,255,.5);
+  transition: transform .08s ease, box-shadow .08s ease;
+}
+.ip-fp .ip-btn::after {
+  content: attr(data-en); display: block;
+  font-family: var(--font-num); font-size: 8px; font-weight: 700; letter-spacing: .6px; opacity: .85; margin-top: 1px;
+}
+.ip-fp .ip-btn:active:not(:disabled) { transform: translateY(2px); box-shadow: 0 2px 0 rgba(110,80,40,.25), 0 3px 6px rgba(110,80,40,.15), inset 0 2px 0 rgba(255,255,255,.5); }
+.ip-fp .ip-btn:disabled { opacity: .45; }
+.ip-fp .ip-btn-fold { background: linear-gradient(180deg, #F9A3A3, #EE7C7C); }
+.ip-fp .ip-btn-check { background: linear-gradient(180deg, #8EC5F5, #5C9DE4); }
+.ip-fp .ip-btn-call { background: linear-gradient(180deg, #8EDFCB, #4FBBA1); }
+.ip-fp .ip-btn-raise { background: linear-gradient(180deg, #F8C471, #EAA33F); }
+@media (max-width: 380px) {
+.ip-fp .ip-opp { width: 106px; margin-left: -53px; }
+.ip-fp .ip-figure, .ip-fp .ip-bust { width: 86px; height: 90px; }
+.ip-fp .ip-card.ip-fhead { width: 42px; height: 56px; margin-left: -21px; }
+.ip-fp .ip-card.ip-fhead .ip-rank { font-size: 29px; }
+.ip-fp .ip-pname { font-size: 10px; max-width: 68px; }
+.ip-fp .ip-btn { font-size: 12.5px; min-height: 44px; }
+.ip-fp .ip-mycard, .ip-fp .ip-mycard .ip-card { width: 48px; height: 66px; }
+}
+@media (max-height: 700px) {
+.ip-fp .ip-table { bottom: -28%; height: 98%; }
+.ip-fp .ip-pos-center { top: 3%; }
+.ip-fp .ip-pos-left, .ip-fp .ip-pos-right { top: 8%; }
+.ip-cnt-4 .ip-pos-center { top: 6px; }
+.ip-cnt-4 .ip-pos-left, .ip-cnt-4 .ip-pos-right { top: 9%; }
+.ip-fp .ip-figure, .ip-fp .ip-bust { width: 82px; height: 86px; }
+.ip-fp .ip-card.ip-fhead { width: 40px; height: 54px; margin-left: -20px; }
+.ip-fp .ip-card.ip-fhead .ip-rank { font-size: 28px; }
+.ip-fp .ip-center-pot { top: 42%; }
+.ip-fp .ip-mycard, .ip-fp .ip-mycard .ip-card { width: 46px; height: 62px; }
+}
+@media (prefers-reduced-motion: reduce) {
+.ip-fp .ip-opp.turn .ip-figure, .ip-fp .ip-flip, .ip-fp .ip-fly-chip { animation: none !important; }
+}
+.tt-top .ip-chip {
+  padding: 1px 9px; border-radius: 999px; border: 1.5px solid var(--tt-chip-bd); background: var(--tt-chip-bg);
+  color: var(--tt-sub); font-size: 10px; display: inline-flex; align-items: baseline; gap: 3px;
+  box-shadow: 0 2px 0 rgba(140,105,60,.14);
+}
+.tt-top .ip-chip b { font-family: var(--font-num); font-size: 13px; color: var(--tt-ink); }
+
+/* 인디언 포커: 말풍선 · 피드 */
+.ip-fp .ip-opp .tt-bubble { position: absolute; top: 56px; left: 0; right: 0; margin: 0 auto; z-index: 8; font-size: 10.5px; padding: 2px 8px 3px; }
+.ip-fp .ip-me-row .tt-bubble { font-size: 10px; padding: 1px 8px 2px; }
+.ip-fp .ip-feed { flex: 0 0 auto; display: flex; align-items: center; justify-content: center; gap: 2px; min-height: 14px; font-size: 10px; color: var(--ip-sub); white-space: nowrap; overflow: hidden; }
+.ip-btn {
+  touch-action: manipulation; -webkit-tap-highlight-color: transparent;
+  transition: transform .14s cubic-bezier(.22,1,.36,1), opacity .14s ease, background-color .18s ease, border-color .18s ease, color .18s ease;
+}
+.ip-btn:active:not(:disabled) {
+  transform: scale(0.96);
+}
+.ip-btn { will-change: auto; }
+@media (prefers-reduced-motion: reduce) {
+.ip-fp .ip-opp.turn .ip-figure, .ip-fp .ip-flip, .ip-fp .ip-fly-chip {
+    animation: none !important; transition: none !important;
+  }
+.ip-btn:active:not(:disabled) { transform: none; }
+}
+
+/* ---------- 6) 인디언 포커 v1.5: 확대 · 폴드 중앙 알림 · 새 판 딜링 연출 ---------- */
+.ip-fp .ip-figure, .ip-fp .ip-bust { width: 102px; height: 106px; }
+.ip-fp .ip-opp { width: 124px; margin-left: -62px; }
+.ip-fp .ip-card.ip-fhead { width: 52px; height: 70px; margin-left: -26px; top: -12px; border-radius: 9px; }
+.ip-fp .ip-card.ip-fhead .ip-rank { font-size: 38px; }
+.ip-fp .ip-card.ip-fhead .ip-suit, .ip-fp .ip-card.ip-fhead .ip-suit-br { font-size: 14px; }
+.ip-fp .ip-plate { max-width: 132px; padding: 2px 9px 2px 5px; }
+.ip-fp .ip-pname { font-size: 12px; max-width: 84px; }
+.ip-fp .ip-pchips { font-size: 10px; }
+.ip-fp .ip-pchips b { font-size: 13px; }
+.ip-fp .ip-pot-stack .ip-cchip { width: 34px; height: 14px; }
+.ip-fp .ip-pot-label b { font-size: 17px; }
+.ip-fp .ip-mycard, .ip-fp .ip-mycard .ip-card { width: 58px; height: 80px; }
+.ip-fp .ip-mycard .ip-card .ip-rank { font-size: 38px; }
+.ip-fp .ip-opp .tt-bubble { top: 58px; font-size: 11px; padding: 2px 8px 3px; }
+.ip-fp .ip-me-row .tt-bubble { font-size: 11px; }
+.ip-fp .ip-opp .ip-think { position: absolute; top: 60px; left: 0; right: 0; margin: 0 auto; width: max-content; }
+.ip-fp .ip-opp.turn .ip-think { top: 60px; }
+.ip-fp .ip-btns .ip-btn { min-height: 48px; font-size: 14px; }
+
+/* 폴드 중앙 알림 (짧게: ○○ 폴드) */
+.ip-fp .ip-fold-notice {
+  position: absolute; left: 50%; top: 36%; transform: translateX(-50%); z-index: 8;
+  padding: 6px 16px 7px; border-radius: 999px; white-space: nowrap;
+  background: #FFF6E6; border: 2px solid #E8B04A; color: #6B4A06;
+  font-family: var(--font-head); font-weight: 800; font-size: 15px;
+  box-shadow: 0 4px 0 rgba(140,105,60,.22), 0 8px 14px rgba(110,80,40,.24);
+  animation: ttBubbleIn .24s cubic-bezier(.22,1.35,.36,1) both;
+}
+html[data-mood="night"] .ip-fp .ip-fold-notice { background: #3F3B5A; border-color: #C78A54; color: #F6DE8E; }
+
+/* 새 판 딜링 연출 (덱에서 카드를 다시 나눠 준다) */
+.ip-fp .ip-deal { position: absolute; left: 50%; top: 44%; width: 0; height: 0; z-index: 9; pointer-events: none; }
+.ip-fp .ip-deal-card {
+  position: absolute; left: -15px; top: -21px; width: 30px; height: 42px; border-radius: 6px;
+  background: linear-gradient(155deg, #C9C2F7 0%, #F3B7CC 52%, #F8DFA0 100%);
+  border: 2px solid #FFFFFF; box-shadow: 0 4px 8px rgba(110,80,40,.26);
+  animation: ipDealFly .72s cubic-bezier(.22,1,.36,1) var(--dd, 0s) both;
+}
+.ip-fp .ip-deal-lbl { position: absolute; left: -12px; top: -12px; font-size: 22px; animation: ttThinkBob 1s ease-in-out infinite; }
+@keyframes ipDealFly {
+  0% { transform: translate(0px, 26px) scale(.45) rotate(0deg); opacity: 0; }
+  22% { opacity: 1; }
+  80% { opacity: 1; }
+  100% { transform: translate(var(--dr, 0px), -70px) scale(1) rotate(-12deg); opacity: 0; }
+}
+.ip-fp .ip-pending { position: absolute; left: 50%; top: 36%; transform: translateX(-50%); z-index: 8; }
+.ip-fp .ip-pending .tt-think { padding: 4px 12px; font-size: 14px; }
+
+/* 인디언 포커 2인전 대폭 확대 */
+.ip-fp.is-2p .ip-opp { width: 156px; margin-left: -78px; }
+.ip-fp.is-2p .ip-pos-center { top: 3%; }
+.ip-fp.is-2p .ip-pos-left { left: 20%; top: 8%; }
+.ip-fp.is-2p .ip-pos-right { left: 80%; top: 8%; }
+.ip-fp.is-2p .ip-figure, .ip-fp.is-2p .ip-bust { width: 130px; height: 136px; }
+.ip-fp.is-2p .ip-card.ip-fhead { width: 66px; height: 88px; margin-left: -33px; top: -16px; border-radius: 11px; }
+.ip-fp.is-2p .ip-card.ip-fhead .ip-rank { font-size: 48px; }
+.ip-fp.is-2p .ip-card.ip-fhead .ip-suit, .ip-fp.is-2p .ip-card.ip-fhead .ip-suit-br { font-size: 17px; }
+.ip-fp.is-2p .ip-plate { max-width: 168px; padding: 3px 11px 3px 6px; }
+.ip-fp.is-2p .ip-pname { font-size: 14px; max-width: 104px; }
+.ip-fp.is-2p .ip-pchips { font-size: 11.5px; }
+.ip-fp.is-2p .ip-pchips b { font-size: 16px; }
+.ip-fp.is-2p .ip-pdot { width: 11px; height: 11px; }
+.ip-fp.is-2p .ip-center-pot { top: 50%; }
+.ip-fp.is-2p .ip-pot-stack .ip-cchip { width: 40px; height: 16px; }
+.ip-fp.is-2p .ip-pot-label b { font-size: 20px; }
+.ip-fp.is-2p .ip-mycard, .ip-fp.is-2p .ip-mycard .ip-card { width: 72px; height: 98px; }
+.ip-fp.is-2p .ip-mycard .ip-card .ip-rank { font-size: 46px; }
+.ip-fp.is-2p .ip-opp .tt-bubble { top: 72px; font-size: 13px; padding: 3px 11px 4px; }
+.ip-fp.is-2p .ip-me-row .tt-bubble { font-size: 12.5px; }
+.ip-fp.is-2p .ip-opp .ip-think { top: 74px; }
+.ip-fp.is-2p .ip-fold-notice { font-size: 18px; padding: 8px 20px 9px; }
+.ip-fp.is-2p .ip-deal-card { width: 36px; height: 50px; left: -18px; top: -25px; }
+.ip-fp.is-2p .ip-fly-chip { width: 26px; height: 11px; }
+@media (prefers-reduced-motion: reduce) {
+.ip-fp .ip-fold-notice, .ip-fp .ip-deal-card, .ip-fp .ip-deal-lbl {
+    animation: none !important; transition: none !important;
+  }
+}
+
+/* 인디언 포커: 하단 원목 액션 버튼 (초안처럼 촉감 있는 쿠션형) */
+.ip-fp .ip-btn { border: 2.5px solid #F6E3C4; box-shadow: 0 4px 0 #A9713E, 0 7px 12px rgba(110,80,40,.22), inset 0 2px 0 rgba(255,255,255,.5); }
+.ip-fp .ip-btn-fold { background: linear-gradient(180deg, #F5A69A, #E07F70); }
+.ip-fp .ip-btn-check, .ip-fp .ip-btn-call { background: linear-gradient(180deg, #9EDFC6, #6DC3A5); }
+.ip-fp .ip-btn-raise { background: linear-gradient(180deg, #F4CE82, #E2AB4C); }
+
+/* ============================================================
+   v1.5.1 — 인디언 포커: A·J·Q·K·10 표시 · 조커 · "콜 +N 필요" 안내 ·
+   결과 확인 패널(내 카드 + 상대 카드 + 승패 + 칩 변동 + 카운트다운 / 다음 판)
+   ============================================================ */
+
+/* 두 글자 숫자(10) · 조커(★) 카드 글씨 크기 보정 */
+.ip-fp .ip-card.ip-fhead.ip-long .ip-rank { font-size: 30px; letter-spacing: -2px; }
+.ip-fp .ip-card.ip-fhead.ip-joker .ip-rank { font-size: 36px; }
+.ip-fp .ip-mycard .ip-card.ip-long .ip-rank { font-size: 30px; letter-spacing: -2px; }
+.ip-fp .ip-mycard .ip-card.ip-joker .ip-rank { font-size: 36px; }
+.ip-fp.is-2p .ip-card.ip-fhead.ip-long .ip-rank { font-size: 37px; letter-spacing: -2.5px; }
+.ip-fp.is-2p .ip-card.ip-fhead.ip-joker .ip-rank { font-size: 44px; }
+.ip-fp.is-2p .ip-mycard .ip-card.ip-long .ip-rank { font-size: 37px; letter-spacing: -2.5px; }
+.ip-fp.is-2p .ip-mycard .ip-card.ip-joker .ip-rank { font-size: 44px; }
+
+/* 상대 차례에 남은 콜 금액 안내 (레이즈 뒤에는 체크 불가) */
+.ip-fp .ip-need {
+  display: inline-block; margin-top: 1px; padding: 1px 8px; border-radius: 999px;
+  font-family: var(--font-head); font-weight: 800; font-size: 10px; line-height: 1.45; white-space: nowrap;
+  color: #8A3410; background: #FFE1B8; border: 1.5px solid #F2B16C;
+  box-shadow: 0 1px 0 rgba(140,105,60,.18);
+  animation: ipNeedPop .22s ease-out both;
+}
+html[data-mood="night"] .ip-fp .ip-need { color: #FFE7C4; background: #6A4A2A; border-color: #9A7248; }
+.ip-fp.is-2p .ip-need { font-size: 11.5px; padding: 2px 10px; }
+@keyframes ipNeedPop { 0% { transform: scale(.82); opacity: .3; } 100% { transform: scale(1); opacity: 1; } }
+
+/* 결과 확인 패널 */
+.ip-fp .ip-res-panel {
+  position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
+  width: min(94%, 336px); z-index: 10;
+  display: flex; flex-direction: column; align-items: center; gap: 5px;
+  padding: 10px 12px 11px; border-radius: 20px;
+  background: var(--ip-plate-bg); border: 2.5px solid var(--ip-plate-bd);
+  box-shadow: 0 10px 24px rgba(110,80,40,.30), 0 2px 0 rgba(140,105,60,.20);
+  animation: ipResIn .28s cubic-bezier(.22,1,.36,1) both;
+}
+@keyframes ipResIn {
+  0% { transform: translate(-50%, -46%) scale(.92); opacity: 0; }
+  100% { transform: translate(-50%, -50%) scale(1); opacity: 1; }
+}
+.ip-fp .ip-res-panel.win { border-color: #E9C25B; background: linear-gradient(180deg, #FFF9E6, #FBEFCC); }
+.ip-fp .ip-res-panel.lose { border-color: #D9C9BA; }
+html[data-mood="night"] .ip-fp .ip-res-panel.win { border-color: #C9A44A; background: linear-gradient(180deg, #4A4260, #3A3452); }
+html[data-mood="night"] .ip-fp .ip-res-panel.lose { border-color: #56516F; }
+.ip-fp .ip-res-title {
+  font-family: var(--font-head); font-weight: 800; font-size: 20px; line-height: 1.15;
+  color: var(--ip-ink); text-align: center; letter-spacing: -.3px;
+}
+.ip-fp .ip-res-panel.win .ip-res-title { color: #A0641A; }
+.ip-fp .ip-res-panel.lose .ip-res-title { color: #8A5A4A; }
+html[data-mood="night"] .ip-fp .ip-res-panel.win .ip-res-title { color: #FFE08A; }
+html[data-mood="night"] .ip-fp .ip-res-panel.lose .ip-res-title { color: #D9C6C0; }
+.ip-fp .ip-res-reason { font-size: 10.5px; color: var(--ip-sub); text-align: center; margin-top: -2px; }
+.ip-fp .ip-res-cards { display: flex; align-items: flex-end; justify-content: center; gap: 8px; flex-wrap: wrap; }
+.ip-fp .ip-res-cell { display: flex; flex-direction: column; align-items: center; gap: 2px; }
+.ip-fp .ip-res-cell.folded .ip-res-cardbox { opacity: .55; transform: scale(.94); }
+.ip-fp .ip-res-cardbox { width: 60px; height: 82px; display: grid; place-items: center; filter: drop-shadow(0 5px 5px rgba(110,80,40,.22)); }
+.ip-fp .ip-card.ip-res-face {
+  position: relative; width: 60px; height: 82px; border-radius: 10px;
+  background: var(--ip-card-bg); border: 2px solid #FFFFFF;
+  box-shadow: 0 3px 0 rgba(190,170,140,.55), 0 5px 10px rgba(110,80,40,.22), inset 0 0 0 1px rgba(200,180,150,.28);
+  display: flex; align-items: center; justify-content: center;
+}
+.ip-fp .ip-card.ip-res-face .ip-rank { position: static; font-family: var(--font-head); font-weight: 800; font-size: 34px; line-height: 1; letter-spacing: -1px; }
+.ip-fp .ip-card.ip-res-face.ip-long .ip-rank { font-size: 26px; letter-spacing: -2px; }
+.ip-fp .ip-card.ip-res-face.ip-joker .ip-rank { font-size: 33px; }
+.ip-fp .ip-card.ip-res-face .ip-suit { position: absolute; top: 3px; left: 5px; font-size: 12px; line-height: 1; }
+.ip-fp .ip-card.ip-res-face .ip-suit-br { position: absolute; bottom: 3px; right: 5px; font-size: 12px; line-height: 1; transform: rotate(180deg); }
+.ip-fp .ip-res-cell .ip-res-who { font-family: var(--font-head); font-weight: 800; font-size: 10px; color: var(--ip-sub); max-width: 82px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ip-fp .ip-res-cell.me .ip-res-who { color: var(--ip-ink); }
+.ip-fp .ip-res-deltas { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px; max-width: 100%; }
+.ip-fp .ip-res-delta {
+  display: inline-block; padding: 1px 7px; border-radius: 999px; font-size: 9.5px; font-weight: 700;
+  background: rgba(140,105,60,.10); color: var(--ip-sub); white-space: nowrap;
+}
+.ip-fp .ip-res-delta.plus { background: #DDF3E4; color: #1B6B3A; }
+.ip-fp .ip-res-delta.minus { background: #FBE1DE; color: #A33A33; }
+html[data-mood="night"] .ip-fp .ip-res-delta.plus { background: #2E4A3A; color: #9CE0B4; }
+html[data-mood="night"] .ip-fp .ip-res-delta.minus { background: #4A3038; color: #F2A8A0; }
+.ip-fp .ip-res-foot { display: flex; align-items: center; justify-content: center; gap: 8px; flex-wrap: wrap; margin-top: 1px; }
+.ip-fp .ip-cd { font-size: 11px; font-weight: 700; color: var(--ip-sub); white-space: nowrap; }
+.ip-fp .ip-next-btn {
+  min-height: 38px; padding: 0 16px; border-radius: 999px;
+  font-family: var(--font-head); font-weight: 800; font-size: 13.5px;
+  background: linear-gradient(180deg, #F4CE82, #E2AB4C); color: #4B3410;
+  border: 2px solid #F6E3C4; box-shadow: 0 3px 0 #A9713E, 0 5px 10px rgba(110,80,40,.2);
+}
+.ip-fp .ip-next-btn:active:not(:disabled) { transform: translateY(2px); box-shadow: 0 1px 0 #A9713E; }
+.ip-fp .ip-next-btn:disabled { opacity: .55; }
+@media (max-width: 380px) {
+.ip-fp .ip-res-panel { padding: 8px 10px 9px; gap: 4px; }
+.ip-fp .ip-res-title { font-size: 18px; }
+.ip-fp .ip-res-cardbox, .ip-fp .ip-card.ip-res-face { width: 52px; height: 72px; }
+.ip-fp .ip-card.ip-res-face .ip-rank { font-size: 30px; }
+.ip-fp .ip-card.ip-res-face.ip-long .ip-rank { font-size: 22px; }
+}
+@media (max-height: 700px) {
+.ip-fp .ip-res-panel { padding: 8px 10px 9px; gap: 3px; }
+.ip-fp .ip-res-title { font-size: 18px; }
+.ip-fp .ip-res-cardbox, .ip-fp .ip-card.ip-res-face { width: 50px; height: 68px; }
+.ip-fp .ip-card.ip-res-face .ip-rank { font-size: 28px; }
+.ip-fp .ip-card.ip-res-face.ip-long .ip-rank { font-size: 21px; }
+.ip-fp .ip-next-btn { min-height: 34px; font-size: 12.5px; }
+}
+
+/* ---------- 3) 인디언 포커: 공개 전 예고 카운트다운 패널 ---------- */
+.ip-fp .ip-reveal-cd {
+  position: absolute; left: 50%; top: 45%; transform: translate(-50%, -50%);
+  z-index: 11; width: min(88%, 300px);
+  display: flex; flex-direction: column; align-items: center; gap: 2px;
+  padding: 12px 16px 13px; border-radius: 22px;
+  background: linear-gradient(180deg, #FFF8E6, #FBEFD2);
+  border: 3px solid #E8B04A;
+  box-shadow: 0 12px 26px rgba(110,80,40,.32), 0 3px 0 rgba(160,120,70,.25);
+  animation: ipRcIn .26s cubic-bezier(.22,1,.36,1) both;
+  text-align: center;
+}
+html[data-mood="night"] .ip-fp .ip-reveal-cd { background: linear-gradient(180deg, #4A4260, #3A3452); border-color: #C9A44A; }
+@keyframes ipRcIn {
+  0% { transform: translate(-50%, -44%) scale(.9); opacity: 0; }
+  100% { transform: translate(-50%, -50%) scale(1); opacity: 1; }
+}
+.ip-fp .ip-rc-top {
+  font-family: var(--font-head); font-weight: 800; font-size: 16px; line-height: 1.15;
+  color: #8A4F0E; letter-spacing: -.2px;
+}
+html[data-mood="night"] .ip-fp .ip-rc-top { color: #FFE08A; }
+.ip-fp .ip-rc-big { display: flex; align-items: baseline; justify-content: center; gap: 2px; line-height: 1; }
+.ip-fp .ip-rc-num {
+  font-family: var(--font-num); font-weight: 700; font-size: 60px; line-height: 1; color: #B23A2A;
+  text-shadow: 0 2px 0 rgba(255,255,255,.6);
+}
+html[data-mood="night"] .ip-fp .ip-rc-num { color: #FF9B8A; text-shadow: none; }
+.ip-fp .ip-rc-unit { font-family: var(--font-head); font-weight: 800; font-size: 20px; color: #8A5A3A; }
+html[data-mood="night"] .ip-fp .ip-rc-unit { color: #E0CDB8; }
+.ip-fp .ip-rc-msg {
+  font-family: var(--font-head); font-weight: 800; font-size: 13px; color: #6B4A2E; white-space: nowrap;
+}
+html[data-mood="night"] .ip-fp .ip-rc-msg { color: #F0E2CC; }
+.ip-fp .ip-rc-bar {
+  width: 100%; height: 9px; margin-top: 6px; border-radius: 999px; overflow: hidden;
+  background: rgba(140,105,60,.18); box-shadow: inset 0 1px 2px rgba(120,70,30,.22);
+}
+.ip-fp .ip-rc-fill {
+  display: block; width: 100%; height: 100%; border-radius: 999px;
+  background: linear-gradient(90deg, #F6C744, #EE8C5A); transform-origin: 0 50%; transform: scaleX(1);
+  transition: transform .18s linear;
+}
+@media (max-height: 700px) {
+.ip-fp .ip-reveal-cd { padding: 9px 13px 10px; top: 43%; }
+.ip-fp .ip-rc-top { font-size: 14px; }
+.ip-fp .ip-rc-num { font-size: 48px; }
+.ip-fp .ip-rc-msg { font-size: 12px; }
+}
+
+/* ---------- 4) 인디언 포커: 하단 [폴드] [체크/콜] + 베팅 올리기(+10 · +20 · 올인) ---------- */
+.ip-fp .ip-ctrl { gap: 5px; }
+.ip-fp .ip-btns { gap: 6px; }
+.ip-fp .ip-raise-chip {
+  flex: 1 1 0; min-height: 40px; padding: 0 8px; border-radius: 999px;
+  font-family: var(--font-head); font-weight: 800; font-size: 14px; color: #6B4420;
+  border: 2px solid #F3E0BE; background: linear-gradient(180deg, #FBE7BE, #EBC77F);
+  box-shadow: 0 3px 0 #B98456, 0 5px 8px rgba(110,80,40,.18), inset 0 2px 0 rgba(255,255,255,.55);
+  text-shadow: 0 1px 0 rgba(255,255,255,.5);
+}
+.ip-fp .ip-raise-chip.allin {
+  color: #7A1F16; background: linear-gradient(180deg, #F8B3A6, #E48673); border-color: #F8D6CC;
+  box-shadow: 0 3px 0 #B45B45, 0 5px 8px rgba(110,80,40,.18), inset 0 2px 0 rgba(255,255,255,.5);
+}
+.ip-fp .ip-raise-chip:active:not(:disabled) { transform: translateY(2px); box-shadow: 0 1px 0 #B98456; }
+.ip-fp .ip-raise-chip:disabled { opacity: .45; }
+@media (max-height: 700px) {
+.ip-fp .ip-btns .btn { min-height: 42px; font-size: 13.5px; }
+.ip-fp .ip-raise-chip { min-height: 36px; font-size: 13px; }
+}
+
+/* ---------- 7) 모션 줄임 환경 존중 (v1.6 추가분) ---------- */
+@media (prefers-reduced-motion: reduce) {
+.ip-fp .ip-reveal-cd { animation: none !important; }
+.ip-fp .ip-rc-fill { transition: none !important; }
+}
+
+/* ---------- 4) 인디언 포커: 베팅 HUD — 중앙 한 줄 비교 바 + 좌석별 베팅 배지·칩 스택 ---------- */
+.ip-fp .ip-center-pot { gap: 3px; top: 47%; }
+.ip-fp .ip-betbar {
+  display: inline-flex; align-items: stretch;
+  border-radius: 999px; overflow: hidden;
+  background: var(--ip-plate-bg); border: 2px solid var(--ip-plate-bd);
+  box-shadow: 0 3px 0 rgba(140,105,60,.2), 0 6px 12px rgba(110,80,40,.18);
+  white-space: nowrap;
+}
+.ip-fp .ip-bb {
+  display: inline-flex; align-items: baseline; gap: 2px; padding: 3px 9px;
+  font-family: var(--font-head); font-weight: 800; font-size: 10px; color: var(--ip-sub);
+}
+.ip-fp .ip-bb + .ip-bb { border-left: 1.5px solid rgba(190,160,120,.35); }
+.ip-fp .ip-bb b { font-family: var(--font-num); font-weight: 700; font-size: 14px; color: var(--ip-ink); }
+.ip-fp .ip-bb-pot { background: linear-gradient(180deg, #FFEFC7, #F8D98E); }
+.ip-fp .ip-bb-pot .ip-bb-lbl { color: #7A4B0E; }
+.ip-fp .ip-bb-pot b { font-size: 17px; color: #5E3A08; }
+.ip-fp .ip-bb-me { background: rgba(255,255,255,.42); }
+.ip-fp .ip-bb-op { background: rgba(255,255,255,.28); }
+html[data-mood="night"] .ip-fp .ip-bb-pot { background: linear-gradient(180deg, #6A5630, #54421F); }
+html[data-mood="night"] .ip-fp .ip-bb-pot .ip-bb-lbl { color: #FFE08A; }
+html[data-mood="night"] .ip-fp .ip-bb-pot b { color: #FFEEC2; }
+html[data-mood="night"] .ip-fp .ip-bb-me { background: rgba(255,255,255,.06); }
+html[data-mood="night"] .ip-fp .ip-bb-op { background: rgba(255,255,255,.04); }
+.ip-fp.is-2p .ip-bb { font-size: 11.5px; padding: 4px 12px; }
+.ip-fp.is-2p .ip-bb b { font-size: 16px; }
+.ip-fp.is-2p .ip-bb-pot b { font-size: 20px; }
+@media (max-width: 380px) {
+.ip-fp .ip-bb { font-size: 9.5px; padding: 2px 7px; }
+.ip-fp .ip-bb b { font-size: 12.5px; }
+.ip-fp .ip-bb-pot b { font-size: 14px; }
+}
+
+/* 좌석별 베팅 배지 + 베팅액 비례 칩 스택 */
+.ip-fp .ip-opbet {
+  display: inline-flex; align-items: center; gap: 3px; margin-top: 1px;
+  padding: 1px 8px; border-radius: 999px; white-space: nowrap;
+  background: rgba(255, 246, 226, .92); border: 1.5px solid #D9BE94;
+  font-family: var(--font-head); font-weight: 800; font-size: 9.5px; color: #7A5A38;
+  box-shadow: 0 1px 0 rgba(140,105,60,.18);
+}
+.ip-fp .ip-opbet b { font-family: var(--font-num); font-weight: 700; font-size: 12.5px; color: var(--ip-ink); }
+.ip-fp .ip-opbet.has { background: #FFEFD1; border-color: #E8B871; color: #8A5416; }
+.ip-fp .ip-opbet.off { opacity: .5; }
+html[data-mood="night"] .ip-fp .ip-opbet { background: rgba(60,55,86,.9); border-color: #56516F; color: #CBBBA6; }
+html[data-mood="night"] .ip-fp .ip-opbet.has { background: #54462A; border-color: #9A7248; color: #FFE0A0; }
+html[data-mood="night"] .ip-fp .ip-opbet b { color: #F0E9DB; }
+.ip-fp.is-2p .ip-opbet { font-size: 11px; padding: 2px 10px; }
+.ip-fp.is-2p .ip-opbet b { font-size: 14.5px; }
+.ip-betstack { display: inline-flex; flex-direction: column-reverse; align-items: center; margin-left: 2px; }
+.ip-betstack .ip-cchip {
+  position: relative; left: auto; bottom: auto; display: block;
+  width: 14px; height: 6px; border-radius: 50%; border: 1.5px solid #FFFDF8; box-shadow: 0 1px 0 rgba(110,80,40,.2);
+}
+.ip-betstack .ip-cchip + .ip-cchip { margin-top: -2px; }
+.ip-betstack .ip-cchip.coral { background: radial-gradient(ellipse at 50% 35%, #FFD9D2 0%, #F59E9E 55%, #E27F82 100%); }
+.ip-betstack .ip-cchip.mint { background: radial-gradient(ellipse at 50% 35%, #D8F6EC 0%, #9FE0C8 55%, #6FC2A6 100%); }
+.ip-betstack .ip-cchip.lavender { background: radial-gradient(ellipse at 50% 35%, #E6E3FC 0%, #B9B4F0 55%, #8F88D8 100%); }
+.ip-betstack .ip-cchip.butter { background: radial-gradient(ellipse at 50% 35%, #FDF3CF 0%, #F6DE8E 55%, #DCBB5A 100%); }
+.ip-fp .ip-plate { max-width: 148px; }
+.ip-fp.is-2p .ip-plate { max-width: 176px; }
+
+/* 인디언 포커 카드 디테일: 무늬 대비 선명 · 카드 프레임 정돈 · 비교 바 넘침 방지 */
+.ip-fp .ip-betbar { max-width: 98%; }
+.ip-fp .ip-bb-lbl { white-space: nowrap; }
+.ip-fp .ip-card.black { color: #262B3A; }
+.ip-fp .ip-card.red { color: #D23B36; }
+.ip-fp .ip-card.ip-fhead .ip-suit, .ip-fp .ip-card.ip-fhead .ip-suit-br,
+.ip-fp .ip-mycard .ip-card .ip-suit, .ip-fp .ip-mycard .ip-card .ip-suit-br { font-weight: 700; opacity: .95; }
+.ip-fp .ip-card.ip-fhead, .ip-fp .ip-mycard .ip-card { border-color: #FFFFFF; box-shadow: 0 4px 0 rgba(190,170,140,.5), 0 6px 12px rgba(110,80,40,.24), inset 0 0 0 1px rgba(200,180,150,.30); }

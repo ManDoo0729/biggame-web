@@ -1,0 +1,1330 @@
+#!/usr/bin/env python3
+"""빅게임 (구 미니멀 테이블) — 독립 웹 배포판 백엔드 (Flask + SQLite).
+
+원본: apps/neon-board/app.py (피클 미니앱용). 이 파일은 work/biggame-web 전용 사본으로,
+피클 앱 없이 브라우저에서 바로 접속하는 친구들을 위해 아래를 더한다.
+  · X-Client-Id 헤더(브라우저 localStorage UUID) → 고유 플레이어 ID ('web:<uuid>')
+  · 정적 파일 서빙 (/ → index.html, /css/*, /js/*) + CORS
+  · /healthz (Render 헬스 체크)"""
+import json
+import os
+import random
+import sqlite3
+import sys
+import threading
+import time
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+sys.dont_write_bytecode = True
+
+from flask import Flask, jsonify, request, send_from_directory  # noqa: E402
+
+import game_common as gc  # noqa: E402
+import game_halli  # noqa: E402
+import game_quoridor  # noqa: E402
+import game_rummi  # noqa: E402
+import game_davinci  # noqa: E402
+import game_onecard  # noqa: E402
+import game_gomoku  # noqa: E402
+import game_connect4  # noqa: E402
+import game_othello  # noqa: E402
+import game_blackjack  # noqa: E402
+import game_yacht  # noqa: E402
+import game_indian_poker  # noqa: E402
+import game_alkkagi  # noqa: E402
+import game_spot_diff  # noqa: E402
+import game_ox_quiz  # noqa: E402
+import game_reaction  # noqa: E402
+
+APP_VERSION = "1.9.2"
+BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+DATA_DIR = os.environ.get("DATA_DIR", BASE_DIR)
+DB_PATH = os.path.join(DATA_DIR, "neon_board.db")
+os.makedirs(DATA_DIR, exist_ok=True)
+
+app = Flask(__name__, static_folder=None)
+
+GAME_ORDER = [
+    "quoridor", "indian_poker", "halli", "davinci", "onecard", "gomoku",
+    "rummi", "connect4", "othello", "blackjack",
+    "yacht", "alkkagi", "spot_diff", "ox_quiz", "reaction",
+]
+GAME_MODS = {
+    "halli": game_halli,
+    "quoridor": game_quoridor,
+    "rummi": game_rummi,
+    "davinci": game_davinci,
+    "onecard": game_onecard,
+    "gomoku": game_gomoku,
+    "connect4": game_connect4,
+    "othello": game_othello,
+    "blackjack": game_blackjack,
+    "yacht": game_yacht,
+    "indian_poker": game_indian_poker,
+    "alkkagi": game_alkkagi,
+    "spot_diff": game_spot_diff,
+    "ox_quiz": game_ox_quiz,
+    "reaction": game_reaction,
+}
+GAME_MINS = {
+    "halli": 3,
+    "quoridor": 5,
+    "rummi": 6,
+    "davinci": 5,
+    "onecard": 3,
+    "gomoku": 3,
+    "connect4": 2,
+    "othello": 4,
+    "blackjack": 2,
+    "yacht": 4,
+    "indian_poker": 4,
+    "alkkagi": 2,
+    "spot_diff": 3,
+    "ox_quiz": 3,
+    "reaction": 2,
+}
+BOT_LEVELS = [
+    {"id": "easy", "label": "쉬움"},
+    {"id": "normal", "label": "보통"},
+    {"id": "hard", "label": "어려움"},
+]
+TIMER_FACTOR = {"off": 0.0, "fast": 0.6, "normal": 1.0, "slow": 1.6}
+TIMER_MODES = [
+    {"id": "off", "label": "끔"},
+    {"id": "fast", "label": "빠름"},
+    {"id": "normal", "label": "보통"},
+    {"id": "slow", "label": "여유"},
+]
+BOT_NAMES = ["테이블봇", "체커", "타일러", "페어", "핍", "다이스"]
+CODE_CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
+
+
+def _turn_secs(game, timer_mode):
+    f = TIMER_FACTOR.get(timer_mode, 1.0)
+    if f <= 0:
+        return 0
+    base = GAME_MODS[game].BASE_TIMER
+    floor = 5 if game == "halli" else 6
+    return max(floor, int(round(base * f)))
+
+
+def _timer_secs_map(game, settings=None):
+    """v1.9.2 — 방 타이머 설정(끔/빠름/보통/여유)별 '실제 서버 턴 제한 초'.
+    할리갈리는 게임 설정 turnSecs(기본 6초)를 방 모드 비율로 환산해 실제 값을 돌려준다."""
+    out = {}
+    for mode in TIMER_MODES:
+        mid = mode["id"]
+        if mid == "off":
+            out[mid] = 0
+            continue
+        secs = _turn_secs(game, mid)
+        if game == "halli":
+            base_set = 6
+            if isinstance(settings, dict):
+                try:
+                    base_set = int(settings.get("turnSecs") or 6)
+                except Exception:
+                    base_set = 6
+            denom = max(1, _turn_secs("halli", "normal"))
+            if base_set != denom:
+                secs = max(1, int(round(base_set * secs / float(denom))))
+        out[mid] = int(secs)
+    return out
+
+
+def _catalog():
+    out = []
+    for gid in GAME_ORDER:
+        m = GAME_MODS[gid]
+        out.append(
+            {
+                "id": gid,
+                "name": m.NAME,
+                "tag": m.TAG,
+                "desc": m.DESC,
+                "icon": m.ICON,
+                "color": m.COLOR,
+                "min": m.MIN_PLAYERS,
+                "max": m.MAX_PLAYERS,
+                "counts": [n for n in range(m.MIN_PLAYERS, m.MAX_PLAYERS + 1) if m.valid_count(n)],
+                "mins": GAME_MINS.get(gid, 3),
+                "baseTimer": m.BASE_TIMER,
+                "timerSecs": _timer_secs_map(gid),
+                "rules": list(m.RULES),
+                "settings": list(getattr(m, "SETTINGS", [])),
+                "simul": bool(getattr(m, "SIMULTANEOUS", False)),
+            }
+        )
+    return out
+
+
+GAME_CATALOG = _catalog()
+
+# ---------------------------------------------------------------- database
+
+def db():
+    conn = sqlite3.connect(DB_PATH, timeout=10, isolation_level=None)
+    conn.row_factory = sqlite3.Row
+    conn.execute("PRAGMA busy_timeout=10000")
+    return conn
+
+
+def init_db():
+    conn = db()
+    try:
+        conn.execute("PRAGMA journal_mode=WAL")
+    except Exception:
+        pass
+    conn.executescript(
+        """
+        CREATE TABLE IF NOT EXISTS profiles (
+            user_id TEXT PRIMARY KEY,
+            nickname TEXT NOT NULL DEFAULT '플레이어',
+            wins INTEGER NOT NULL DEFAULT 0,
+            losses INTEGER NOT NULL DEFAULT 0,
+            streak INTEGER NOT NULL DEFAULT 0,
+            best_streak INTEGER NOT NULL DEFAULT 0,
+            played INTEGER NOT NULL DEFAULT 0,
+            updated_at REAL NOT NULL DEFAULT 0
+        );
+        CREATE TABLE IF NOT EXISTS game_stats (
+            user_id TEXT NOT NULL,
+            game TEXT NOT NULL,
+            wins INTEGER NOT NULL DEFAULT 0,
+            losses INTEGER NOT NULL DEFAULT 0,
+            played INTEGER NOT NULL DEFAULT 0,
+            PRIMARY KEY (user_id, game)
+        );
+        CREATE TABLE IF NOT EXISTS rooms (
+            code TEXT PRIMARY KEY,
+            game TEXT NOT NULL,
+            host TEXT NOT NULL,
+            status TEXT NOT NULL DEFAULT 'waiting',
+            timer TEXT NOT NULL DEFAULT 'normal',
+            settings TEXT NOT NULL DEFAULT '{}',
+            bot_level TEXT NOT NULL DEFAULT 'normal',
+            state TEXT NOT NULL DEFAULT '{}',
+            rev INTEGER NOT NULL DEFAULT 0,
+            created_at REAL NOT NULL DEFAULT 0,
+            updated REAL NOT NULL DEFAULT 0
+        );
+        CREATE TABLE IF NOT EXISTS room_players (
+            code TEXT NOT NULL,
+            pid TEXT NOT NULL,
+            name TEXT NOT NULL,
+            seat INTEGER NOT NULL DEFAULT 0,
+            bot INTEGER NOT NULL DEFAULT 0,
+            joined REAL NOT NULL DEFAULT 0,
+            rematch INTEGER NOT NULL DEFAULT 0,
+            seen REAL NOT NULL DEFAULT 0,
+            left INTEGER NOT NULL DEFAULT 0,
+            PRIMARY KEY (code, pid)
+        );
+        """
+    )
+    # 기존 DB 마이그레이션: 설정·봇 난이도 컬럼
+    cols = {r["name"] for r in conn.execute("PRAGMA table_info(rooms)")}
+    if "settings" not in cols:
+        try:
+            conn.execute("ALTER TABLE rooms ADD COLUMN settings TEXT NOT NULL DEFAULT '{}'")
+        except Exception:
+            pass
+    if "bot_level" not in cols:
+        try:
+            conn.execute("ALTER TABLE rooms ADD COLUMN bot_level TEXT NOT NULL DEFAULT 'normal'")
+        except Exception:
+            pass
+    pcols = {r["name"] for r in conn.execute("PRAGMA table_info(room_players)")}
+    if "left" not in pcols:
+        try:
+            conn.execute("ALTER TABLE room_players ADD COLUMN left INTEGER NOT NULL DEFAULT 0")
+        except Exception:
+            pass
+    conn.close()
+
+
+# ---------------------------------------------------------------- helpers
+
+def err(msg, status=400):
+    return jsonify({"ok": False, "error": msg}), status
+
+
+def body():
+    return request.get_json(silent=True) or {}
+
+
+def _web_client_id():
+    """독립 웹 어댑터 — 브라우저가 localStorage 에 저장한 UUID 를 X-Client-Id 헤더로 보낸다.
+    (헤더가 없으면 ?client_id= / 본문 client_id / nb_cid 쿠키 순으로 찾는다)"""
+    cid = request.headers.get("X-Client-Id")
+    if not cid:
+        cid = request.args.get("client_id") or body().get("client_id") or request.cookies.get("nb_cid")
+    if not cid:
+        return ""
+    cid = "".join(ch for ch in str(cid) if ch.isalnum() or ch in "-_")[:48]
+    return cid
+
+
+def ident():
+    """Returns (uid, role, is_guest).
+    우선순위: X-User(피클 앱이 넣어 주는 신뢰 헤더) → X-Client-Id(독립 웹 브라우저 UUID)
+    → 기존 guest 폴백(player_id)."""
+    uid = request.headers.get("X-User")
+    role = request.headers.get("X-User-Role", "")
+    if uid:
+        return uid, role, False
+    wid = _web_client_id()
+    if wid:
+        return "web:" + wid, "web", False
+    d = body()
+    gid = (
+        request.args.get("player_id")
+        or d.get("player_id")
+        or request.headers.get("X-Guest-Id")
+        or "local-player"
+    )
+    gid = "".join(ch for ch in str(gid) if ch.isalnum() or ch in "-_")[:40] or "local"
+    return "guest:" + gid, "", True
+
+
+def clean_name(raw):
+    if raw is None:
+        return None
+    s = str(raw)
+    s = "".join(ch for ch in s if ch.isprintable() and ch not in "\u200b\u200d\ufeff")
+    s = " ".join(s.split()).strip()
+    if not s:
+        return None
+    return s[:12]
+
+
+def _profile_name(conn, uid):
+    row = conn.execute("SELECT nickname FROM profiles WHERE user_id=?", (uid,)).fetchone()
+    if row and row["nickname"]:
+        return row["nickname"]
+    return "플레이어"
+
+
+def _profile_payload(conn, uid):
+    row = conn.execute("SELECT * FROM profiles WHERE user_id=?", (uid,)).fetchone()
+    per = {g: {"wins": 0, "losses": 0, "played": 0} for g in GAME_ORDER}
+    for r in conn.execute("SELECT game, wins, losses, played FROM game_stats WHERE user_id=?", (uid,)):
+        if r["game"] in per:
+            per[r["game"]] = {"wins": r["wins"], "losses": r["losses"], "played": r["played"]}
+    if row is None:
+        return {
+            "id": uid,
+            "name": "플레이어",
+            "wins": 0,
+            "losses": 0,
+            "streak": 0,
+            "best": 0,
+            "played": 0,
+            "perGame": per,
+            "guest": uid.startswith("guest:"),
+        }
+    return {
+        "id": uid,
+        "name": row["nickname"],
+        "wins": row["wins"],
+        "losses": row["losses"],
+        "streak": row["streak"],
+        "best": row["best_streak"],
+        "played": row["played"],
+        "perGame": per,
+        "guest": uid.startswith("guest:"),
+    }
+
+
+def _room_settings(mod, raw, patch=None):
+    """저장된 방 설정을 스키마로 정규화하고, patch 가 있으면 검증해 합친다. (오류 시 None)"""
+    schema = list(getattr(mod, "SETTINGS", []) or [])
+    base = gc.norm_settings(schema, raw if isinstance(raw, dict) else {})
+    if patch is None:
+        return base
+    if not isinstance(patch, dict):
+        return None
+    by_id = {item["id"]: item for item in schema}
+    for k, v in patch.items():
+        item = by_id.get(k)
+        if item is None:
+            continue
+        if item.get("type") == "choice":
+            allowed = [o["v"] for o in item.get("options", [])]
+            if v not in allowed or isinstance(item.get("default"), bool) != isinstance(v, bool):
+                return None
+            base[k] = v
+        elif item.get("type") == "toggle":
+            if isinstance(v, str):
+                v = v.lower() in ("1", "true", "on", "yes")
+            base[k] = bool(v)
+    return base
+
+
+def _new_code(conn):
+    for _ in range(40):
+        c = "".join(random.choice(CODE_CHARS) for _ in range(4))
+        if not conn.execute("SELECT 1 FROM rooms WHERE code=?", (c,)).fetchone():
+            return c
+    return "".join(random.choice(CODE_CHARS) for _ in range(5))
+
+
+def _cleanup_rooms(conn, now):
+    conn.execute("DELETE FROM room_players WHERE code IN (SELECT code FROM rooms WHERE (status='over' AND updated < ?) OR (status='waiting' AND updated < ?) OR updated < ?)",
+                 (now - 1800, now - 7200, now - 21600))
+    conn.execute("DELETE FROM rooms WHERE (status='over' AND updated < ?) OR (status='waiting' AND updated < ?) OR updated < ?",
+                 (now - 1800, now - 7200, now - 21600))
+
+
+def _players(conn, code):
+    return conn.execute("SELECT * FROM room_players WHERE code=? ORDER BY seat, joined", (code,)).fetchall()
+
+
+def _reindex(conn, code):
+    rows = _players(conn, code)
+    for i, r in enumerate(rows):
+        if r["seat"] != i:
+            conn.execute("UPDATE room_players SET seat=? WHERE code=? AND pid=?", (i, code, r["pid"]))
+
+
+def _unique_name(rows, name):
+    names = {r["name"] for r in rows}
+    if name not in names:
+        return name
+    for k in range(2, 10):
+        cand = f"{name}{k}"
+        if cand not in names:
+            return cand
+    return name
+
+
+def _bot_name(rows):
+    names = {r["name"] for r in rows}
+    for b in BOT_NAMES:
+        if b not in names:
+            return b
+    return "테이블봇" + str(len(rows) + 1)
+
+
+# ---------------------------------------------------------------- emotes (v1.9.2)
+# 같은 방 친구 모두에게 보이는 경량 이모티콘·퀵채팅 버퍼 (메모리, 1초 쿨다운).
+EMOTE_EMOJIS = ["😂", "😏", "😜", "😱", "👏", "🔥", "😭", "🤣"]
+EMOTE_COOLDOWN = 1.0
+EMOTE_TTL = 6.0
+_EMOTES = {}       # code -> {"seq": int, "items": [emote, ...]}
+_EMOTE_LAST = {}   # (code, pid) -> 마지막 전송 시각
+_EMOTE_LOCK = threading.Lock()
+
+
+def _emotes_feed(code, now=None):
+    now = time.time() if now is None else now
+    with _EMOTE_LOCK:
+        buf = _EMOTES.get(code)
+        if not buf:
+            return []
+        items = [e for e in buf["items"] if now - e["at"] <= EMOTE_TTL]
+        buf["items"] = items
+        return [dict(e) for e in items]
+
+
+def _emotes_add(code, seat, pid, name, kind, value, now):
+    with _EMOTE_LOCK:
+        buf = _EMOTES.setdefault(code, {"seq": 0, "items": []})
+        buf["seq"] += 1
+        ent = {"seq": buf["seq"], "seat": seat, "pid": pid, "name": name, "kind": kind, "value": value, "at": now}
+        buf["items"] = [e for e in buf["items"] if now - e["at"] <= EMOTE_TTL][-15:] + [ent]
+        _EMOTE_LAST[(code, pid)] = now
+        return ent
+
+
+def _resume_deadline(state, seat, now, secs):
+    """auto 대행이던 자리를 사람이 되찾을 때, 자기 차례면 남은 시간을 새로 채워 준다."""
+    if state.get("phase") != "playing" or secs is None or secs <= 0:
+        return
+    if state.get("turn") == seat:
+        state["deadline"] = now + secs
+
+
+# ---------------------------------------------------------------- game flow
+
+def _award(conn, state):
+    if state.get("awarded"):
+        return
+    state["awarded"] = True
+    game = state.get("game")
+    now = time.time()
+    winners = state.get("winners")
+    draws = set(state.get("draws") or [])
+    for seat, p in enumerate(state.get("players", [])):
+        if p.get("bot"):
+            continue
+        uid = p.get("pid")
+        if not uid:
+            continue
+        if isinstance(winners, list):
+            won = seat in winners
+        else:
+            won = state.get("winner") == seat
+        is_draw = seat in draws
+        w_inc = 0 if is_draw else (1 if won else 0)
+        l_inc = 0 if is_draw else (0 if won else 1)
+        row = conn.execute("SELECT * FROM profiles WHERE user_id=?", (uid,)).fetchone()
+        if row is None:
+            conn.execute(
+                "INSERT INTO profiles(user_id, nickname, wins, losses, streak, best_streak, played, updated_at) VALUES(?,?,?,?,?,?,?,?)",
+                (uid, p.get("name") or "플레이어", w_inc, l_inc, w_inc, w_inc, 1, now),
+            )
+        else:
+            if is_draw:
+                streak = row["streak"]
+                best = row["best_streak"]
+            elif won:
+                streak = row["streak"] + 1
+                best = max(row["best_streak"], streak)
+            else:
+                streak = 0
+                best = row["best_streak"]
+            conn.execute(
+                "UPDATE profiles SET wins=wins+?, losses=losses+?, streak=?, best_streak=?, played=played+1, updated_at=? WHERE user_id=?",
+                (w_inc, l_inc, streak, best, now, uid),
+            )
+        conn.execute(
+            "INSERT INTO game_stats(user_id, game, wins, losses, played) VALUES(?,?,?,?,1) "
+            "ON CONFLICT(user_id, game) DO UPDATE SET wins=wins+excluded.wins, losses=losses+excluded.losses, played=played+1",
+            (uid, game, w_inc, l_inc),
+        )
+
+
+def _run_ticks(conn, room_row, state, now):
+    mod = GAME_MODS[state["game"]]
+    secs = _turn_secs(state["game"], room_row["timer"])
+    rng = random.Random()
+    changed = False
+    for _ in range(60):
+        c = mod.tick(state, now, secs, rng)
+        if not c:
+            break
+        changed = True
+        if state.get("phase") == "over":
+            break
+    if state.get("phase") == "over":
+        _award(conn, state)
+        conn.execute("UPDATE rooms SET status='over' WHERE code=?", (room_row["code"],))
+    return changed
+
+
+def _build_room_response(conn, code, uid, now=None):
+    now = time.time() if now is None else now
+    r = conn.execute("SELECT * FROM rooms WHERE code=?", (code,)).fetchone()
+    if r is None:
+        return {"ok": False, "error": "방을 찾을 수 없습니다"}
+    pl = _players(conn, code)
+    mod = GAME_MODS[r["game"]]
+    try:
+        state = json.loads(r["state"]) if r["state"] else {}
+    except Exception:
+        state = {}
+    mine = next((p for p in pl if p["pid"] == uid), None)
+    seat = None
+    if state.get("players"):
+        seat = gc.seat_of(state, uid)
+    elif mine is not None:
+        seat = mine["seat"]
+    you = {
+        "pid": uid,
+        "seat": seat,
+        "host": r["host"] == uid,
+        "name": mine["name"] if mine is not None else None,
+        "inRoom": mine is not None,
+        "left": bool(mine["left"]) if mine is not None else False,
+        "isBot": False,
+    }
+    try:
+        raw_settings = json.loads(r["settings"]) if r["settings"] else {}
+    except Exception:
+        raw_settings = {}
+    room_settings = _room_settings(mod, raw_settings) or {}
+    resp = {
+        "ok": True,
+        "code": r["code"],
+        "game": r["game"],
+        "status": r["status"],
+        "host": r["host"],
+        "timer": r["timer"],
+        "settings": room_settings,
+        "timerSecs": _timer_secs_map(r["game"], room_settings),
+        "emotes": _emotes_feed(r["code"], now),
+        "botLevel": r["bot_level"] if r["bot_level"] in ("easy", "normal", "hard") else "normal",
+        "turnSecs": _turn_secs(r["game"], r["timer"]),
+        "you": you,
+        "players": [
+            {
+                "seat": p["seat"],
+                "pid": p["pid"],
+                "name": p["name"],
+                "bot": bool(p["bot"]),
+                "online": bool(p["bot"]) or (now - (p["seen"] or 0) < 12),
+                "rematch": bool(p["rematch"]),
+                "left": bool(p["left"]),
+                "isHost": p["pid"] == r["host"],
+                "isMe": p["pid"] == uid,
+            }
+            for p in pl
+        ],
+        "minPlayers": mod.MIN_PLAYERS,
+        "maxPlayers": mod.MAX_PLAYERS,
+        "validCount": bool(mod.valid_count(len(pl))),
+        "rev": r["rev"],
+        "serverNow": now,
+    }
+    if state.get("phase"):
+        resp["state"] = mod.view(state, seat)
+    else:
+        resp["state"] = None
+    return resp
+
+
+def _save_state(conn, code, state, now, bump=True):
+    if bump:
+        conn.execute(
+            "UPDATE rooms SET state=?, updated=?, rev=rev+1 WHERE code=?",
+            (json.dumps(state, separators=(",", ":"), ensure_ascii=False), now, code),
+        )
+    else:
+        conn.execute(
+            "UPDATE rooms SET state=?, updated=? WHERE code=?",
+            (json.dumps(state, separators=(",", ":"), ensure_ascii=False), now, code),
+        )
+
+
+# ---------------------------------------------------------------- routes: load / profile
+
+@app.get("/api/load")
+def api_load():
+    return jsonify(
+        {
+            "ok": True,
+            "app": "neon-board",
+            "version": APP_VERSION,
+            "title": "빅게임",
+            "games": GAME_CATALOG,
+            "timerModes": TIMER_MODES,
+            "botLevels": BOT_LEVELS,
+            "defaultTimer": "normal",
+        }
+    )
+
+
+@app.get("/api/profile")
+def api_profile_get():
+    uid, role, guest = ident()
+    conn = db()
+    p = _profile_payload(conn, uid)
+    conn.close()
+    return jsonify({"ok": True, "profile": p})
+
+
+@app.post("/api/profile")
+def api_profile_set():
+    uid, role, guest = ident()
+    d = body()
+    name = clean_name(d.get("name"))
+    if not name:
+        return err("닉네임은 1~12자로 입력해 주세요")
+    now = time.time()
+    conn = db()
+    conn.execute("BEGIN IMMEDIATE")
+    conn.execute(
+        "INSERT INTO profiles(user_id, nickname, updated_at) VALUES(?,?,?) "
+        "ON CONFLICT(user_id) DO UPDATE SET nickname=excluded.nickname, updated_at=excluded.updated_at",
+        (uid, name, now),
+    )
+    conn.execute("UPDATE room_players SET name=? WHERE pid=? AND bot=0", (name, uid))
+    p = _profile_payload(conn, uid)
+    conn.commit()
+    conn.close()
+    return jsonify({"ok": True, "profile": p})
+
+
+# ---------------------------------------------------------------- routes: rooms
+
+@app.get("/api/rooms")
+def api_rooms_list():
+    now = time.time()
+    conn = db()
+    conn.execute("BEGIN IMMEDIATE")
+    _cleanup_rooms(conn, now)
+    rows = conn.execute(
+        "SELECT code, game, host, status, timer, updated FROM rooms WHERE status IN ('waiting','playing') ORDER BY updated DESC LIMIT 24"
+    ).fetchall()
+    out = []
+    for r in rows:
+        pl = _players(conn, r["code"])
+        mod = GAME_MODS[r["game"]]
+        out.append(
+            {
+                "code": r["code"],
+                "game": r["game"],
+                "status": r["status"],
+                "timer": r["timer"],
+                "count": len(pl),
+                "max": mod.MAX_PLAYERS,
+                "min": mod.MIN_PLAYERS,
+                "names": [p["name"] for p in pl[:4]],
+                "full": len(pl) >= mod.MAX_PLAYERS,
+            }
+        )
+    conn.commit()
+    conn.close()
+    return jsonify({"ok": True, "rooms": out})
+
+
+@app.post("/api/rooms")
+def api_rooms_create():
+    uid, role, guest = ident()
+    d = body()
+    game = d.get("game")
+    mod = GAME_MODS.get(game)
+    if mod is None:
+        return err("알 수 없는 게임입니다")
+    timer = d.get("timer") if d.get("timer") in TIMER_FACTOR else "normal"
+    settings = _room_settings(mod, d.get("settings")) or {}
+    bot_level = d.get("botLevel") if d.get("botLevel") in ("easy", "normal", "hard") else "normal"
+    now = time.time()
+    conn = db()
+    conn.execute("BEGIN IMMEDIATE")
+    _cleanup_rooms(conn, now)
+    # remove this player from any old waiting room they hosted
+    old = conn.execute("SELECT code FROM rooms WHERE host=? AND status='waiting'", (uid,)).fetchall()
+    for o in old:
+        conn.execute("DELETE FROM room_players WHERE code=?", (o["code"],))
+        conn.execute("DELETE FROM rooms WHERE code=?", (o["code"],))
+    code = _new_code(conn)
+    name = clean_name(d.get("name")) or _profile_name(conn, uid)
+    conn.execute(
+        "INSERT INTO rooms(code, game, host, status, timer, settings, bot_level, state, rev, created_at, updated) VALUES(?,?,?,?,?,?,?,?,?,?,?)",
+        (code, game, uid, "waiting", timer, json.dumps(settings, ensure_ascii=False), bot_level, "{}", 0, now, now),
+    )
+    conn.execute(
+        "INSERT INTO room_players(code, pid, name, seat, bot, joined, rematch, seen) VALUES(?,?,?,?,?,?,?,?)",
+        (code, uid, name, 0, 0, now, 0, now),
+    )
+    resp = _build_room_response(conn, code, uid, now)
+    conn.commit()
+    conn.close()
+    return jsonify(resp)
+
+
+@app.post("/api/room/<code>/join")
+def api_room_join(code):
+    uid, role, guest = ident()
+    d = body()
+    now = time.time()
+    code = code.upper()
+    conn = db()
+    conn.execute("BEGIN IMMEDIATE")
+    r = conn.execute("SELECT * FROM rooms WHERE code=?", (code,)).fetchone()
+    if r is None:
+        conn.rollback()
+        conn.close()
+        return err("방을 찾을 수 없습니다", 404)
+    existing = conn.execute(
+        "SELECT * FROM room_players WHERE code=? AND pid=?", (code, uid)
+    ).fetchone()
+    if existing is None:
+        if r["status"] != "waiting":
+            conn.rollback()
+            conn.close()
+            return err("이미 게임이 시작된 방입니다")
+        pl = _players(conn, code)
+        mod = GAME_MODS[r["game"]]
+        if len(pl) >= mod.MAX_PLAYERS:
+            conn.rollback()
+            conn.close()
+            return err("방이 가득 찼습니다")
+        seat = max([p["seat"] for p in pl], default=-1) + 1
+        name = clean_name(d.get("name")) or _profile_name(conn, uid)
+        name = _unique_name(pl, name)
+        conn.execute(
+            "INSERT INTO room_players(code, pid, name, seat, bot, joined, rematch, seen) VALUES(?,?,?,?,0,?,0,?)",
+            (code, uid, name, seat, now, now),
+        )
+        conn.execute("UPDATE rooms SET updated=?, rev=rev+1 WHERE code=?", (now, code))
+    else:
+        # 다시 들어온 플레이어는 '나감' 표시를 지우고(auto-pilot 이었다면) 조종권을 되찾는다
+        conn.execute("UPDATE room_players SET seen=?, left=0 WHERE code=? AND pid=?", (now, code, uid))
+        if r["status"] == "playing":
+            st = json.loads(r["state"])
+            seat = gc.seat_of(st, uid)
+            if seat is not None and seat in st.get("auto", []):
+                st["auto"] = [s for s in st["auto"] if s != seat]
+                _resume_deadline(st, seat, now, _turn_secs(r["game"], r["timer"]))
+                _save_state(conn, code, st, now)
+    resp = _build_room_response(conn, code, uid, now)
+    conn.commit()
+    conn.close()
+    return jsonify(resp)
+
+
+@app.get("/api/room/<code>")
+def api_room_get(code):
+    uid, role, guest = ident()
+    now = time.time()
+    code = code.upper()
+    conn = db()
+    conn.execute("BEGIN IMMEDIATE")
+    r = conn.execute("SELECT * FROM rooms WHERE code=?", (code,)).fetchone()
+    if r is None:
+        conn.rollback()
+        conn.close()
+        return err("방을 찾을 수 없습니다", 404)
+    # 이미 나간 플레이어(게임 중 자리 비우기)의 뒤늦은 폴링 — 방으로 되돌리지 않는다
+    gone = conn.execute("SELECT left FROM room_players WHERE code=? AND pid=?", (code, uid)).fetchone()
+    if r["status"] == "playing" and gone is not None and gone["left"]:
+        conn.rollback()
+        conn.close()
+        return jsonify({"ok": False, "left": True, "error": "방에서 나갔습니다"})
+    if r["status"] in ("playing", "over") and r["state"]:
+        try:
+            state = json.loads(r["state"])
+        except Exception:
+            state = None
+        if state and state.get("phase"):
+            changed = _run_ticks(conn, r, state, now) if r["status"] == "playing" else False
+            # member came back -> resume manual control
+            seat = gc.seat_of(state, uid)
+            if seat is not None and seat in state.get("auto", []):
+                state["auto"] = [s for s in state["auto"] if s != seat]
+                _resume_deadline(state, seat, now, _turn_secs(r["game"], r["timer"]))
+                changed = True
+            if changed:
+                _save_state(conn, code, state, now)
+    conn.execute("UPDATE rooms SET updated=? WHERE code=?", (now, code))
+    conn.execute("UPDATE room_players SET seen=? WHERE code=? AND pid=?", (now, code, uid))
+    if r["status"] == "playing":
+        conn.execute("UPDATE room_players SET rematch=0 WHERE code=? AND pid=? AND rematch=1", (code, uid))
+    resp = _build_room_response(conn, code, uid, now)
+    conn.commit()
+    conn.close()
+    return jsonify(resp)
+
+
+@app.post("/api/room/<code>/action")
+def api_room_action(code):
+    uid, role, guest = ident()
+    d = body()
+    now = time.time()
+    code = code.upper()
+    conn = db()
+    conn.execute("BEGIN IMMEDIATE")
+    r = conn.execute("SELECT * FROM rooms WHERE code=?", (code,)).fetchone()
+    if r is None:
+        conn.rollback()
+        conn.close()
+        return err("방을 찾을 수 없습니다", 404)
+    if r["status"] != "playing":
+        conn.rollback()
+        conn.close()
+        return err("지금은 게임 중이 아닙니다")
+    mine_row = conn.execute("SELECT left FROM room_players WHERE code=? AND pid=?", (code, uid)).fetchone()
+    if mine_row is not None and mine_row["left"]:
+        conn.rollback()
+        conn.close()
+        return err("방에서 나갔습니다 — 다시 들어오려면 방 코드로 입장하세요")
+    state = json.loads(r["state"])
+    seat = gc.seat_of(state, uid)
+    if seat is None:
+        conn.rollback()
+        conn.close()
+        return err("플레이어가 아닙니다")
+    if seat in state.get("auto", []):
+        state["auto"] = [s for s in state["auto"] if s != seat]
+        _resume_deadline(state, seat, now, _turn_secs(r["game"], r["timer"]))
+    mod = GAME_MODS[r["game"]]
+    secs = _turn_secs(r["game"], r["timer"])
+    rng = random.Random()
+    ok, msg = mod.action(state, seat, d, now, secs, rng)
+    if not ok:
+        conn.rollback()
+        conn.close()
+        return err(msg or "할 수 없는 동작입니다")
+    for _ in range(60):
+        c = mod.tick(state, now, secs, rng)
+        if not c:
+            break
+        if state.get("phase") == "over":
+            break
+    if state.get("phase") == "over":
+        _award(conn, state)
+    _save_state(conn, code, state, now)
+    if state.get("phase") == "over":
+        conn.execute("UPDATE rooms SET status='over' WHERE code=?", (code,))
+    conn.execute("UPDATE room_players SET seen=? WHERE code=? AND pid=?", (now, code, uid))
+    resp = _build_room_response(conn, code, uid, now)
+    conn.commit()
+    conn.close()
+    return jsonify(resp)
+
+
+@app.post("/api/room/<code>/addbot")
+def api_room_addbot(code):
+    uid, role, guest = ident()
+    now = time.time()
+    code = code.upper()
+    conn = db()
+    conn.execute("BEGIN IMMEDIATE")
+    r = conn.execute("SELECT * FROM rooms WHERE code=?", (code,)).fetchone()
+    if r is None:
+        conn.rollback()
+        conn.close()
+        return err("방을 찾을 수 없습니다", 404)
+    if r["host"] != uid:
+        conn.rollback()
+        conn.close()
+        return err("방장만 봇을 추가할 수 있습니다")
+    if r["status"] != "waiting":
+        conn.rollback()
+        conn.close()
+        return err("게임 시작 전에만 봇을 추가할 수 있습니다")
+    pl = _players(conn, code)
+    mod = GAME_MODS[r["game"]]
+    if len(pl) >= mod.MAX_PLAYERS:
+        conn.rollback()
+        conn.close()
+        return err("최대 인원입니다")
+    seat = max([p["seat"] for p in pl], default=-1) + 1
+    nbot = sum(1 for p in pl if p["bot"])
+    pid = f"bot-{seat}-{int(now * 1000) % 100000}"
+    name = _bot_name(pl)
+    conn.execute(
+        "INSERT INTO room_players(code, pid, name, seat, bot, joined, rematch, seen) VALUES(?,?,?,?,1,?,0,?)",
+        (code, pid, name, seat, now, now),
+    )
+    conn.execute("UPDATE rooms SET updated=?, rev=rev+1 WHERE code=?", (now, code))
+    resp = _build_room_response(conn, code, uid, now)
+    conn.commit()
+    conn.close()
+    return jsonify(resp)
+
+
+@app.post("/api/room/<code>/removebot")
+def api_room_removebot(code):
+    uid, role, guest = ident()
+    now = time.time()
+    code = code.upper()
+    conn = db()
+    conn.execute("BEGIN IMMEDIATE")
+    r = conn.execute("SELECT * FROM rooms WHERE code=?", (code,)).fetchone()
+    if r is None:
+        conn.rollback()
+        conn.close()
+        return err("방을 찾을 수 없습니다", 404)
+    if r["host"] != uid:
+        conn.rollback()
+        conn.close()
+        return err("방장만 봇을 뺄 수 있습니다")
+    if r["status"] != "waiting":
+        conn.rollback()
+        conn.close()
+        return err("게임 시작 전에만 봇을 뺄 수 있습니다")
+    pl = _players(conn, code)
+    bots = [p for p in pl if p["bot"]]
+    if not bots:
+        conn.rollback()
+        conn.close()
+        return err("뺄 봇이 없습니다")
+    last = bots[-1]
+    conn.execute("DELETE FROM room_players WHERE code=? AND pid=?", (code, last["pid"]))
+    _reindex(conn, code)
+    conn.execute("UPDATE rooms SET updated=?, rev=rev+1 WHERE code=?", (now, code))
+    resp = _build_room_response(conn, code, uid, now)
+    conn.commit()
+    conn.close()
+    return jsonify(resp)
+
+
+@app.post("/api/room/<code>/config")
+def api_room_config(code):
+    uid, role, guest = ident()
+    d = body()
+    now = time.time()
+    code = code.upper()
+    conn = db()
+    conn.execute("BEGIN IMMEDIATE")
+    r = conn.execute("SELECT * FROM rooms WHERE code=?", (code,)).fetchone()
+    if r is None:
+        conn.rollback()
+        conn.close()
+        return err("방을 찾을 수 없습니다", 404)
+    if r["host"] != uid:
+        conn.rollback()
+        conn.close()
+        return err("방장만 설정을 바꿀 수 있습니다")
+    if r["status"] != "waiting":
+        conn.rollback()
+        conn.close()
+        return err("게임 시작 전에만 바꿀 수 있습니다")
+    mod = GAME_MODS[r["game"]]
+    fields = []
+    vals = []
+    if "timer" in d and d.get("timer") is not None:
+        timer = d.get("timer")
+        if timer not in TIMER_FACTOR:
+            conn.rollback()
+            conn.close()
+            return err("알 수 없는 타이머 설정입니다")
+        fields.append("timer=?")
+        vals.append(timer)
+    if "botLevel" in d and d.get("botLevel") is not None:
+        bl = d.get("botLevel")
+        if bl not in ("easy", "normal", "hard"):
+            conn.rollback()
+            conn.close()
+            return err("알 수 없는 난이도입니다")
+        fields.append("bot_level=?")
+        vals.append(bl)
+    if "settings" in d and d.get("settings") is not None:
+        try:
+            cur = json.loads(r["settings"]) if r["settings"] else {}
+        except Exception:
+            cur = {}
+        merged = _room_settings(mod, cur, d.get("settings"))
+        if merged is None:
+            conn.rollback()
+            conn.close()
+            return err("알 수 없는 게임 설정입니다")
+        fields.append("settings=?")
+        vals.append(json.dumps(merged, ensure_ascii=False))
+    if not fields:
+        conn.rollback()
+        conn.close()
+        return err("바꿀 설정이 없습니다")
+    conn.execute("UPDATE rooms SET " + ", ".join(fields) + ", updated=?, rev=rev+1 WHERE code=?", (*vals, now, code))
+    resp = _build_room_response(conn, code, uid, now)
+    conn.commit()
+    conn.close()
+    return jsonify(resp)
+
+
+@app.post("/api/room/<code>/start")
+def api_room_start(code):
+    uid, role, guest = ident()
+    now = time.time()
+    code = code.upper()
+    conn = db()
+    conn.execute("BEGIN IMMEDIATE")
+    r = conn.execute("SELECT * FROM rooms WHERE code=?", (code,)).fetchone()
+    if r is None:
+        conn.rollback()
+        conn.close()
+        return err("방을 찾을 수 없습니다", 404)
+    if r["host"] != uid:
+        conn.rollback()
+        conn.close()
+        return err("방장만 게임을 시작할 수 있습니다")
+    if r["status"] == "playing":
+        conn.rollback()
+        conn.close()
+        return err("이미 게임이 진행 중입니다")
+    pl = _players(conn, code)
+    mod = GAME_MODS[r["game"]]
+    if len(pl) < mod.MIN_PLAYERS:
+        conn.rollback()
+        conn.close()
+        return err(f"최소 {mod.MIN_PLAYERS}명이 필요합니다 — AI 봇을 추가해 보세요")
+    if not mod.valid_count(len(pl)):
+        allowed = [n for n in range(mod.MIN_PLAYERS, mod.MAX_PLAYERS + 1) if mod.valid_count(n)]
+        allowed_txt = " 또는 ".join(f"{n}명" for n in allowed)
+        conn.rollback()
+        conn.close()
+        return err(f"이 게임은 {allowed_txt}일 때만 시작할 수 있습니다 — 봇을 추가/제거해 주세요")
+    players = [{"pid": p["pid"], "name": p["name"], "bot": bool(p["bot"])} for p in pl]
+    rng = random.Random()
+    try:
+        raw_settings = json.loads(r["settings"]) if r["settings"] else {}
+    except Exception:
+        raw_settings = {}
+    settings = _room_settings(mod, raw_settings) or {}
+    state = mod.new_game(players, rng, settings=settings)
+    state["settings"] = settings
+    state["bot_level"] = r["bot_level"] if r["bot_level"] in ("easy", "normal", "hard") else "normal"
+    left_seats = [p["seat"] for p in pl if p["left"]]
+    if left_seats:
+        state["auto"] = sorted(left_seats)
+    prev = {}
+    try:
+        prev = json.loads(r["state"]) if r["state"] else {}
+    except Exception:
+        prev = {}
+    if prev.get("phase"):
+        state["round"] = int(prev.get("round", 1)) + 1 if r["status"] == "over" else 1
+    state["awarded"] = False
+    secs = _turn_secs(r["game"], r["timer"])
+    if hasattr(mod, "start"):
+        mod.start(state, now, secs, rng)
+    conn.execute("UPDATE room_players SET rematch=0 WHERE code=?", (code,))
+    conn.execute("UPDATE rooms SET status='playing', state=?, updated=?, rev=rev+1 WHERE code=?",
+                 (json.dumps(state, separators=(",", ":"), ensure_ascii=False), now, code))
+    resp = _build_room_response(conn, code, uid, now)
+    conn.commit()
+    conn.close()
+    return jsonify(resp)
+
+
+@app.post("/api/room/<code>/rematch")
+def api_room_rematch(code):
+    uid, role, guest = ident()
+    now = time.time()
+    code = code.upper()
+    conn = db()
+    conn.execute("BEGIN IMMEDIATE")
+    r = conn.execute("SELECT * FROM rooms WHERE code=?", (code,)).fetchone()
+    if r is None:
+        conn.rollback()
+        conn.close()
+        return err("방을 찾을 수 없습니다", 404)
+    pl = _players(conn, code)
+    mine = next((p for p in pl if p["pid"] == uid), None)
+    if mine is None or mine["left"]:
+        conn.rollback()
+        conn.close()
+        return err("플레이어가 아닙니다")
+    if r["status"] == "playing":
+        conn.rollback()
+        conn.close()
+        return err("게임이 진행 중입니다")
+    conn.execute("UPDATE room_players SET rematch=1 WHERE code=? AND pid=?", (code, uid))
+    humans = [p for p in pl if not p["bot"]]
+    all_in = len(humans) > 0 and all(p["pid"] == uid or p["rematch"] for p in humans)
+    if r["status"] == "over" and all_in:
+        mod = GAME_MODS[r["game"]]
+        players = [{"pid": p["pid"], "name": p["name"], "bot": bool(p["bot"])} for p in pl]
+        prev = {}
+        try:
+            prev = json.loads(r["state"]) if r["state"] else {}
+        except Exception:
+            prev = {}
+        rng = random.Random()
+        try:
+            raw_settings = json.loads(r["settings"]) if r["settings"] else {}
+        except Exception:
+            raw_settings = {}
+        settings = _room_settings(mod, raw_settings) or {}
+        state = mod.new_game(players, rng, settings=settings)
+        state["settings"] = settings
+        state["bot_level"] = r["bot_level"] if r["bot_level"] in ("easy", "normal", "hard") else "normal"
+        left_seats = [p["seat"] for p in pl if p["left"]]
+        if left_seats:
+            state["auto"] = sorted(left_seats)
+        state["round"] = int(prev.get("round", 1)) + 1
+        state["awarded"] = False
+        secs = _turn_secs(r["game"], r["timer"])
+        if hasattr(mod, "start"):
+            mod.start(state, now, secs, rng)
+        conn.execute("UPDATE room_players SET rematch=0 WHERE code=?", (code,))
+        conn.execute("UPDATE rooms SET status='playing', state=?, updated=?, rev=rev+1 WHERE code=?",
+                     (json.dumps(state, separators=(",", ":"), ensure_ascii=False), now, code))
+    else:
+        conn.execute("UPDATE rooms SET updated=?, rev=rev+1 WHERE code=?", (now, code))
+    resp = _build_room_response(conn, code, uid, now)
+    conn.commit()
+    conn.close()
+    return jsonify(resp)
+
+
+@app.post("/api/room/<code>/leave")
+def api_room_leave(code):
+    uid, role, guest = ident()
+    now = time.time()
+    code = code.upper()
+    conn = db()
+    conn.execute("BEGIN IMMEDIATE")
+    r = conn.execute("SELECT * FROM rooms WHERE code=?", (code,)).fetchone()
+    if r is None:
+        conn.rollback()
+        conn.close()
+        return jsonify({"ok": True})
+    mine = conn.execute("SELECT * FROM room_players WHERE code=? AND pid=?", (code, uid)).fetchone()
+    if mine is None:
+        conn.rollback()
+        conn.close()
+        return jsonify({"ok": True})
+    if r["status"] == "playing":
+        # auto-pilot takes over the seat; the player may come back any time
+        st = json.loads(r["state"])
+        seat = gc.seat_of(st, uid)
+        if seat is not None and seat not in st.get("auto", []):
+            st["auto"].append(seat)
+            _save_state(conn, code, st, now)
+        conn.execute("UPDATE room_players SET rematch=1, left=1 WHERE code=? AND pid=?", (code, uid))
+        if r["host"] == uid:
+            others = [p for p in _players(conn, code) if p["pid"] != uid and not p["bot"]]
+            if others:
+                conn.execute("UPDATE rooms SET host=? WHERE code=?", (others[0]["pid"], code))
+        conn.execute("UPDATE rooms SET updated=? WHERE code=?", (now, code))
+        conn.commit()
+        conn.close()
+        return jsonify({"ok": True, "auto": True})
+    conn.execute("DELETE FROM room_players WHERE code=? AND pid=?", (code, uid))
+    rest = _players(conn, code)
+    if not rest or r["host"] == uid and not any(not p["bot"] for p in rest):
+        conn.execute("DELETE FROM room_players WHERE code=?", (code,))
+        conn.execute("DELETE FROM rooms WHERE code=?", (code,))
+    else:
+        if r["host"] == uid:
+            humans = [p for p in rest if not p["bot"]] or rest
+            conn.execute("UPDATE rooms SET host=? WHERE code=?", (humans[0]["pid"], code))
+        _reindex(conn, code)
+        conn.execute("UPDATE rooms SET updated=?, rev=rev+1 WHERE code=?", (now, code))
+    conn.commit()
+    conn.close()
+    return jsonify({"ok": True})
+
+
+@app.post("/api/room/<code>/kick")
+def api_room_kick(code):
+    uid, role, guest = ident()
+    d = body()
+    now = time.time()
+    code = code.upper()
+    conn = db()
+    conn.execute("BEGIN IMMEDIATE")
+    r = conn.execute("SELECT * FROM rooms WHERE code=?", (code,)).fetchone()
+    if r is None:
+        conn.rollback()
+        conn.close()
+        return err("방을 찾을 수 없습니다", 404)
+    if r["host"] != uid:
+        conn.rollback()
+        conn.close()
+        return err("방장만 내보낼 수 있습니다")
+    if r["status"] != "waiting":
+        conn.rollback()
+        conn.close()
+        return err("게임 시작 전에만 내보낼 수 있습니다")
+    target = d.get("pid")
+    if not target or target == uid:
+        conn.rollback()
+        conn.close()
+        return err("대상 오류")
+    conn.execute("DELETE FROM room_players WHERE code=? AND pid=?", (code, target))
+    _reindex(conn, code)
+    conn.execute("UPDATE rooms SET updated=?, rev=rev+1 WHERE code=?", (now, code))
+    resp = _build_room_response(conn, code, uid, now)
+    conn.commit()
+    conn.close()
+    return jsonify(resp)
+
+
+@app.post("/api/room/<code>/emote")
+def api_room_emote(code):
+    """v1.9.2 — 인게임 방해 ZERO 이모티콘·퀵채팅 (같은 방 전원 동기화 · 1초 쿨다운)."""
+    uid, role, guest = ident()
+    d = body()
+    now = time.time()
+    code = code.upper()
+    kind = d.get("kind")
+    raw = d.get("value")
+    if kind not in ("emoji", "text"):
+        return err("이모티콘 종류 오류")
+    if kind == "emoji":
+        value = str(raw or "").strip()
+        if value not in EMOTE_EMOJIS:
+            return err("보낼 수 없는 이모티콘입니다")
+    else:
+        value = "".join(ch for ch in str(raw or "") if ch.isprintable() and ch not in "\u200b\u200d\ufeff")
+        value = " ".join(value.split()).strip()[:30]
+        if not value:
+            return err("메시지를 입력해 주세요")
+    conn = db()
+    try:
+        conn.execute("BEGIN IMMEDIATE")
+        r = conn.execute("SELECT * FROM rooms WHERE code=?", (code,)).fetchone()
+        if r is None:
+            conn.rollback()
+            return err("방을 찾을 수 없습니다", 404)
+        if r["status"] not in ("playing", "over"):
+            conn.rollback()
+            return err("게임 중에만 보낼 수 있어요")
+        mine = conn.execute(
+            "SELECT seat, name, left FROM room_players WHERE code=? AND pid=?", (code, uid)
+        ).fetchone()
+        if mine is None or mine["left"]:
+            conn.rollback()
+            return err("플레이어가 아닙니다")
+        with _EMOTE_LOCK:
+            last = _EMOTE_LAST.get((code, uid), 0.0)
+            wait = EMOTE_COOLDOWN - (now - last)
+        if wait > 0:
+            conn.rollback()
+            resp = jsonify({"ok": False, "error": "1초에 한 번만 보낼 수 있어요", "retry": round(wait, 2)})
+            resp.status_code = 429
+            return resp
+        seat = None
+        try:
+            state = json.loads(r["state"]) if r["state"] else {}
+            seat = gc.seat_of(state, uid)
+        except Exception:
+            seat = None
+        if seat is None:
+            seat = mine["seat"]
+        name = mine["name"] or "플레이어"
+        ent = _emotes_add(code, seat, uid, name, kind, value, now)
+        conn.commit()
+    finally:
+        conn.close()
+    return jsonify({"ok": True, "emote": ent, "emotes": _emotes_feed(code, now)})
+
+
+# ---------------------------------------------------------------- web adapter: static + CORS (work/biggame-web)
+# 피클 앱의 웹뷰 밖(카톡 링크로 들어온 일반 브라우저)에서도 한 Flask 프로세스만으로 구동한다.
+# 같은 출처이지만 개발(로컬 :5057) · 외부 호출을 위해 CORS 를 열어 둔다. (인증은 X-Client-Id 뿐 — 비밀값 없음)
+
+ALLOWED_HEADERS = "Content-Type, X-Client-Id, X-User, X-User-Role, X-Guest-Id"
+
+@app.after_request
+def _web_cors(resp):
+    resp.headers.setdefault("Access-Control-Allow-Origin", "*")
+    resp.headers.setdefault("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
+    resp.headers.setdefault("Access-Control-Allow-Headers", ALLOWED_HEADERS)
+    resp.headers.setdefault("Access-Control-Max-Age", "86400")
+    return resp
+
+
+def _web_file(directory, filename, cache="public, max-age=300"):
+    resp = send_from_directory(directory, filename, conditional=True)
+    resp.headers["Cache-Control"] = cache
+    return resp
+
+
+@app.get("/")
+@app.get("/index.html")
+def web_index():
+    # ?room=XXXX 는 클라이언트(core.js)가 읽어 자동 입장한다. HTML 은 항상 새로 받도록 no-cache.
+    return _web_file(BASE_DIR, "index.html", "no-cache")
+
+
+@app.get("/css/<path:filename>")
+def web_css(filename):
+    return _web_file(os.path.join(BASE_DIR, "css"), filename)
+
+
+@app.get("/js/<path:filename>")
+def web_js(filename):
+    return _web_file(os.path.join(BASE_DIR, "js"), filename)
+
+
+@app.get("/favicon.ico")
+def web_favicon():
+    return ("", 204)
+
+
+@app.get("/healthz")
+def web_healthz():
+    return jsonify({"ok": True, "app": "biggame-web", "version": APP_VERSION})
+
+
+init_db()
+
+if __name__ == "__main__":
+    app.run(host="0.0.0.0", port=int(os.environ.get("PORT", "5057")), debug=False)

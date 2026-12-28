@@ -1,0 +1,658 @@
+/* 미니멀 테이블 — 로비·공용 셸 1/2 (css/lobby.css)
+   담당: 상단 바, 홈 로비(타일·방 입장 코드), 게임 화면 셸(헤더·보드·하단 바),
+         모달·토스트·fx, 공용 게임 조각, 조명 바·유리 패널.
+   ※ 대기방·게임 카드·시트는 css/room_sheets.css (바로 다음 로드) */
+/* ---------------- top bars ---------------- */
+.topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: calc(12px + env(safe-area-inset-top, 0px)) 0 12px;
+}
+.brand { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.brand-text { min-width: 0; }
+.brand-title {
+  font-family: var(--font-title);
+  font-weight: 800;
+  font-size: clamp(20px, 5vw, 26px);
+  letter-spacing: -0.4px;
+  line-height: 1.1;
+  color: var(--ink);
+  white-space: nowrap;
+}
+.brand-sub {
+  margin-top: 2px;
+  font-size: 12px;
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.topbar-right { display: flex; align-items: center; gap: 8px; flex: none; }
+.icon-btn {
+  width: 44px; height: 44px;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  background: var(--card);
+  color: var(--ink);
+  font-size: 18px;
+  display: grid; place-items: center;
+  transition: transform 0.1s ease, background 0.15s ease;
+  box-shadow: var(--shadow);
+}
+.icon-btn:active { transform: scale(0.94); background: var(--card-2); }
+.pavatar {
+  width: 32px; height: 32px; flex: none;
+  border-radius: 50%;
+  display: grid; place-items: center;
+  font-family: var(--font-head);
+  font-weight: 700;
+  font-size: 14px;
+  color: #FFFFFF;
+  background: var(--ink);
+}
+.prof-name { font-weight: 700; font-size: 14px; color: var(--ink); max-width: 110px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.prof-rec { font-size: 11px; color: var(--muted); white-space: nowrap; }
+
+/* ---------------- lobby ---------------- */
+.lobby-main { flex: 1; padding-bottom: 10px; }
+.lobby-grid { display: flex; flex-direction: column; gap: 12px; }
+.panel {
+  position: relative;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  padding: 14px;
+  box-shadow: var(--shadow);
+}
+.sec-head {
+  display: flex; align-items: baseline; justify-content: space-between; gap: 8px;
+  margin-bottom: 10px;
+}
+.sec-head h2 {
+  font-family: var(--font-head);
+  font-weight: 700;
+  font-size: 17px;
+  letter-spacing: -0.2px;
+  color: var(--ink);
+}
+.sec-hint { font-size: 12px; color: var(--dim); white-space: nowrap; }
+.game-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 10px;
+}
+.join-row { display: flex; gap: 8px; align-items: center; }
+.code-input {
+  flex: 1;
+  min-width: 0;
+  height: 52px;
+  padding: 0 12px;
+  border-radius: 12px;
+  border: 1px solid var(--line-strong);
+  background: var(--card);
+  color: var(--ink);
+  font-family: var(--font-num);
+  font-size: 28px;
+  font-weight: 600;
+  letter-spacing: 9px;
+  text-align: center;
+  text-transform: uppercase;
+  outline: none;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+.code-input::placeholder { color: var(--line-strong); letter-spacing: 8px; }
+.code-input:focus { border-color: var(--ink); box-shadow: 0 0 0 3px var(--bg-soft); }
+.chip:disabled, .icon-btn:disabled { opacity: 0.42; }
+.rooms-list { display: flex; flex-direction: column; gap: 8px; min-height: 64px; }
+.room-row {
+  display: flex; align-items: center; gap: 10px;
+  padding: 9px 10px;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  background: var(--card-2);
+}
+.room-row .r-code {
+  font-family: var(--font-num); font-weight: 600; font-size: 21px; letter-spacing: 2.5px;
+  color: var(--ink); flex: none;
+}
+.room-row .r-info { flex: 1; min-width: 0; }
+.room-row .r-game { font-weight: 600; font-size: 14px; color: var(--ink); }
+.room-row .r-sub { font-size: 11.5px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.status-dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--green); margin-right: 4px; vertical-align: 1px; }
+.status-dot.playing { background: var(--amber); }
+.empty-note { padding: 14px 6px; text-align: center; color: var(--dim); font-size: 13px; white-space: pre-line; }
+
+/* ---------------- room lobby ---------------- */
+.game-top {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  padding: calc(10px + env(safe-area-inset-top, 0px)) 0 8px;
+}
+.game-title-wrap { display: flex; align-items: center; gap: 8px; min-width: 0; flex: 1; justify-content: center; }
+.game-title {
+  font-family: var(--font-head); font-weight: 700; font-size: 19px; color: var(--ink);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.code-chip {
+  flex: none;
+  height: 36px; padding: 0 10px;
+  border-radius: 10px;
+  border: 1px solid var(--line-strong);
+  background: var(--card);
+  color: var(--ink);
+  font-family: var(--font-num); font-weight: 600; font-size: 18px; letter-spacing: 2.5px;
+  -webkit-user-select: text; user-select: text;
+  box-shadow: var(--shadow);
+}
+.game-top-right { display: flex; align-items: center; gap: 6px; flex: none; }
+.round-chip {
+  height: 36px; padding: 0 10px; border-radius: 10px;
+  display: inline-flex; align-items: center;
+  border: 1px solid var(--line);
+  background: var(--card);
+  font-family: var(--font-num); font-size: 16px; color: var(--muted); letter-spacing: 1px;
+}
+.room-main { flex: 1; display: flex; flex-direction: column; padding-bottom: 8px; }
+.room-panel { display: flex; flex-direction: column; gap: 12px; }
+.room-code-big {
+  font-family: var(--font-num); font-weight: 600; font-size: clamp(44px, 12vw, 64px); letter-spacing: 10px; line-height: 1;
+  color: var(--ink);
+  -webkit-user-select: text; user-select: text;
+}
+.room-invite { text-align: center; font-size: 12.5px; color: var(--muted); margin-top: -6px; }
+.seat-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.seat {
+  display: flex; align-items: center; gap: 8px;
+  padding: 10px;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  background: var(--card-2);
+  min-height: 58px;
+}
+.seat.empty { border-style: dashed; border-color: var(--line-strong); background: transparent; color: var(--dim); justify-content: center; font-size: 13px; }
+.seat .pavatar { width: 34px; height: 34px; font-size: 15px; }
+.seat-info { min-width: 0; flex: 1; }
+.seat-name { font-weight: 600; font-size: 15px; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.seat-tags { font-size: 11px; color: var(--muted); display: flex; gap: 4px; align-items: center; flex-wrap: wrap; }
+.tagchip { padding: 0 6px; border-radius: 6px; font-size: 10.5px; border: 1px solid var(--line-strong); color: var(--muted); }
+.tagchip.host { color: var(--amber); border-color: var(--amber); }
+.tagchip.bot { color: var(--violet); border-color: var(--violet); }
+.tagchip.me { color: var(--blue); border-color: var(--blue); }
+.tagchip.off { color: var(--dim); }
+.chips { display: flex; gap: 6px; flex-wrap: wrap; }
+.chip {
+  min-height: 44px; padding: 0 13px;
+  border-radius: 10px;
+  border: 1px solid var(--line-strong);
+  background: var(--card);
+  color: var(--muted);
+  font-family: var(--font-head); font-weight: 600; font-size: 13.5px;
+}
+.chip.on { color: var(--bg); border-color: var(--ink); background: var(--ink); }
+.room-hint { font-size: 12.5px; color: var(--muted); text-align: center; min-height: 18px; }
+
+/* ---------------- game shell ---------------- */
+.timer-wrap {
+  height: 6px; border-radius: 99px;
+  background: var(--line);
+  overflow: hidden;
+  margin: 2px 2px 8px;
+  transition: opacity 0.2s ease;
+}
+.timer-wrap.off { opacity: 0.35; }
+.timer-wrap.urgent { background: var(--amber-soft); }
+.timer-bar {
+  height: 100%; width: 100%;
+  background: var(--ink);
+  border-radius: 99px;
+  transform-origin: 0 50%;
+  transform: scaleX(1);
+  transition: transform 0.2s linear, background 0.2s ease;
+  will-change: transform;
+}
+.timer-bar.warn { background: var(--amber-bg); }
+.timer-bar.calm { background: var(--line-strong); }
+.player-strip { display: flex; gap: 6px; overflow-x: auto; padding: 0 0 8px; scrollbar-width: none; }
+.player-strip::-webkit-scrollbar { display: none; }
+.pchip {
+  display: inline-flex; align-items: center; gap: 6px;
+  padding: 4px 10px 4px 4px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: var(--card);
+  font-size: 12.5px; color: var(--muted);
+  white-space: nowrap; flex: none;
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+.pchip .pavatar { width: 24px; height: 24px; font-size: 11px; }
+.pchip .pname { color: var(--ink); font-weight: 500; max-width: 84px; overflow: hidden; text-overflow: ellipsis; }
+.pchip .pextra { color: var(--muted); font-family: var(--font-num); font-size: 13px; letter-spacing: 0.3px; }
+.pchip.turn { border-color: var(--ink); box-shadow: inset 0 0 0 1px var(--ink); color: var(--ink); }
+.pchip.turn .pname { font-weight: 700; }
+.pchip.me { background: var(--card-2); }
+.pchip.out { opacity: 0.45; }
+.pchip.out .pname { text-decoration: line-through; }
+.board { flex: 1; display: flex; flex-direction: column; gap: 10px; min-height: 0; padding-bottom: 6px; }
+.controls { display: flex; flex-direction: column; gap: 8px; padding-top: 6px; }
+
+/* ---------------- modal / toast / fx ---------------- */
+.modal-root {
+  position: fixed; inset: 0; z-index: 80;
+  display: flex; align-items: flex-end; justify-content: center;
+  /* 애니메이션 배경 위 전체화면 backdrop-filter 는 아이폰 WebView 에서 무겁다 — 불투명 오버레이로 대체 */
+  background: var(--overlay);
+  padding: 12px 12px calc(12px + var(--sb));
+}
+.modal-root.hidden { display: none; }
+.modal-card {
+  width: 100%; max-width: 520px;
+  max-height: 88vh; overflow-y: auto;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  padding: 18px 16px 16px;
+  box-shadow: var(--shadow-lg);
+  animation: sheetUp 0.2s ease;
+}
+@keyframes sheetUp { from { transform: translateY(18px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
+.modal-head { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
+.modal-title { font-family: var(--font-head); font-weight: 700; font-size: 19px; color: var(--ink); flex: 1; min-width: 0; }
+.modal-close { width: 44px; height: 44px; border-radius: 12px; border: 1px solid var(--line); background: transparent; color: var(--muted); font-size: 16px; flex: none; }
+.modal-body { font-size: 13.5px; color: var(--muted); }
+.modal-actions { display: flex; gap: 8px; margin-top: 14px; }
+.modal-actions .btn { flex: 1; }
+.rules-list { margin: 10px 0 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 6px; }
+.rules-list li { position: relative; padding-left: 16px; font-size: 13px; color: var(--txt); line-height: 1.5; }
+.rules-list li::before { content: ""; position: absolute; left: 2px; top: 8px; width: 5px; height: 5px; border-radius: 50%; background: var(--ac, var(--muted)); }
+.sheet-icon { width: 48px; height: 48px; border-radius: 12px; display: grid; place-items: center; border: 1px solid var(--line); background: var(--card-2); color: var(--ac, var(--ink)); flex: none; }
+.sheet-icon svg { width: 26px; height: 26px; }
+.sheet-desc { margin-top: 6px; font-size: 13px; color: var(--muted); }
+.field-label { margin-top: 14px; font-family: var(--font-head); font-weight: 600; font-size: 14px; color: var(--ink); }
+.nick-input {
+  margin-top: 6px; width: 100%; height: 50px; padding: 0 14px;
+  border-radius: 12px; border: 1px solid var(--line-strong); background: var(--card); color: var(--ink);
+  font-size: 16px; outline: none;
+}
+.nick-input:focus { border-color: var(--ink); }
+.record-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 12px; }
+.record-box { border-radius: 12px; border: 1px solid var(--line); background: var(--card-2); padding: 9px 8px; text-align: center; }
+.record-box .rb-num { font-family: var(--font-num); font-weight: 600; font-size: 26px; line-height: 1.05; color: var(--ink); }
+.record-box .rb-label { font-size: 11px; color: var(--muted); }
+.record-box.hot .rb-num { color: var(--amber); }
+.per-game-row { display: flex; justify-content: space-between; align-items: center; padding: 7px 2px; border-bottom: 1px solid var(--line); font-size: 13px; color: var(--muted); }
+.per-game-row b { color: var(--ink); font-family: var(--font-num); font-size: 15px; letter-spacing: 0.3px; }
+.toast-root {
+  position: fixed; left: 0; right: 0; top: calc(14px + env(safe-area-inset-top, 0px)); z-index: 120;
+  display: flex; flex-direction: column; align-items: center; gap: 6px; pointer-events: none;
+}
+.toast {
+  max-width: 86vw;
+  padding: 9px 16px;
+  border-radius: 999px;
+  background: var(--ink);
+  border: 1px solid var(--ink);
+  color: var(--bg);
+  font-size: 13.5px;
+  font-weight: 600;
+  box-shadow: var(--shadow-lg);
+  animation: toastIn 0.2s ease;
+  text-align: center;
+}
+.toast.bad { box-shadow: 0 0 0 2px var(--red), var(--shadow-lg); }
+.toast.good { box-shadow: 0 0 0 2px var(--green), var(--shadow-lg); }
+.toast.out { animation: toastOut 0.25s ease forwards; }
+@keyframes toastIn { from { transform: translateY(-8px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
+@keyframes toastOut { to { transform: translateY(-6px); opacity: 0; } }
+#fx-layer { position: fixed; inset: 0; z-index: 60; pointer-events: none; overflow: hidden; }
+.fx-ripple {
+  position: absolute; width: 20px; height: 20px; margin: -10px 0 0 -10px;
+  border-radius: 50%;
+  border: 2px solid var(--c, var(--ink));
+  opacity: 0.55;
+  animation: ripple 0.6s ease-out forwards;
+}
+@keyframes ripple { 0% { transform: scale(0.5); opacity: 0.55; } 100% { transform: scale(6); opacity: 0; } }
+.fx-float {
+  position: absolute; transform: translate(-50%, -50%);
+  font-family: var(--font-head); font-weight: 700; font-size: 18px; white-space: nowrap;
+  color: var(--ink);
+  background: var(--card);
+  border: 1px solid var(--c, var(--line-strong));
+  border-radius: 999px;
+  padding: 5px 13px;
+  box-shadow: var(--shadow-lg);
+  animation: floatUp 0.95s ease-out forwards;
+}
+.fx-float.sm { font-size: 13.5px; padding: 3px 10px; }
+@keyframes floatUp { 0% { transform: translate(-50%, -50%) scale(0.7); opacity: 0; } 20% { transform: translate(-50%, -70%) scale(1); opacity: 1; } 100% { transform: translate(-50%, -170%) scale(0.97); opacity: 0; } }
+.fx-burst { position: absolute; width: 6px; height: 6px; margin: -3px 0 0 -3px; border-radius: 50%; background: var(--c, var(--ink)); opacity: 0.8; animation: burst 0.55s cubic-bezier(.2,.7,.3,1) forwards; }
+@keyframes burst { 0% { transform: translate(0,0) scale(1); opacity: 0.85; } 100% { transform: translate(var(--dx), var(--dy)) scale(0.3); opacity: 0; } }
+.fx-flash { position: absolute; inset: 0; background: radial-gradient(circle at var(--x, 50%) var(--y, 50%), var(--c, rgba(0,0,0,0.12)), transparent 62%); animation: flash 0.45s ease-out forwards; }
+@keyframes flash { 0% { opacity: 0.55; } 100% { opacity: 0; } }
+
+/* ---------------- common game pieces ---------------- */
+.card-back {
+  border-radius: 10px;
+  border: 1px solid var(--card-back-line);
+  background:
+    repeating-linear-gradient(135deg, var(--card-back-line) 0 2px, transparent 2px 8px),
+    var(--card-back);
+}
+.pill-note {
+  display: inline-flex; align-items: center; gap: 6px;
+  padding: 6px 12px; border-radius: 999px;
+  border: 1px solid var(--line-strong);
+  background: var(--card);
+  font-size: 12.5px; color: var(--muted);
+  align-self: center; text-align: center;
+}
+.pill-note.hot { border-color: var(--amber); color: var(--amber); font-weight: 600; }
+.pill-note.good { border-color: var(--green); color: var(--green); font-weight: 600; }
+.pill-note.bad { border-color: var(--red); color: var(--red); }
+.over-overlay {
+  position: fixed; inset: 0; z-index: 90;
+  display: flex; align-items: center; justify-content: center;
+  padding: 16px;
+  background: var(--overlay);
+  animation: fadeIn 0.2s ease;
+}
+@keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+.over-card {
+  width: 100%; max-width: 430px;
+  border-radius: 20px;
+  border: 1px solid var(--line);
+  background: var(--card);
+  padding: 22px 18px 18px;
+  box-shadow: var(--shadow-lg);
+  text-align: center;
+  animation: popIn 0.26s cubic-bezier(.2,1.2,.4,1);
+}
+@keyframes popIn { from { transform: scale(0.9); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+.over-crown { font-size: 38px; line-height: 1; }
+.over-win { font-family: var(--font-title); font-weight: 800; font-size: 26px; margin-top: 4px; color: var(--ink); line-height: 1.2; }
+.over-sub { margin-top: 4px; font-size: 13px; color: var(--muted); }
+.over-rank { margin: 14px 0 0; display: flex; flex-direction: column; gap: 6px; text-align: left; }
+.over-row { display: flex; align-items: center; gap: 9px; padding: 8px 10px; border-radius: 12px; border: 1px solid var(--line); background: var(--card-2); font-size: 14px; }
+.over-row.first { border-color: var(--amber); background: var(--amber-soft); }
+.over-row .or-pos { width: 22px; font-family: var(--font-num); font-size: 18px; color: var(--amber); font-weight: 600; }
+.over-row .or-name { flex: 1; font-weight: 600; font-size: 15px; color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.over-row .or-tag { font-size: 11.5px; color: var(--muted); }
+.over-actions { display: flex; gap: 8px; margin-top: 16px; }
+.over-actions .btn { flex: 1; }
+.over-votes { margin-top: 8px; font-size: 12px; color: var(--muted); min-height: 16px; }
+.hcb-mark { display: block; width: 13px; height: 13px; border-radius: 3px; background: var(--card-back-line); transform: rotate(45deg); }
+
+/* card face (v1.6): 카드 비율(60×84) SVG 한 장에 과일 1~5개를 고정 좌표로 배치 + 작은 개수 뱃지 */
+.hface {
+  position: absolute; inset: 0;
+  display: block;
+  padding: 0;
+  border-radius: 8px;
+  background: var(--paper);
+  color: var(--paper-ink);
+  overflow: hidden;
+}
+.q-grid-line { stroke: var(--grid-line); stroke-width: 2; }
+.q-slot-mark { fill: var(--slot-fill); stroke: var(--slot-stroke); stroke-width: 2.5; stroke-dasharray: 9 8; opacity: 0.75; pointer-events: none; }
+.q-pawn { stroke: var(--card); stroke-width: 6; }
+.qlegal, .qslot { cursor: pointer; }
+.onecard-btn { min-height: 50px; }
+@media (min-width: 760px) {
+.lobby-grid { flex-direction: row; align-items: flex-start; }
+.game-grid { grid-template-columns: repeat(auto-fill, minmax(168px, 1fr)); }
+.seat-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.player-strip { justify-content: center; }
+.modal-root { align-items: center; padding: 24px; }
+.modal-actions .btn { flex: 0 1 auto; min-width: 140px; margin-left: auto; }
+.modal-actions .btn.ghost { margin-left: 0; margin-right: auto; }
+.game-top { max-width: 760px; width: 100%; margin: 0 auto; }
+.timer-wrap { max-width: 760px; width: 100%; margin-left: auto; margin-right: auto; }
+.player-strip { max-width: 760px; width: 100%; margin: 0 auto; }
+.board { max-width: 760px; width: 100%; margin: 0 auto; }
+.controls { max-width: 760px; width: 100%; margin: 0 auto; }
+.room-main { max-width: 720px; width: 100%; margin: 0 auto; }
+}
+@media (max-width: 380px) {
+.brand-sub { display: none; }
+}
+
+/* ---------------- dark tweaks for fixed-tone pieces (노을 · 밤 조명) ---------------- */
+html[data-mood="sunset"] .sheet-icon,
+html[data-mood="night"] .sheet-icon { filter: none; }
+.pavatar { color: var(--bg, #FFFFFF); }
+
+/* ---------------- 상단 조명 바 (낮/노을/밤) ---------------- */
+.mood-seg {
+  display: inline-flex; align-items: center; gap: 2px; padding: 3px;
+  border-radius: 999px; border: 1px solid var(--line);
+  background: var(--card);
+  box-shadow: var(--shadow), inset 0 1px 0 var(--rim);
+}
+.mood-btn {
+  height: 44px; padding: 0 13px; border: 0; border-radius: 999px;
+  background: transparent; color: var(--muted);
+  font-family: var(--font-head); font-weight: 600; font-size: 13.5px;
+  display: inline-flex; align-items: center; gap: 5px; white-space: nowrap;
+  transition: background 0.16s ease, color 0.16s ease, transform 0.1s ease, box-shadow 0.16s ease;
+}
+.mood-btn .mi { font-size: 14px; line-height: 1; }
+.mood-btn:active { transform: scale(0.95); }
+.mood-btn.on {
+  background: linear-gradient(180deg, var(--ink), var(--ink));
+  color: var(--bg);
+  box-shadow: 0 2px 6px var(--shade), inset 0 1px 0 rgba(255, 255, 255, 0.28);
+}
+.mood-cycle {
+  height: 44px; padding: 0 12px; border-radius: 12px;
+  border: 1px solid var(--line); background: var(--card); color: var(--ink);
+  font-family: var(--font-head); font-weight: 600; font-size: 13.5px;
+  display: inline-flex; align-items: center; gap: 5px; white-space: nowrap;
+  box-shadow: var(--shadow), inset 0 1px 0 var(--rim);
+  transition: transform 0.1s ease;
+}
+.mood-cycle:active { transform: scale(0.95); }
+@media (max-width: 380px) {
+.mood-btn { padding: 0 10px; }
+.mood-cycle { padding: 0 9px; font-size: 12.5px; }
+}
+
+/* ---------------- 유리 패널 깊이 (접지 그림자 + 상단 림 라이트) ---------------- */
+.panel, .room-panel, .modal-card, .over-card {
+  box-shadow: var(--shadow), inset 0 1px 0 var(--rim);
+}
+.topbar, .game-top { position: relative; z-index: 2; }
+
+/* ============================================================
+   로비 — 게임 카드 3D 틸트 · 조명 반응
+   ============================================================ */
+.icon-btn,
+.code-chip,
+.round-chip {
+  box-shadow: var(--shadow), inset 0 1px 0 var(--rim);
+}
+.hface::after {
+  content: ""; position: absolute; inset: 0; border-radius: 8px; pointer-events: none;
+  background: linear-gradient(var(--sheen-ang, 135deg), var(--sheen) 0%, rgba(255, 255, 255, 0) 48%);
+  opacity: 0.55;
+}
+.chip, .mood-btn, .mood-cycle, .icon-btn, .room-row .btn {
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+.chip, .mood-cycle {
+  will-change: auto;
+}
+.chip:active:not(:disabled),
+.mood-cycle:active {
+  transform: scale(0.95);
+  opacity: 0.86;
+}
+.icon-btn:active { transform: scale(0.92); opacity: 0.85; }
+.q-slot-mark { stroke-width: 3; stroke-dasharray: 12 9; opacity: 0.95; }
+.qlegal:active { fill: rgba(37, 99, 235, 0.22) !important; }
+.qslot:active { fill: rgba(180, 98, 42, 0.28) !important; }
+
+/* ============================================================
+   v1.2 — 로비 대폭 단순화 · 전 게임 '내 차례' 표시 · 신규 5종
+   ============================================================ */
+
+/* ---------------- 로비 상단 바 (제목 + 조명 아이콘 + 3D) ---------------- */
+.lobby-top {
+  padding: calc(10px + env(safe-area-inset-top, 0px)) 0 8px;
+  gap: 8px;
+}
+.lobby-top .brand-title { font-size: clamp(18px, 5vw, 23px); }
+.lobby-top .topbar-right { gap: 6px; }
+.lobby-top .mood-seg { padding: 2px; gap: 0; }
+.lobby-top .mood-btn {
+  height: 40px; min-width: 38px; padding: 0 8px; justify-content: center; font-size: 16px;
+}
+
+/* ---------------- 로비 본문: 2열 컴팩트 타일 + 1줄 방 입장 ---------------- */
+#screen-lobby .lobby-main {
+  display: flex; flex-direction: column; gap: 12px; padding-bottom: 8px;
+}
+.game-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.game-tile {
+  display: flex; align-items: center; gap: 10px;
+  min-height: 66px; padding: 10px 10px;
+  border-radius: 14px;
+  border: 1px solid var(--line);
+  background: linear-gradient(160deg, var(--card), var(--card-2));
+  box-shadow: var(--shadow), inset 0 1px 0 var(--rim);
+  text-align: left;
+  transition: transform 0.1s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+  min-width: 0;
+}
+.game-tile:active { transform: scale(0.97); }
+.game-tile .gt-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.game-tile .gt-name {
+  font-family: var(--font-head); font-weight: 700; font-size: 16px; line-height: 1.15;
+  color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.game-tile .gt-meta { font-size: 11.5px; color: var(--muted); white-space: nowrap; }
+#screen-lobby .join-row { display: flex; gap: 8px; align-items: center; }
+#screen-lobby .code-input {
+  height: 48px; font-size: 20px; letter-spacing: 6px; border-radius: 12px;
+}
+#screen-lobby .code-input::placeholder {
+  font-family: var(--font-ui); font-size: 14px; letter-spacing: 0.5px; color: var(--dim);
+}
+#screen-lobby .join-row .btn { min-height: 48px; min-width: 76px; }
+
+/* 하단 작은 칩: 내 전적 · 열린 방 · 소리 */
+.lobby-foot {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  padding: 6px 0 calc(4px + var(--sb));
+  margin-top: auto;
+}
+.foot-chip {
+  display: inline-flex; align-items: center; gap: 6px;
+  min-height: 44px; padding: 0 12px;
+  border-radius: 999px; border: 1px solid var(--line);
+  background: var(--card); color: var(--ink);
+  font-family: var(--font-head); font-weight: 600; font-size: 13px;
+  box-shadow: var(--shadow), inset 0 1px 0 var(--rim);
+  transition: transform 0.1s ease;
+  white-space: nowrap;
+}
+.foot-chip:active { transform: scale(0.95); }
+.foot-chip .pavatar { width: 26px; height: 26px; font-size: 12px; }
+.foot-chip b#rooms-count { font-family: var(--font-num); font-size: 16px; }
+.foot-sound { padding: 0; width: 44px; justify-content: center; font-size: 17px; }
+
+/* 게임 선택 바텀시트 (단순화) */
+.sheet-quick { margin-top: 4px; font-size: 12px; color: var(--dim); }
+.rules-fold {
+  margin-top: 10px; padding: 0 12px;
+  border: 1px solid var(--line); border-radius: 12px; background: var(--card-2);
+}
+.rules-summary {
+  list-style: none; min-height: 44px;
+  display: flex; align-items: center; justify-content: space-between;
+  font-family: var(--font-head); font-weight: 600; font-size: 13.5px; color: var(--ink);
+  cursor: pointer;
+}
+.rules-summary::-webkit-details-marker { display: none; }
+.rules-summary::after { content: "▾"; color: var(--muted); font-size: 12px; }
+.rules-fold[open] .rules-summary::after { content: "▴"; }
+.rules-fold .rules-list { padding-bottom: 10px; margin-top: 0; }
+
+/* ---------------- 전 게임: 내 차례 배너 + 포커스 링 ---------------- */
+.turn-banner {
+  position: sticky;
+  top: calc(6px + env(safe-area-inset-top, 0px));
+  z-index: 30;
+  align-self: center;
+  display: inline-flex; align-items: center; gap: 8px;
+  margin: 2px auto 8px;
+  padding: 7px 16px;
+  border-radius: 999px;
+  border: 1px solid var(--line-strong);
+  background: var(--card);
+  color: var(--muted);
+  font-family: var(--font-head); font-weight: 800; font-size: 14px; letter-spacing: -0.1px;
+  box-shadow: var(--shadow), inset 0 1px 0 var(--rim);
+  pointer-events: none;
+  transition: background 0.2s ease, color 0.2s ease, border-color 0.2s ease;
+  white-space: nowrap;
+}
+.turn-banner.off { display: none; }
+.turn-banner .tb-dot {
+  width: 8px; height: 8px; border-radius: 50%; flex: none;
+  background: var(--line-strong);
+}
+.turn-banner.mine {
+  background: var(--amber-bg);
+  border-color: var(--amber);
+  color: var(--amber-fg);
+  box-shadow: 0 6px 16px var(--shade, rgba(0, 0, 0, 0.2)), inset 0 1px 0 rgba(255, 255, 255, 0.4);
+}
+.turn-banner.mine .tb-dot { background: var(--amber-fg); animation: turnDotPulse 1.25s ease-in-out infinite; }
+.turn-banner.mine .tb-hint { font-size: 11px; font-weight: 800; opacity: 0.75; }
+.turn-banner.theirs .tb-dot { background: var(--line-strong); }
+@keyframes turnDotPulse {
+  0%, 100% { transform: scale(1); opacity: 1; }
+  50% { transform: scale(1.55); opacity: 0.45; }
+}
+#screen-game .board {
+  outline: 2px solid transparent;
+  outline-offset: 4px;
+  border-radius: 18px;
+  transition: outline-color 0.2s ease, box-shadow 0.2s ease;
+}
+#screen-game.turn-mine .board {
+  outline-color: var(--amber);
+  box-shadow: 0 0 0 6px var(--amber-soft);
+}
+.pchip.turn {
+  border-color: var(--amber);
+  box-shadow: inset 0 0 0 1.5px var(--amber);
+  background: var(--amber-soft);
+}
+@media (prefers-reduced-motion: reduce) {
+.turn-banner.mine .tb-dot { animation: none; }
+}
+.game-tile, .foot-chip {
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+@media (max-width: 380px) {
+.lobby-top .brand-title { font-size: 18px; }
+.lobby-top .mood-btn { min-width: 34px; padding: 0 6px; font-size: 15px; }
+.game-tile { min-height: 60px; padding: 8px 9px; gap: 8px; }
+.game-tile .gt-name { font-size: 15px; }
+.foot-chip { padding: 0 10px; }
+}
+@media (min-width: 760px) {
+.lobby-top, #screen-lobby .lobby-main, .lobby-foot {
+    max-width: 760px; width: 100%; margin-left: auto; margin-right: auto;
+  }
+.game-grid { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+.lobby-foot { margin-top: auto; }
+}

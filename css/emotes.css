@@ -1,0 +1,119 @@
+/* 빅게임 — 인게임 방해 ZERO 이모티콘 · 퀵채팅 (css/emotes.css, v1.9.2)
+   평소엔 구석의 작은 😊 버튼 1개뿐 · 보드/카드/하단 버튼 가림 0
+   말풍선 레이어는 pointer-events:none 이라 터치를 절대 막지 않는다. */
+
+/* 구석의 작은 😊 버튼 */
+.emote-fab {
+  position: fixed; right: 8px; top: calc(env(safe-area-inset-top, 0px) + 58px);
+  z-index: 58; width: 38px; height: 38px; padding: 0; border-radius: 50%;
+  border: 1.5px solid rgba(160, 120, 70, .38);
+  background: rgba(255, 251, 240, .74);
+  box-shadow: 0 2px 6px rgba(80, 50, 20, .16);
+  display: grid; place-items: center; font-size: 19px; line-height: 1;
+  opacity: .8; touch-action: manipulation; -webkit-tap-highlight-color: transparent;
+  transition: transform .12s ease, opacity .15s ease;
+}
+html[data-mood="night"] .emote-fab {
+  background: rgba(52, 48, 76, .78); border-color: rgba(160, 150, 200, .45);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, .35);
+}
+.emote-fab:active { transform: scale(.92); opacity: 1; }
+
+/* 팝업 트레이 */
+.emote-tray {
+  position: fixed; right: 8px; top: calc(env(safe-area-inset-top, 0px) + 102px);
+  z-index: 59; width: min(312px, calc(100vw - 16px)); max-height: calc(100dvh - 170px);
+  overflow-y: auto; display: none; padding: 10px 10px 11px; border-radius: 18px;
+  background: #FFF9EE; border: 2px solid #E2BF92;
+  box-shadow: 0 10px 24px rgba(80, 50, 20, .26), 0 2px 0 rgba(160, 120, 70, .2);
+  color: #4B3410;
+}
+html[data-mood="night"] .emote-tray { background: #3B3754; border-color: #6A5C86; color: #F0E9DB; }
+.emote-tray.open { display: block; animation: emoteTrayIn .18s cubic-bezier(.22, 1, .36, 1) both; }
+@keyframes emoteTrayIn { from { opacity: 0; transform: translateY(-6px) scale(.97); } to { opacity: 1; transform: none; } }
+.emote-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 7px; }
+.emote-title { font-family: var(--font-head); font-weight: 800; font-size: 13px; letter-spacing: -.2px; }
+.emote-close {
+  width: 32px; height: 32px; border-radius: 50%; border: 1.5px solid #E2BF92;
+  background: #FFF3DC; color: #7A4A22; font-size: 13px; font-weight: 800;
+  display: grid; place-items: center; touch-action: manipulation;
+}
+html[data-mood="night"] .emote-close { background: #4A4568; border-color: #6A5C86; color: #F0E9DB; }
+.emote-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+.emote-emoji {
+  height: 46px; padding: 0; border-radius: 13px; border: 1.5px solid #E8D2AE;
+  background: #FFFDF7; font-size: 25px; line-height: 1; display: grid; place-items: center;
+  touch-action: manipulation; -webkit-tap-highlight-color: transparent;
+}
+html[data-mood="night"] .emote-emoji { background: #4A4568; border-color: #6A5C86; }
+.emote-emoji:active { transform: scale(.93); }
+.emote-quicks { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.emote-quick {
+  min-height: 38px; padding: 0 11px; border-radius: 999px;
+  border: 1.5px solid #E2BF92; background: #FFF3DC; color: #5B3415;
+  font-family: var(--font-head); font-weight: 800; font-size: 13px;
+  touch-action: manipulation; -webkit-tap-highlight-color: transparent;
+}
+html[data-mood="night"] .emote-quick { background: #4A4568; border-color: #6A5C86; color: #F6EAD6; }
+.emote-quick:active { transform: scale(.95); }
+.emote-input-row { display: flex; gap: 6px; margin-top: 8px; }
+.emote-input {
+  flex: 1 1 auto; min-width: 0; height: 42px; padding: 0 10px; border-radius: 12px;
+  border: 1.5px solid #D9B584; background: #FFFDF7; color: #3F2A14;
+  font-family: var(--font-ui); font-size: 16px; outline: none;
+  -webkit-user-select: text; user-select: text;
+}
+html[data-mood="night"] .emote-input { background: #35324C; border-color: #6A5C86; color: #F0E9DB; }
+.emote-input::placeholder { color: #A98A66; font-size: 13px; }
+.emote-send {
+  flex: none; min-height: 42px; padding: 0 12px; border-radius: 12px;
+  border: 1.5px solid #F6E3C4; color: #4B3410;
+  background: linear-gradient(180deg, #F4CE82, #E2AB4C);
+  font-family: var(--font-head); font-weight: 800; font-size: 13px;
+  box-shadow: 0 2px 0 #A9713E; touch-action: manipulation;
+}
+.emote-send:active { transform: translateY(2px); box-shadow: none; }
+
+/* 2.2초 톡! 떴다가 사라지는 말풍선 (터치 방해 0) */
+#emote-layer {
+  position: fixed; inset: 0; z-index: 74; pointer-events: none; overflow: hidden;
+}
+.emote-pop {
+  position: fixed; transform: translate(-50%, -100%); pointer-events: none;
+  display: flex; flex-direction: column; align-items: center; gap: 2px;
+  animation: emotePop 2.2s cubic-bezier(.22, 1, .36, 1) forwards;
+  will-change: transform, opacity;
+}
+.emote-pop-name {
+  font-family: var(--font-head); font-weight: 800; font-size: 10px; line-height: 1.2;
+  color: #6B4A2E; background: rgba(255, 251, 240, .92);
+  border: 1px solid rgba(200, 160, 110, .5); padding: 0 7px; border-radius: 999px; white-space: nowrap;
+}
+.emote-pop-body {
+  display: inline-flex; align-items: center; justify-content: center;
+  padding: 6px 12px; border-radius: 16px;
+  background: rgba(255, 251, 240, .97); border: 2px solid #E2BF92;
+  box-shadow: 0 4px 10px rgba(80, 50, 20, .22);
+  font-family: var(--font-head); font-weight: 800; font-size: 14px; line-height: 1.25;
+  color: #4B3410; max-width: min(70vw, 280px); word-break: break-word; text-align: center;
+}
+.emote-pop-body.emoji { font-size: 30px; line-height: 1; padding: 4px 12px; }
+.emote-pop.mine .emote-pop-body { border-color: #E2A94C; }
+html[data-mood="night"] .emote-pop-body { background: rgba(59, 55, 84, .97); border-color: #8A7AAE; color: #F6EAD6; }
+html[data-mood="night"] .emote-pop-name { background: rgba(59, 55, 84, .92); color: #E6D8C4; border-color: #6A5C86; }
+@keyframes emotePop {
+  0% { opacity: 0; transform: translate(-50%, -100%) scale(.5) translateY(6px); }
+  12% { opacity: 1; transform: translate(-50%, -100%) scale(1.08); }
+  20% { transform: translate(-50%, -100%) scale(1); }
+  78% { opacity: 1; transform: translate(-50%, -100%) scale(1); }
+  100% { opacity: 0; transform: translate(-50%, -100%) scale(1) translateY(-10px); }
+}
+@media (max-width: 380px) {
+  .emote-fab { width: 34px; height: 34px; font-size: 17px; }
+  .emote-tray { top: calc(env(safe-area-inset-top, 0px) + 94px); }
+  .emote-emoji { height: 42px; font-size: 22px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .emote-tray.open { animation: none; }
+  .emote-pop { animation: none; opacity: 1; }
+}

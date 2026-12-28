@@ -1,0 +1,171 @@
+/* 미니멀 테이블 — 1인칭 우드 토이 테이블 (css/toy_table.css)
+   담당: .tt-* 공통 토이 테이블 · 아바타 · 말풍선 · 접시 · 딜러 토이. */
+/* ---------- 2) 공통 토이 3D 테이블 (toy_table.js · 테이블 6종) ---------- */
+.tt-root {
+  --tt-ink: #5B4635; --tt-sub: #92785C; --tt-plate-bg: #FFF9EC; --tt-plate-bd: #E8D2AE;
+  --tt-card-bg: #FFFEFA; --tt-chip-bg: #FFF9EC; --tt-chip-bd: #E8D2AE;
+  display: flex; flex-direction: column; gap: 3px; flex: 1 1 auto; min-height: 0; overflow: hidden; position: relative;
+}
+html[data-mood="sunset"] .tt-root {
+  --tt-ink: #4B3626; --tt-sub: #7D6047; --tt-plate-bg: #FCEED8; --tt-plate-bd: #E2BF92;
+  --tt-card-bg: #FFF8EC; --tt-chip-bg: #FCEED8; --tt-chip-bd: #E2BF92;
+}
+html[data-mood="night"] .tt-root {
+  --tt-ink: #F0E9DB; --tt-sub: #B7AB9C; --tt-plate-bg: #35324C; --tt-plate-bd: #56516F;
+  --tt-card-bg: #F8F3E9; --tt-chip-bg: #35324C; --tt-chip-bd: #56516F;
+}
+.tt-top { flex: 0 0 auto; display: flex; gap: 4px; justify-content: center; flex-wrap: wrap; }
+.tt-stage {
+  position: relative; flex: 1 1 auto; min-height: 0; width: 100%;
+  perspective: 720px; perspective-origin: 50% 22%; overflow: hidden; border-radius: 18px;
+}
+.tt-scene { position: absolute; inset: 0; transform-style: preserve-3d; }
+.tt-table {
+  position: absolute; left: 50%; bottom: -24%; width: 152%; height: 94%;
+  transform: translateX(-50%) rotateX(56deg); transform-origin: 50% 100%;
+  border-radius: 50%; pointer-events: none;
+  background: radial-gradient(ellipse at 50% 26%, #FFFAF0 0%, #FBF0DA 40%, #F1DFBE 72%, #E4CBA2 100%);
+  border: 5px solid #E6CFA7;
+  box-shadow: inset 0 10px 22px rgba(255,255,255,.7), inset 0 -18px 28px rgba(160,120,70,.20), 0 24px 34px rgba(110,80,40,.22);
+}
+.tt-table-inner { position: absolute; inset: 6%; border-radius: 50%; border: 2px dashed rgba(190,150,96,.32); }
+html[data-mood="sunset"] .tt-table {
+  background: radial-gradient(ellipse at 50% 26%, #FFF1DC 0%, #F6DFC0 42%, #E8C79B 74%, #D5AC7A 100%);
+  border-color: #D8B183;
+}
+html[data-mood="night"] .tt-table {
+  background: radial-gradient(ellipse at 50% 26%, #4A4568 0%, #3A3657 42%, #2D2A46 74%, #232036 100%);
+  border-color: #514C72;
+  box-shadow: inset 0 10px 22px rgba(255,255,255,.08), inset 0 -18px 28px rgba(0,0,0,.3), 0 24px 34px rgba(0,0,0,.4);
+}
+html[data-mood="night"] .tt-table-inner { border-color: rgba(200,180,255,.14); }
+.tt-seat {
+  position: absolute; display: flex; flex-direction: column; align-items: center; gap: 2px;
+  width: 116px; margin-left: -58px; z-index: 3; transition: opacity .25s ease, transform .25s ease;
+}
+.tt-opp.tt-pos-center { left: 50%; top: 5%; }
+.tt-opp.tt-pos-left { left: 19%; top: 9%; }
+.tt-opp.tt-pos-right { left: 81%; top: 9%; }
+.tt-opp.tt-pos-lowleft { left: 13%; top: 31%; }
+.tt-cnt-3 .tt-opp.tt-pos-left { left: 21%; }
+.tt-cnt-3 .tt-opp.tt-pos-right { left: 79%; }
+.tt-cnt-4 .tt-opp.tt-pos-center { top: 6px; }
+.tt-cnt-4 .tt-opp.tt-pos-left, .tt-cnt-4 .tt-opp.tt-pos-right { top: 10%; }
+.tt-figure { position: relative; width: 94px; height: 98px; }
+.tt-bust { width: 94px; height: 98px; }
+.tt-bust-svg { width: 100%; height: 100%; display: block; filter: drop-shadow(0 7px 7px rgba(110,80,40,.24)); }
+.tt-opp.turn .tt-figure { animation: ttBob 1.7s ease-in-out infinite; }
+.tt-opp.turn .tt-bust-svg { filter: drop-shadow(0 0 9px var(--pc)) drop-shadow(0 7px 7px rgba(110,80,40,.22)); }
+@keyframes ttBob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-3px); } }
+.tt-opp.folded .tt-figure { opacity: .42; filter: grayscale(.4); transform: translateY(5px) scale(.94); }
+.tt-opp.folded .tt-plate { opacity: .9; }
+.tt-opp.folded .tt-bubble { opacity: 1; filter: none; }
+.tt-opp.out { opacity: .55; }
+.tt-me { position: relative; }
+.tt-plate {
+  display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px 2px 5px; border-radius: 999px;
+  background: var(--tt-plate-bg); border: 2px solid var(--pcd, var(--tt-plate-bd));
+  box-shadow: 0 2px 0 rgba(140,105,60,.2), 0 4px 8px rgba(110,80,40,.12);
+  max-width: 124px; min-width: 0; position: relative; z-index: 4;
+}
+.tt-pdot { width: 9px; height: 9px; border-radius: 50%; flex: none; background: var(--ptdot, var(--pc)); box-shadow: 0 0 0 2px #FFFFFF, 0 1px 2px rgba(0,0,0,.18); }
+.tt-plate-text { display: flex; flex-direction: column; line-height: 1.08; min-width: 0; text-align: left; }
+.tt-pname { font-family: var(--font-head); font-weight: 800; font-size: 11px; color: var(--tt-ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 80px; }
+.tt-psub { font-size: 9px; color: var(--tt-sub); white-space: nowrap; }
+.tt-tag {
+  flex: none; padding: 1px 6px; border-radius: 999px; font-family: var(--font-head); font-weight: 800; font-size: 9px;
+  line-height: 1.35; white-space: nowrap; border: 1.5px solid var(--tt-plate-bd); background: var(--tt-plate-bg); color: var(--tt-ink);
+}
+.tt-tag.turn { background: #F6DE8E; color: #5A4211; border-color: #E2BC52; }
+.tt-tag.good, .tt-tag.check { background: #BDEBDD; color: #17604E; border-color: #79CCB2; }
+.tt-tag.raise { background: #FBD3A6; color: #7B440D; border-color: #F0AE6E; }
+.tt-tag.allin, .tt-tag.fold { background: #F9B9B9; color: #8A1F1F; border-color: #EE8B8B; }
+html[data-mood="night"] .tt-tag.turn { color: #3A2B08; }
+html[data-mood="night"] .tt-tag.good, html[data-mood="night"] .tt-tag.check { color: #0E3F33; }
+html[data-mood="night"] .tt-tag.raise { color: #5A3008; }
+html[data-mood="night"] .tt-tag.allin, html[data-mood="night"] .tt-tag.fold { color: #6A1616; }
+
+/* 행동 말풍선 — 팝업 버블 (transform/opacity 팝 애니메이션만) */
+.tt-bubble {
+  --bub-bg: #FFFDF7; --bub-bd: #E8D2AE;
+  position: relative; z-index: 8; display: inline-block; width: max-content; max-width: 122px;
+  padding: 3px 9px 4px; border-radius: 12px; background: var(--bub-bg); border: 2px solid var(--bub-bd);
+  color: #4A3828; font-family: var(--font-head); font-weight: 800; font-size: 11px; line-height: 1.2;
+  text-align: center; white-space: nowrap; opacity: 1;
+  box-shadow: 0 3px 0 rgba(140,105,70,.18), 0 6px 12px rgba(110,80,40,.18);
+  animation: ttBubbleIn .26s cubic-bezier(.22,1.35,.36,1) both;
+}
+.tt-bubble::after {
+  content: ""; position: absolute; left: 50%; bottom: -6px; width: 10px; height: 10px; margin-left: -5px;
+  background: var(--bub-bg); border-right: 2px solid var(--bub-bd); border-bottom: 2px solid var(--bub-bd);
+  transform: rotate(45deg); border-bottom-right-radius: 2px;
+}
+@keyframes ttBubbleIn { 0% { transform: translateY(6px) scale(.82); opacity: 0; } 100% { transform: translateY(0) scale(1); opacity: 1; } }
+.tt-bubble.tt-still { animation: none; }
+.tt-k-check { --bub-bg: #E6F6F0; --bub-bd: #6CC3AA; color: #125A47; }
+.tt-k-call { --bub-bg: #E3F3FF; --bub-bd: #7BB6EA; color: #154A7A; }
+.tt-k-raise { --bub-bg: #FFEFD8; --bub-bd: #F0A955; color: #7A4108; }
+.tt-k-allin { --bub-bg: #FFE1DE; --bub-bd: #EE8680; color: #8A1F1F; }
+.tt-k-fold { --bub-bg: #ECE8E1; --bub-bd: #BDB3A5; color: #5F5548; }
+.tt-k-good, .tt-k-bell { --bub-bg: #FFF3C4; --bub-bd: #E8B93C; color: #6B4A06; }
+.tt-k-play, .tt-k-say { --bub-bg: #FFFDF7; --bub-bd: #E8D2AE; color: #4A3828; }
+
+/* 공용 POT 칩 스택 (블랙잭 덱 · 요트 등) */
+.tt-pot { display: flex; flex-direction: column; align-items: center; gap: 3px; }
+.tt-pot-stacks { display: flex; align-items: flex-end; gap: 4px; }
+.tt-pot-stack { display: flex; flex-direction: column-reverse; align-items: center; }
+.tt-pot-stack.tall { margin-bottom: 5px; }
+.tt-pot-stack .tt-cchip { display: block; width: 26px; height: 11px; border-radius: 50%; border: 2.5px solid #FFFDF8; box-shadow: 0 2px 0 rgba(110,80,40,.2); }
+.tt-pot-stack .tt-cchip + .tt-cchip { margin-top: -5px; }
+.tt-pot-stack .tt-cchip.coral { background: radial-gradient(ellipse at 50% 35%, #FFD9D2 0%, #F59E9E 55%, #E27F82 100%); }
+.tt-pot-stack .tt-cchip.mint { background: radial-gradient(ellipse at 50% 35%, #D8F6EC 0%, #9FE0C8 55%, #6FC2A6 100%); }
+.tt-pot-stack .tt-cchip.lavender { background: radial-gradient(ellipse at 50% 35%, #E6E3FC 0%, #B9B4F0 55%, #8F88D8 100%); }
+.tt-pot-stack .tt-cchip.butter { background: radial-gradient(ellipse at 50% 35%, #FDF3CF 0%, #F6DE8E 55%, #DCBB5A 100%); }
+.tt-pot-label { display: inline-flex; align-items: baseline; gap: 4px; padding: 1px 9px; border-radius: 999px; background: var(--tt-plate-bg); border: 2px solid var(--tt-plate-bd); }
+.tt-pot-word { font-family: var(--font-head); font-size: 9px; font-weight: 800; color: var(--tt-sub); letter-spacing: .4px; }
+.tt-pot-label b { font-family: var(--font-num); font-size: 14px; color: var(--tt-ink); }
+@media (prefers-reduced-motion: reduce) {
+.tt-bubble, .tt-opp.turn .tt-figure {
+    animation: none !important; transition: none !important;
+  }
+}
+
+/* ============================================================
+   v1.7 — 우드 토이 4종 전면개편 · 큰 카드 2열 로비 · 둥근 테이블 대기방
+   (모션은 transform / opacity 만 · backdrop-filter 없음 · prefers-reduced-motion 존중)
+   ============================================================ */
+
+/* ---------- 1) 공통: 진행 중 인디케이터 (🤔 ••• / 🃏 ••• / 동기화 •••) ---------- */
+.tt-think {
+  display: inline-flex; align-items: center; gap: 3px; padding: 2px 8px; border-radius: 999px;
+  background: rgba(255,250,240,.94); border: 1.5px solid #E2BF92;
+  box-shadow: 0 2px 0 rgba(140,105,60,.16); font-size: 12px; line-height: 1.1;
+  pointer-events: none; z-index: 9; white-space: nowrap;
+}
+html[data-mood="night"] .tt-think { background: rgba(52,48,76,.92); border-color: #56516F; }
+.tt-think-ico { font-size: 12.5px; display: inline-block; animation: ttThinkBob 1.1s ease-in-out infinite; }
+.tt-dots { display: inline-flex; align-items: flex-end; gap: 2px; height: 10px; }
+.tt-dots i { width: 4px; height: 4px; border-radius: 50%; background: #B9814F; animation: ttDotBounce .9s ease-in-out infinite; }
+html[data-mood="night"] .tt-dots i { background: #E8D2AE; }
+.tt-dots i:nth-child(2) { animation-delay: .15s; }
+.tt-dots i:nth-child(3) { animation-delay: .3s; }
+@keyframes ttThinkBob { 0%, 100% { transform: translateY(0) rotate(-6deg); } 50% { transform: translateY(-2px) rotate(6deg); } }
+@keyframes ttDotBounce { 0%, 100% { transform: translateY(0); opacity: .45; } 50% { transform: translateY(-4px); opacity: 1; } }
+
+/* ---------- 2) 공통: 2인전(상대 1명) 대폭 확대 (.is-2p / .tt-cnt-1) ---------- */
+.tt-scene.is-2p .tt-opp.tt-pos-center, .tt-cnt-1 .tt-opp.tt-pos-center { top: 1%; }
+.tt-scene.is-2p .tt-opp { width: 150px; margin-left: -75px; }
+.tt-scene.is-2p .tt-figure, .tt-scene.is-2p .tt-bust { width: 122px; height: 127px; }
+.tt-scene.is-2p .tt-plate { max-width: 158px; padding: 3px 10px 3px 6px; }
+.tt-scene.is-2p .tt-pname { font-size: 14px; max-width: 100px; }
+.tt-scene.is-2p .tt-psub { font-size: 11px; }
+.tt-scene.is-2p .tt-pdot { width: 11px; height: 11px; }
+.tt-scene.is-2p .tt-bubble { font-size: 12.5px; max-width: 150px; padding: 4px 11px 5px; }
+.tt-scene.is-2p .tt-tag { font-size: 10.5px; padding: 1px 7px; }
+
+/* ---------- 9) 모션 줄임 환경 존중 (v1.7 추가분) ---------- */
+@media (prefers-reduced-motion: reduce) {
+.tt-think-ico, .tt-dots i {
+    animation: none !important; transition: none !important;
+  }
+}

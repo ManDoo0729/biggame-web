@@ -1,0 +1,510 @@
+/* 미니멀 테이블 — 할리갈리 (css/g_halli.css)
+   담당: .halli-* / .bell-* / .hface-* / .hcd-* / .fruit-* (벨 · 카드 더미 · 종 · 비행 연출). */
+/* ============================================================
+   할리갈리
+   ============================================================ */
+@keyframes hitPulse { 0% { transform: scale(1); } 45% { transform: scale(1.045); } 100% { transform: scale(1); } }
+.halli-deck {
+  position: relative;
+  width: 54px; height: 72px; flex: none;
+  border-radius: 9px;
+  padding: 0;
+  border: 1px solid var(--card-back-line);
+  background:
+    repeating-linear-gradient(135deg, var(--card-back-line) 0 2px, transparent 2px 8px),
+    var(--card-back);
+  display: flex; align-items: center; justify-content: center;
+  box-shadow: var(--shadow);
+  transition: transform 0.1s ease, box-shadow 0.15s ease, border-color 0.15s ease;
+}
+.halli-deck.stack-1 { box-shadow: 2px 2px 0 var(--card-2), 2px 2px 0 1px var(--line-strong), var(--shadow); }
+.halli-deck.stack-2 { box-shadow: 2px 2px 0 var(--card-2), 2px 2px 0 1px var(--line-strong), 4px 4px 0 var(--bg-soft), 4px 4px 0 1px var(--line), var(--shadow); }
+.halli-deck.stack-3 { box-shadow: 2px 2px 0 var(--card-2), 2px 2px 0 1px var(--line-strong), 4px 4px 0 var(--bg-soft), 4px 4px 0 1px var(--line), 6px 6px 0 var(--card-2), 6px 6px 0 1px var(--line), var(--shadow); }
+.halli-deck.playable {
+  border-color: var(--ink);
+  box-shadow: 0 0 0 2px var(--ink), var(--shadow);
+  cursor: pointer;
+}
+.halli-deck.playable:active { transform: scale(0.94); }
+@keyframes deckRecoil {
+  0% { transform: scale(1); }
+  40% { transform: scale(0.93); }
+  100% { transform: scale(1); }
+}
+.halli-deck.empty-deck {
+  border: 1px dashed var(--line-strong);
+  background: transparent;
+  box-shadow: none;
+}
+.halli-card-back {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px;
+  width: 100%; height: 100%;
+  border-radius: 8px;
+}
+.hcd-empty { font-family: var(--font-num); font-size: 13px; color: var(--dim); }
+.halli-flip-arrow {
+  flex: 1;
+  text-align: center;
+  font-size: 18px;
+  color: var(--line-strong);
+  line-height: 1;
+  transition: color 0.15s ease;
+}
+.halli-flip-arrow.active { color: var(--ink); }
+.halli-pile-slot { position: relative; width: 54px; height: 72px; flex: none; }
+.halli-top {
+  position: relative;
+  width: 54px; height: 72px; flex: none;
+  border-radius: 9px;
+  border: 1px solid var(--paper-line);
+  background: var(--paper);
+  box-shadow: var(--shadow);
+  transform: rotate(var(--tilt, 0deg));
+  overflow: hidden;
+}
+.halli-top.pile-1 { box-shadow: -2px 2px 0 var(--card-2), -2px 2px 0 1px var(--paper-line), var(--shadow); }
+.halli-top.pile-2 { box-shadow: -2px 2px 0 var(--card-2), -2px 2px 0 1px var(--paper-line), -4px 4px 0 var(--bg-soft), -4px 4px 0 1px var(--line), var(--shadow); }
+@keyframes pileReveal {
+  0%, 72% { opacity: 0; }
+  84% { opacity: 1; transform: rotate(var(--tilt, 0deg)) scale(1.06); }
+  100% { opacity: 1; transform: rotate(var(--tilt, 0deg)) scale(1); }
+}
+.halli-top.empty-top {
+  display: flex; align-items: center; justify-content: center;
+  border-style: dashed; border-color: var(--line-strong); background: transparent;
+  color: var(--dim); font-size: 11px; box-shadow: none; transform: none;
+}
+.hface-svg { display: block; width: 100%; height: 100%; }
+.hface-svg svg { display: block; }
+.hf-n {
+  position: absolute; left: 50%; bottom: 1px;
+  transform: translateX(-50%);
+  font-family: var(--font-num); font-weight: 700; font-size: 9px; line-height: 1.15;
+  color: var(--paper-ink);
+  background: rgba(255, 255, 255, 0.88);
+  padding: 0 3px; border-radius: 999px;
+  box-shadow: 0 1px 0 rgba(140,105,60,.16);
+}
+
+/* 3D flying card from deck (left) to pile (right) — transform 만 사용 (layout 애니메이션 없음) */
+@keyframes halliArc {
+  0% { transform: translateX(0) translateY(0) scale(1); opacity: 1; }
+  45% { transform: translateX(calc(var(--fly, 100px) * 0.45)) translateY(-22px) scale(1.12); opacity: 1; }
+  88% { transform: translateX(var(--fly, 100px)) translateY(0) scale(1.03) rotate(var(--tilt, 0deg)); opacity: 1; }
+  100% { transform: translateX(var(--fly, 100px)) translateY(0) scale(1) rotate(var(--tilt, 0deg)); opacity: 0; }
+}
+@keyframes halliFlipSpin {
+  0% { transform: rotateY(0deg); }
+  100% { transform: rotateY(180deg); }
+}
+.bell-btn {
+  position: relative;
+  width: 122px; height: 122px;
+  border-radius: 50%;
+  border: 1px solid var(--line-strong);
+  background: var(--card);
+  color: var(--ink);
+  display: grid; place-items: center;
+  box-shadow: var(--shadow);
+  transition: transform 0.08s ease, border-color 0.15s ease, box-shadow 0.15s ease, color 0.15s ease;
+  user-select: none;
+  touch-action: manipulation;
+}
+.bell-ico { display: grid; place-items: center; }
+.bell-ico svg { width: 46px; height: 46px; display: block; }
+.bell-btn:active { transform: scale(0.95); }
+.bell-btn.hot {
+  border-color: var(--amber);
+  color: var(--amber);
+  background: var(--amber-soft);
+  box-shadow: 0 0 0 3px var(--amber-soft), 0 0 0 4px var(--amber);
+}
+.bell-btn.ringing { animation: bellRing 0.42s ease 1; }
+@keyframes bellRing { 0% { transform: rotate(0) scale(1); } 20% { transform: rotate(-12deg) scale(1.05); } 45% { transform: rotate(10deg) scale(1.05); } 70% { transform: rotate(-5deg) scale(1.02); } 100% { transform: rotate(0) scale(1); } }
+.bell-result {
+  padding: 4px 12px; border-radius: 999px;
+  font-size: 12.5px; font-weight: 700; text-align: center;
+  border: 1px solid;
+}
+.bell-result.ok { color: var(--amber); background: var(--amber-soft); border-color: var(--amber); }
+.bell-result.bad { color: var(--red); background: var(--red-soft); border-color: var(--red); }
+.bell-hint { font-family: var(--font-head); font-size: 13px; color: var(--muted); text-align: center; min-height: 18px; }
+.bell-hint.hot { color: var(--amber); font-weight: 700; }
+@media (min-width: 760px) {
+.bell-btn { width: 144px; height: 144px; }
+.bell-ico svg { width: 54px; height: 54px; }
+}
+@media (max-width: 380px) {
+.halli-deck,
+.halli-top,
+.halli-pile-slot { width: 48px; height: 64px; }
+@keyframes halliArc {
+    0% { transform: translateX(0) translateY(0) scale(1); opacity: 1; }
+    45% { transform: translateX(calc(var(--fly, 90px) * 0.45)) translateY(-20px) scale(1.12); opacity: 1; }
+    88% { transform: translateX(var(--fly, 90px)) translateY(0) scale(1.03) rotate(var(--tilt, 0deg)); opacity: 1; }
+    100% { transform: translateX(var(--fly, 90px)) translateY(0) scale(1) rotate(var(--tilt, 0deg)); opacity: 0; }
+  }
+}
+
+/* ============================================================
+   할리갈리 3D — 입체 벨 · 카드 두께 · 포물선 플립 + 그림자
+   ============================================================ */
+.halli-deck {
+  box-shadow: 0 2px 0 var(--card-back-line), 0 6px 10px var(--shade), inset 0 1px 0 var(--rim);
+}
+.halli-deck.stack-1 { box-shadow: 0 2px 0 var(--card-back), 0 3px 0 var(--card-back-line), 0 3px 0 1px var(--card-back-line), 0 8px 12px var(--shade); }
+.halli-deck.stack-2 { box-shadow: 0 2px 0 var(--card-back), 0 3px 0 var(--card-back-line), 0 3px 0 1px var(--card-back-line), 0 5px 0 var(--card-back), 0 6px 0 var(--card-back-line), 0 6px 0 1px var(--card-back-line), 0 11px 14px var(--shade); }
+.halli-deck.stack-3 { box-shadow: 0 2px 0 var(--card-back), 0 3px 0 var(--card-back-line), 0 3px 0 1px var(--card-back-line), 0 5px 0 var(--card-back), 0 6px 0 var(--card-back-line), 0 6px 0 1px var(--card-back-line), 0 8px 0 var(--card-back), 0 9px 0 var(--card-back-line), 0 9px 0 1px var(--card-back-line), 0 14px 16px var(--shade); }
+.halli-top {
+  box-shadow: 0 3px 0 var(--paper-line), 0 7px 12px var(--shade);
+}
+.halli-top.pile-1 { box-shadow: -2px 2px 0 var(--paper), -3px 3px 0 var(--paper-line), 0 8px 13px var(--shade); }
+.halli-top.pile-2 { box-shadow: -2px 2px 0 var(--paper), -3px 3px 0 var(--paper-line), -5px 5px 0 var(--paper), -6px 6px 0 var(--paper-line), 0 9px 15px var(--shade); }
+@keyframes hfShadow {
+  0% { transform: translateY(-18px) scale(0.4); opacity: 0; }
+  45% { transform: translateY(-8px) scale(0.62); opacity: 0.35; }
+  100% { transform: translateY(0) scale(1); opacity: 0.85; }
+}
+@keyframes halliFlipSpin {
+  0% { transform: rotateY(0deg) rotateX(0deg); }
+  45% { transform: rotateY(84deg) rotateX(-26deg); }
+  100% { transform: rotateY(180deg) rotateX(0deg); }
+}
+@keyframes halliArc {
+  0% { left: 3px; transform: translateY(0) scale(1); opacity: 1; }
+  45% { transform: translateY(-28px) scale(1.14); opacity: 1; }
+  88% { left: calc(100% - 57px); transform: translateY(0) scale(1.03) rotate(var(--tilt, 0deg)); opacity: 1; }
+  100% { left: calc(100% - 57px); transform: translateY(0) scale(1) rotate(var(--tilt, 0deg)); opacity: 0; }
+}
+
+/* 입체 벨 */
+.bell-btn {
+  width: 132px; height: 132px;
+  background:
+    radial-gradient(circle at var(--lx, 30%) var(--ly, 18%), var(--rim) 0%, rgba(255, 255, 255, 0) 36%),
+    radial-gradient(circle at 50% 82%, var(--card-2) 0%, var(--card) 72%);
+  border: 1px solid var(--line-strong);
+  box-shadow: 0 10px 22px var(--shade), 0 3px 0 var(--line-strong), inset 0 2px 2px var(--rim), inset 0 -8px 14px var(--shade);
+  transition: transform 0.08s ease, border-color 0.15s ease, box-shadow 0.15s ease, color 0.15s ease;
+}
+.bell-dome {
+  position: relative; width: 78px; height: 78px; border-radius: 50%;
+  display: grid; place-items: center; color: #3A2206;
+  background:
+    radial-gradient(circle at 32% 24%, rgba(255, 255, 255, 0.95) 0%, rgba(255, 255, 255, 0) 40%),
+    radial-gradient(circle at 50% 62%, #FFE3A6 0%, var(--amber-bg) 44%, #B9761A 82%, #7E4E0E 100%);
+  box-shadow: inset 0 3px 5px rgba(255, 255, 255, 0.6), inset 0 -8px 12px rgba(70, 36, 0, 0.38), 0 8px 12px var(--shade-deep), 0 3px 0 #6B3F0C;
+  transition: transform 0.08s ease, box-shadow 0.08s ease;
+}
+.bell-dome .bell-ico svg { width: 42px; height: 42px; display: block; filter: drop-shadow(0 1px 0 rgba(255, 244, 214, 0.7)); }
+.bell-gloss {
+  position: absolute; left: 50%; top: 26px; width: 46px; height: 16px; margin-left: -30px;
+  border-radius: 50%; background: rgba(255, 255, 255, 0.55); filter: blur(3px);
+  transform: rotate(-24deg); pointer-events: none;
+  transition: opacity 0.1s ease;
+}
+.bell-btn:active .bell-dome {
+  transform: translateY(4px) scale(0.93);
+  box-shadow: inset 0 3px 8px rgba(70, 36, 0, 0.45), inset 0 -3px 6px rgba(255, 255, 255, 0.3), 0 2px 4px var(--shade-deep), 0 1px 0 #6B3F0C;
+}
+.bell-btn:active { transform: scale(0.97); }
+.bell-btn.hot {
+  border-color: var(--amber); color: var(--amber);
+  box-shadow: 0 0 0 3px var(--amber-soft), 0 0 0 4px var(--amber), 0 12px 24px var(--shade);
+}
+
+/* hot 펄스는 box-shadow 애니메이션(매 프레임 페인트) 대신 transform/opacity 링으로 GPU 합성 */
+.bell-btn.hot::before {
+  content: ""; position: absolute; inset: -4px; border-radius: 50%;
+  border: 4px solid var(--amber); pointer-events: none;
+  animation: bellHotPulse 1.1s ease-in-out infinite;
+  will-change: transform, opacity;
+}
+@keyframes bellHotPulse {
+  0%, 100% { transform: scale(1); opacity: 0.9; }
+  50% { transform: scale(1.13); opacity: 0.25; }
+}
+.bell-btn.ringing .bell-dome { animation: bellDomeRing 0.42s ease 1; }
+@keyframes bellDomeRing {
+  0% { transform: scale(1); }
+  22% { transform: scale(1.08) rotate(-8deg); }
+  48% { transform: scale(0.94) rotate(6deg); }
+  75% { transform: scale(1.02) rotate(-2deg); }
+  100% { transform: scale(1); }
+}
+.bell-btn.ringing::after {
+  content: ""; position: absolute; inset: -4px; border-radius: 50%;
+  border: 2px solid var(--amber); pointer-events: none;
+  animation: bellWave 0.6s ease-out forwards;
+}
+@keyframes bellWave {
+  0% { transform: scale(0.92); opacity: 0.85; }
+  100% { transform: scale(1.5); opacity: 0; }
+}
+
+/* 작은 화면(≤380px) 할리갈리 카드 비행 거리 보정 */
+@media (max-width: 380px) {
+@keyframes halliArc {
+    0% { left: 3px; transform: translateY(0) scale(1); opacity: 1; }
+    45% { transform: translateY(-20px) scale(1.12); opacity: 1; }
+    88% { left: calc(100% - 51px); transform: translateY(0) scale(1.03) rotate(var(--tilt, 0deg)); opacity: 1; }
+    100% { left: calc(100% - 51px); transform: translateY(0) scale(1) rotate(var(--tilt, 0deg)); opacity: 0; }
+  }
+}
+
+/* ---------------- 3D 모드 접근성: 모션 줄임 ---------------- */
+@media (prefers-reduced-motion: reduce) {
+.bell-btn.hot, .bell-btn.hot::before { animation: none; }
+.halli-gain .hg-card { animation-duration: 0.01ms !important; }
+}
+.bell-btn, .halli-deck {
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+.halli-deck.playable:active { transform: scale(0.92); }
+
+/* ============================================================
+   할리갈리 정교화 — 과일 합계 게이지 · 벨 결과 상세 배너 · 카드 이동 연출
+   ============================================================ */
+.bell-result { display: flex; flex-direction: column; gap: 2px; max-width: 94%; padding: 6px 14px; border-radius: 14px; }
+.bell-result .br-main { font-family: var(--font-head); font-size: 13.5px; font-weight: 700; line-height: 1.3; }
+.halli-gain { position: absolute; inset: 0; pointer-events: none; z-index: 4; }
+.halli-gain .hg-card {
+  position: absolute; right: 12px; top: 46%; width: 18px; height: 24px; border-radius: 4px;
+  border: 1px solid var(--card-back-line); background: var(--card-back);
+  box-shadow: 0 1px 2px var(--shade); opacity: 0;
+  animation: hgFly 0.52s cubic-bezier(0.22, 0.85, 0.32, 1) forwards;
+}
+.halli-gain .hg-card:nth-child(2) { animation-delay: 0.06s; }
+.halli-gain .hg-card:nth-child(3) { animation-delay: 0.12s; }
+@keyframes hgFly {
+  0% { transform: translate(46px, -26px) rotate(18deg) scale(0.7); opacity: 0; }
+  35% { opacity: 1; }
+  100% { transform: translate(0, 0) rotate(0deg) scale(1); opacity: 0; }
+}
+.halli-pay-chip {
+  position: absolute; right: 8px; top: 8px; z-index: 3;
+  font-family: var(--font-num); font-weight: 700; font-size: 13px;
+  padding: 1px 7px; border-radius: 999px;
+  color: var(--red); background: var(--red-soft); border: 1px solid var(--red);
+  animation: popIn 0.22s ease both;
+}
+
+/* 7) 게임별 한 화면 압축 */
+/* --- 할리갈리 --- */
+.halli-deck,
+.halli-top,
+.halli-pile-slot { width: 46px; height: 62px; }
+.hcd-empty { font-size: 12px; }
+.bell-btn { width: 88px; height: 88px; }
+.bell-dome .bell-ico svg { width: 34px; height: 34px; }
+.bell-hint { font-size: 11.5px; min-height: 15px; }
+.bell-result { padding: 4px 10px; border-radius: 10px; }
+.bell-result .br-main { font-size: 11.5px; }
+@media (max-height: 700px) {
+.bell-btn { width: 74px; height: 74px; }
+}
+@media (max-width: 380px) {
+.halli-deck,
+.halli-top,
+.halli-pile-slot { width: 42px; height: 56px; }
+}
+
+/* 할리갈리: 토이 테이블 */
+.halli-stage .tt-opp .halli-ocard { position: absolute; top: calc(100% + 3px); left: 0; right: 0; margin: 0 auto; width: max-content; z-index: 2; }
+.halli-stage .tt-opp .halli-ocard .halli-top { position: relative; }
+.halli-bellwrap { position: absolute; left: 50%; top: 42%; transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; gap: 2px; z-index: 5; width: max-content; max-width: 92%; }
+.halli-bellwrap .bell-btn { width: 82px; height: 82px; }
+.halli-bellwrap .bell-hint { font-size: 10.5px; min-height: 0; white-space: nowrap; text-align: center; }
+.halli-bellwrap .bell-result { padding: 3px 10px; border-radius: 10px; }
+.halli-bellwrap .br-main { font-size: 11px; }
+.halli-me { position: absolute; left: 50%; bottom: 0; transform: translateX(-50%); width: auto; margin-left: 0; z-index: 6; flex-direction: column; align-items: center; gap: 2px; }
+.halli-me-row { display: flex; align-items: center; gap: 2px; }
+.halli-me .halli-me-row .halli-deck, .halli-me .halli-me-row .halli-pile-slot { width: 46px; height: 62px; }
+.halli-me .halli-me-row .halli-top { width: 46px; height: 62px; }
+.halli-ctrl { display: flex; gap: 6px; width: 100%; }
+.halli-ctrl .btn { flex: 1 1 0; min-height: 46px; }
+.halli-ctrl .halli-slap-btn { flex: 1.3 1 0; animation: ttSlapGlow 1.1s ease-in-out infinite; }
+@keyframes ttSlapGlow { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.025); } }
+.halli-stage .tt-opp.bell-ok .tt-figure { animation: ttHop .4s cubic-bezier(.22,1.35,.36,1) 1; }
+@keyframes ttHop { 0% { transform: translateY(0) scale(1); } 45% { transform: translateY(-9px) scale(1.06); } 100% { transform: translateY(0) scale(1); } }
+.bell-btn, .halli-deck, .halli-top.playable {
+  touch-action: manipulation; -webkit-tap-highlight-color: transparent;
+  transition: transform .14s cubic-bezier(.22,1,.36,1), opacity .14s ease, background-color .18s ease, border-color .18s ease, color .18s ease;
+}
+.halli-deck.playable { will-change: auto; }
+.halli-deck.playable:active, .bell-btn:active { transform: scale(0.95); }
+@keyframes halliLand { from { transform: rotate(var(--tilt, 0deg)) translateY(-10px) scale(.84) rotateY(70deg); opacity: .25; } to { transform: rotate(var(--tilt, 0deg)) translateY(0) scale(1) rotateY(0); opacity: 1; } }
+@media (prefers-reduced-motion: reduce) {
+.halli-ctrl .halli-slap-btn, .halli-stage .tt-opp.bell-ok .tt-figure {
+    animation: none !important; transition: none !important;
+  }
+.halli-deck.playable:active, .bell-btn:active { transform: none; }
+}
+
+/* ---------- 3) 할리갈리 v1.5: 플렉스 슬롯(상대 줄 · 중앙 벨 · 내 줄) · 3D 플립 · 비행 ---------- */
+.halli-wrap.tt-halli .halli-stage .tt-scene { display: flex; flex-direction: column; align-items: center; }
+.halli-stage .halli-opps {
+  display: flex; justify-content: center; align-items: flex-start; gap: 4px; flex-wrap: nowrap;
+  width: 100%; flex: 0 0 auto; padding-top: 2px; position: relative; z-index: 3;
+}
+.halli-stage .tt-opp { position: static; left: auto; top: auto; margin: 0; width: 108px; flex: 0 0 auto; }
+.halli-stage .tt-opp .tt-figure, .halli-stage .tt-opp .tt-bust { width: 76px; height: 80px; }
+.halli-stage .tt-opp .tt-plate { max-width: 106px; padding: 2px 7px 2px 4px; }
+.halli-stage .tt-opp .tt-pname { max-width: 60px; font-size: 10px; }
+.halli-stage .tt-opp .tt-psub { font-size: 8px; }
+.halli-stage .tt-opp .tt-tag { font-size: 8.5px; padding: 0 5px; }
+.halli-stage .tt-opp .halli-ocard { position: static; top: auto; margin: 2px auto 0; width: 100%; display: flex; justify-content: center; z-index: 2; }
+.halli-stage .tt-opp .tt-bubble { position: absolute; top: 44px; left: 0; right: 0; margin: 0 auto; width: max-content; z-index: 9; font-size: 10px; padding: 2px 7px 3px; }
+.halli-stage .tt-opp .tt-think { position: absolute; top: -4px; left: 0; right: 0; margin: 0 auto; width: max-content; }
+.halli-stage .halli-bellwrap {
+  position: static; transform: none; flex: 1 1 auto; min-height: 0; width: 100%; max-width: none;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; z-index: 5;
+  overflow: visible;
+}
+.halli-stage .halli-bellwrap .bell-btn { width: 88px; height: 88px; flex: none; margin: 0 auto; }
+.halli-bellwrap .bell-dome .bell-ico svg { width: 36px; height: 36px; }
+.halli-stage .halli-bellwrap .bell-hint { font-size: 10px; min-height: 0; }
+.halli-stage .halli-bellwrap .bell-result { padding: 2px 9px; border-radius: 9px; }
+.halli-stage .halli-bellwrap .bell-result .br-main { font-size: 10.5px; }
+.halli-stage .tt-me.halli-me {
+  position: static; left: auto; bottom: auto; transform: none; margin: 0;
+  z-index: 6; flex: 0 0 auto; flex-direction: column; align-items: center; gap: 1px;
+}
+.halli-me .halli-me-row .halli-deck, .halli-me .halli-me-row .halli-pile-slot,
+.halli-me .halli-me-row .halli-top { width: 46px; height: 62px; }
+.halli-me .tt-bubble { font-size: 10px; padding: 1px 8px 2px; }
+.halli-stage .halli-me .tt-plate { max-width: 150px; }
+
+/* 3D 카드 뒤집기 (rotateY 0.28s) */
+.halli-top.flip3d { animation: halliFlip3d .28s cubic-bezier(.22,1,.36,1) both; }
+@keyframes halliFlip3d {
+  0% { transform: rotate(var(--tilt, 0deg)) rotateY(90deg) scale(.96); opacity: .35; }
+  60% { transform: rotate(var(--tilt, 0deg)) rotateY(-8deg) scale(1.04); opacity: 1; }
+  100% { transform: rotate(var(--tilt, 0deg)) rotateY(0deg) scale(1); opacity: 1; }
+}
+.halli-top.halli-opt {
+  display: grid; place-items: center; border-color: var(--card-back-line);
+  background: repeating-linear-gradient(135deg, var(--card-back-line) 0 2px, transparent 2px 8px), var(--card-back);
+}
+.halli-bellwrap .bell-btn.pressed { transform: scale(.93); }
+.halli-bellwrap .bell-btn.bell-bad { border-color: #E2796B; color: #C0453A; background: #FFEBE6; }
+.halli-bellwrap .bell-btn.pressed .bell-dome { animation: bellDomeRing .42s ease 1; }
+
+/* 정벨/오벨 카드 비행 연출 */
+.halli-fly-layer { position: absolute; left: 50%; top: 50%; width: 0; height: 0; z-index: 9; pointer-events: none; }
+.halli-fly-card {
+  position: absolute; left: -23px; top: -31px; width: 46px; height: 62px; border-radius: 9px;
+  background: var(--paper, #FFFDF8); border: 1.5px solid #E3C89C;
+  box-shadow: 0 4px 8px rgba(110,80,40,.28);
+  animation: halliFlyCard .62s cubic-bezier(.3,.7,.4,1) var(--d, 0s) both;
+}
+.halli-fly-obell .halli-fly-card { background: #F7E7D2; border-color: #D9A76C; }
+@keyframes halliFlyCard {
+  0% { transform: translate(var(--sx, 0px), var(--sy, 0px)) scale(.92) rotate(0deg); opacity: 0; }
+  15% { opacity: 1; }
+  82% { opacity: 1; }
+  100% { transform: translate(calc(var(--sx, 0px) + var(--dx, 0px)), calc(var(--sy, 0px) + var(--dy, 0px))) scale(.78) rotate(var(--rot, 12deg)); opacity: 0; }
+}
+.halli-wrap.tt-halli .halli-ctrl .btn { min-height: 44px; font-size: 14px; }
+
+/* 할리갈리 2인전 확대 — 작은 화면(375×667)에서도 상대 카드 · 벨 · 내 카드가 겹치지 않도록 화면 높이에 맞춰 커진다 */
+.halli-stage .tt-scene.is-2p .tt-opp { width: 150px; margin-left: 0; }
+.halli-stage .tt-scene.is-2p .tt-opp .tt-figure, .halli-stage .tt-scene.is-2p .tt-opp .tt-bust { width: clamp(80px, 13.2vh, 112px); height: clamp(83px, 13.7vh, 116px); }
+.halli-stage .tt-scene.is-2p .tt-opp .tt-plate { max-width: 132px; }
+.halli-stage .tt-scene.is-2p .tt-opp .tt-pname { max-width: 84px; font-size: 12.5px; }
+.halli-stage .tt-scene.is-2p .tt-opp .tt-psub { font-size: 10px; }
+.halli-stage .tt-scene.is-2p .tt-opp .halli-top { width: clamp(52px, 8.1vh, 68px); height: clamp(71px, 10.9vh, 92px); }
+.halli-stage .tt-scene.is-2p .halli-bellwrap .bell-btn { width: clamp(86px, 13.7vh, 116px); height: clamp(86px, 13.7vh, 116px); }
+.halli-stage .tt-scene.is-2p .halli-bellwrap .bell-dome .bell-ico svg { width: clamp(34px, 5.4vh, 46px); height: clamp(34px, 5.4vh, 46px); }
+.halli-stage .tt-scene.is-2p .halli-bellwrap .bell-hint { font-size: 12px; }
+.halli-stage .tt-scene.is-2p .halli-bellwrap .bell-result .br-main { font-size: 12px; }
+.tt-halli .tt-scene.is-2p .halli-me .halli-me-row .halli-deck,
+.tt-halli .tt-scene.is-2p .halli-me .halli-me-row .halli-pile-slot,
+.tt-halli .tt-scene.is-2p .halli-me .halli-me-row .halli-top { width: clamp(47px, 7.3vh, 62px); height: clamp(64px, 9.9vh, 84px); }
+.tt-halli .tt-scene.is-2p .halli-me .tt-plate { max-width: 170px; }
+@media (prefers-reduced-motion: reduce) {
+.halli-top.flip3d, .halli-fly-card {
+    animation: none !important; transition: none !important;
+  }
+}
+
+/* 할리갈리: 턴 타이머 ⏳ 남은 초 — 중앙 벨 바로 아래 (시선 중앙 집중) */
+.tt-halli .halli-clock {
+  display: inline-flex; align-items: center; padding: 1px 9px; border-radius: 999px;
+  background: #FFF6E4; border: 1.5px solid #D9B584; font-family: var(--font-num); font-weight: 700;
+  font-size: 11.5px; line-height: 1.35; color: #7A4A1C; white-space: nowrap;
+  box-shadow: 0 2px 0 rgba(140,105,60,.16);
+}
+.halli-stage .halli-bellwrap .halli-clock { margin-top: 1px; }
+.halli-stage .tt-scene.is-2p .halli-bellwrap .halli-clock { font-size: 13px; padding: 1px 11px; }
+html[data-mood="night"] .tt-halli .halli-clock { background: #35324C; border-color: #56516F; color: #F0E2CC; }
+
+/* ============================================================
+   v1.6.0 — 할리갈리 과일 카드 · 다빈치 자유 추리 · 인디언 포커 공개 예고+베팅 올리기 · 쿼리도 벽 놓기 간단하게
+   ============================================================ */
+
+/* ---------- 1) 할리갈리: 새 과일 카드 · 과일 합계 칩 · 카드 자리 ---------- */
+.tt-halli .hface::after { opacity: .28; }
+.tt-halli .halli-top { border-radius: 10px; }
+.tt-halli .halli-top .hface { border-radius: 9px; }
+.tt-halli .halli-stage .halli-opps { align-items: flex-start; }
+.tt-halli .halli-ocard .halli-top,
+.tt-halli .halli-pile-slot .halli-top { box-shadow: 0 3px 0 var(--paper-line), 0 7px 12px var(--shade); }
+.tt-halli .halli-me-row { gap: 4px; }
+.tt-halli .halli-flip-arrow { min-width: 14px; }
+
+/* ============================================================
+   v1.7.0 — 할리갈리 시작 장수·남은 장수 팝 / 쿼리도 가로·세로 직접 선택 /
+            다빈치 코드 슬롯 배치·중앙 덱 제거 / 인디언 포커 베팅 HUD
+   ============================================================ */
+
+/* ---------- 1) 할리갈리: 남은 장수 팝 + -1 / +N / 덱 장수 배지 ---------- */
+.tt-halli .tt-psub { position: relative; }
+.halli-psubw { position: relative; display: inline-flex; align-items: center; gap: 2px; }
+.halli-cnt { display: inline-block; transform-origin: 50% 60%; }
+.halli-cnt-pop { animation: halliCntPop .45s cubic-bezier(.22,1.5,.36,1) both; }
+@keyframes halliCntPop {
+  0% { transform: scale(1); }
+  35% { transform: scale(1.55); color: #C0453A; }
+  100% { transform: scale(1); }
+}
+.halli-delta {
+  position: absolute; left: 100%; top: -7px; margin-left: 2px;
+  font-family: var(--font-num); font-weight: 700; font-size: 10.5px; line-height: 1.2;
+  pointer-events: none; white-space: nowrap;
+  animation: halliDeltaUp .8s cubic-bezier(.2,.8,.3,1) both;
+}
+.halli-delta.up { color: #1F8A54; }
+.halli-delta.down { color: #C0453A; }
+@keyframes halliDeltaUp {
+  0% { opacity: 0; transform: translateY(5px) scale(.7); }
+  22% { opacity: 1; transform: translateY(0) scale(1.2); }
+  60% { opacity: 1; transform: translateY(-7px) scale(1); }
+  100% { opacity: 0; transform: translateY(-15px) scale(1); }
+}
+.halli-combo { color: #B9642B; font-weight: 700; }
+.halli-deckcnt {
+  position: absolute; right: -5px; top: -7px; z-index: 4; min-width: 20px; height: 20px; padding: 0 5px;
+  display: inline-flex; align-items: center; justify-content: center; border-radius: 999px;
+  font-family: var(--font-num); font-weight: 700; font-size: 11px; line-height: 1;
+  color: #5A3A18; background: #FFF6E2; border: 1.5px solid #D9B584;
+  box-shadow: 0 2px 0 rgba(140,105,60,.18);
+}
+.halli-deckcnt.pop { animation: halliCntPop .45s cubic-bezier(.22,1.5,.36,1) both; }
+.halli-deckcnt.opp { top: -8px; right: -6px; }
+.halli-ocard { position: relative; }
+.halli-me .halli-deck { position: relative; }
+.halli-me .halli-deck .halli-deckcnt { right: -7px; top: -7px; }
+.halli-gain .hg-num {
+  position: absolute; left: 50%; bottom: -4px; transform: translateX(-50%);
+  font-family: var(--font-num); font-weight: 700; font-size: 11px; color: #1F8A54; white-space: nowrap;
+}
+.tt-halli .halli-me .halli-pay-chip { top: auto; bottom: 2px; right: 12px; }
+.tt-halli .halli-me .halli-gain .hg-num { bottom: auto; top: 40%; }
+
+/* 모션 줄임 환경 존중 (v1.7) */
+@media (prefers-reduced-motion: reduce) {
+.halli-cnt-pop, .halli-delta, .halli-deckcnt.pop { animation: none !important; }
+}
+.tt-halli .halli-startnote { font-family: var(--font-head); font-weight: 800; font-size: 9.5px; line-height: 1.3; color: var(--tt-sub); white-space: nowrap; }

@@ -1,0 +1,525 @@
+/* 미니멀 테이블 — 테마 (css/theme.css)
+   담당: :root 색·폰트 변수, 낮/노을/밤 조명(data-mood), 리셋, 기본 타이포,
+         공용 .btn, 100dvh 화면 골격, Lumen 배경, 상단 조명 바 기본.
+   ※ 색·분위기를 바꾸려면 이 파일 하나만 열면 됩니다. */
+/* ============================================================
+   미니멀 테이블 — 깔끔한 카드/테이블 UI (라이트·다크 자동)
+   - 라이트: 오프화이트 페이퍼(#F7F8FA) · 흰 카드(#FFFFFF) · 얇은 보더(#E5E7EB)
+   - 다크:   차분한 슬레이트(#111318) · 카드(#191C24) · 보더(#272C38)
+   - 네온 글로우/격자 배경 없이 패·타일·보드가 한눈에 들어오는 단정한 화면
+   ============================================================ */
+:root {
+  color-scheme: light dark;
+  --bg: #F7F8FA;
+  --bg-soft: #EEF1F5;
+  --card: #FFFFFF;
+  --card-2: #F3F5F8;
+  --line: #E5E7EB;
+  --line-strong: #C9D0DA;
+  --ink: #111827;
+  --txt: #1F2937;
+  --muted: #5B6472;
+  --dim: #667085;
+  --primary-bg: #111827;
+  --primary-fg: #FFFFFF;
+  --amber: #B45309;
+  --amber-bg: #F5B324;
+  --amber-fg: #231500;
+  --amber-soft: #FDF1D7;
+  --green: #15803D;
+  --green-soft: #E1F5E7;
+  --red: #B91C1C;
+  --red-soft: #FBE7E7;
+  --blue: #1D4ED8;
+  --blue-soft: #E3ECFB;
+  --violet: #6D28D9;
+  --violet-soft: #EFE8FB;
+  --sel: #1D4ED8;
+  --mark: #D97706;
+  /* boards & pieces */
+  --wall: #334155;
+  --grid-line: #DDE3EA;
+  --slot-stroke: #2563EB;
+  --slot-fill: rgba(37, 99, 235, 0.06);
+  --ghost-hover: rgba(37, 99, 235, 0.35);
+  --ghost-sel: #E08A0B;
+  --ghost-sel-stroke: #92400E;
+  --paper: #FFFFFF;
+  --paper-ink: #111827;
+  --paper-line: #D7DCE4;
+  --card-back: #E9EDF3;
+  --card-back-line: #C3CBD8;
+  /* 정통 루미큐브 타일 (크림) */
+  --rt-bg: #F6EEDC;
+  --rt-edge: #DED2BA;
+  --rt-shadow: #CDBFA4;
+  --rt-red: #C62828;
+  --rt-blue: #1D4ED8;
+  --rt-amber: #B45309;
+  --rt-black: #1F2937;
+  --rt-joker: #7C3AED;
+  /* 원카드 4색 무늬 — 카드(흰 바탕)용 고정 색 / UI 칩용 테마 색 */
+  --cf-s: #111827;
+  --cf-h: #C81E1E;
+  --cf-d: #1D4ED8;
+  --cf-c: #15803D;
+  --cf-jb: #111827;
+  --cf-jc: #92400E;
+  --oc-atk: #B91C1C;
+  --oc-atk-soft: #FBE7E7;
+  --ui-s: #111827;
+  --ui-h: #B91C1C;
+  --ui-d: #1D4ED8;
+  --ui-c: #15803D;
+  --shadow: 0 1px 2px rgba(16, 24, 40, 0.05), 0 2px 6px rgba(16, 24, 40, 0.05);
+  --shadow-lg: 0 14px 36px rgba(16, 24, 40, 0.16);
+  --overlay: rgba(15, 23, 42, 0.42);
+  --radius: 16px;
+  --font-title: "Pretendard", "Apple SD Gothic Neo", "Noto Sans KR", sans-serif;
+  --font-head: "Pretendard", "Apple SD Gothic Neo", "Noto Sans KR", sans-serif;
+  --font-ui: "Pretendard", "Apple SD Gothic Neo", "Noto Sans KR", sans-serif;
+  --font-num: "Barlow Condensed", "JetBrains Mono", monospace;
+  --sb: env(safe-area-inset-bottom, 0px);
+}
+@media (prefers-color-scheme: dark) {
+:root {
+    --bg: #111318;
+    --bg-soft: #151922;
+    --card: #191C24;
+    --card-2: #20242E;
+    --line: #272C38;
+    --line-strong: #3A4150;
+    --ink: #F3F4F6;
+    --txt: #E4E7EC;
+    --muted: #A6AEBC;
+    --dim: #8E97A6;
+    --primary-bg: #F3F4F6;
+    --primary-fg: #111318;
+    --amber: #FBBF24;
+    --amber-soft: rgba(251, 191, 36, 0.14);
+    --green: #4ADE80;
+    --green-soft: rgba(74, 222, 128, 0.14);
+    --red: #F87171;
+    --red-soft: rgba(248, 113, 113, 0.14);
+    --blue: #60A5FA;
+    --blue-soft: rgba(96, 165, 250, 0.15);
+    --violet: #A78BFA;
+    --violet-soft: rgba(167, 139, 250, 0.16);
+    --sel: #93C5FD;
+    --mark: #FBBF24;
+    --wall: #94A3B8;
+    --grid-line: #2E3441;
+    --slot-stroke: #60A5FA;
+    --slot-fill: rgba(96, 165, 250, 0.05);
+    --ghost-hover: rgba(96, 165, 250, 0.4);
+    --ghost-sel: #F59E0B;
+    --ghost-sel-stroke: #FDE68A;
+    --card-back: #232834;
+    --card-back-line: #3E4657;
+    --rt-bg: #262B36;
+    --rt-edge: #3B4353;
+    --rt-shadow: #10131A;
+    --rt-red: #FF8C8C;
+    --rt-blue: #82B8FF;
+    --rt-amber: #FFC266;
+    --rt-black: #E8EBF0;
+    --rt-joker: #C4B5FD;
+    --ui-s: #E5E7EB;
+    --ui-h: #FCA5A5;
+    --ui-d: #93C5FD;
+    --ui-c: #86EFAC;
+    --shadow: 0 1px 2px rgba(0, 0, 0, 0.4);
+    --shadow-lg: 0 18px 44px rgba(0, 0, 0, 0.58);
+    --overlay: rgba(2, 4, 8, 0.66);
+  }
+}
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+html, body { margin: 0; padding: 0; }
+html { background: var(--bg); }
+body {
+  min-height: 100vh;
+  color: var(--txt);
+  font-family: var(--font-ui);
+  font-size: 15px;
+  line-height: 1.45;
+  background: var(--bg);
+  -webkit-font-smoothing: antialiased;
+}
+button, input { font-family: inherit; color: inherit; }
+button { cursor: pointer; }
+button:disabled { cursor: default; }
+h1, h2, h3, p { margin: 0; }
+#app {
+  position: relative;
+  width: 100%;
+  max-width: 1120px;
+  margin: 0 auto;
+  min-height: 100vh;
+  min-height: 100dvh;
+}
+#app.shake { animation: appShake 0.32s ease; }
+@keyframes appShake {
+  0% { transform: translate(0, 0); }
+  25% { transform: translate(-2px, 1px); }
+  50% { transform: translate(2px, -1px); }
+  75% { transform: translate(-1px, 1px); }
+  100% { transform: translate(0, 0); }
+}
+#app.shake-big { animation: appShakeBig 0.42s ease; }
+@keyframes appShakeBig {
+  0% { transform: translate(0, 0); }
+  20% { transform: translate(-4px, 2px); }
+  45% { transform: translate(4px, -2px); }
+  70% { transform: translate(-2px, 1px); }
+  100% { transform: translate(0, 0); }
+}
+.screen { display: none; }
+.screen.active {
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+  min-height: 100dvh;
+  padding: 0 14px calc(14px + var(--sb));
+}
+.btn {
+  min-height: 48px;
+  padding: 0 18px;
+  border-radius: 12px;
+  border: 1px solid var(--line-strong);
+  background: var(--card);
+  color: var(--ink);
+  font-family: var(--font-head);
+  font-weight: 600;
+  font-size: 16px;
+  letter-spacing: -0.1px;
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  transition: transform 0.08s ease, background 0.15s ease, border-color 0.15s ease, opacity 0.15s ease;
+  white-space: nowrap;
+}
+.btn:active:not(:disabled) { transform: scale(0.97); }
+.btn.primary { background: var(--primary-bg); color: var(--primary-fg); border-color: var(--primary-bg); }
+.btn.amber { background: var(--amber-bg); color: var(--amber-fg); border-color: var(--amber-bg); }
+.btn.ghost { background: transparent; border: 1px solid var(--line-strong); color: var(--ink); }
+.btn.ghost.on { background: var(--ink); border-color: var(--ink); color: var(--bg); }
+.btn.danger { background: var(--red-soft); border: 1px solid var(--red); color: var(--red); }
+.btn.block { width: 100%; }
+.btn.big { min-height: 56px; font-size: 19px; }
+.btn.sm { min-height: 44px; font-size: 14px; padding: 0 12px; border-radius: 10px; }
+.btn:disabled { opacity: 0.42; }
+
+/* ---------------- wide screens ---------------- */
+@media (min-width: 760px) {
+.screen.active { padding: 0 20px calc(18px + var(--sb)); }
+}
+@media (prefers-reduced-motion: reduce) {
+*, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
+}
+
+/* ============================================================
+   LUMEN TABLE — 3D 조명 배경 + 조명 3종(낮 / 노을 / 밤) + 입체 디테일
+   - 배경 캔버스(#lumen-stage)가 화면 뒤에서 실시간 3D 테이블을 그림
+   - data-mood 로 색온도·유리·하이라이트·그림자가 실시간 연동
+   - 보드/테이블에 은은한 3D 원근을 준다
+   ============================================================ */
+#lumen-stage {
+  position: fixed; inset: 0; z-index: 0; overflow: hidden; pointer-events: none;
+  background: var(--stage, linear-gradient(180deg, #EFE9DC 0%, #FBF3E4 28%, #E9DCC7 100%));
+}
+#lumen-stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; pointer-events: none; transform: translateZ(0); will-change: transform; }
+#app { z-index: 1; }
+
+/* ---------------- 조명 3종 토큰 ---------------- */
+html[data-mood="day"] {
+  color-scheme: light;
+  --bg: #E8DDCB;
+  --bg-soft: rgba(255, 250, 240, 0.55);
+  --stage: linear-gradient(180deg, #EFE9DC 0%, #FBF3E4 28%, #E9DCC7 100%);
+  --card: rgba(255, 251, 244, 0.80);
+  --card-2: rgba(247, 240, 227, 0.74);
+  --line: rgba(96, 78, 52, 0.15);
+  --line-strong: rgba(96, 78, 52, 0.30);
+  --ink: #1D1A15;
+  --txt: #2B2620;
+  --muted: #5A5346;
+  --dim: #6A6151;
+  --primary-bg: #1D1A15;
+  --primary-fg: #FFFCF5;
+  --amber: #A8550B;
+  --amber-bg: #F2B03A;
+  --amber-fg: #241600;
+  --amber-soft: rgba(245, 179, 36, 0.20);
+  --green: #15733A;
+  --green-soft: rgba(21, 128, 61, 0.12);
+  --red: #B3261E;
+  --red-soft: rgba(185, 28, 28, 0.10);
+  --blue: #1D4ED8;
+  --blue-soft: rgba(37, 99, 235, 0.10);
+  --violet: #6D28D9;
+  --violet-soft: rgba(109, 40, 217, 0.10);
+  --sel: #1D4ED8;
+  --mark: #C2610C;
+  --wall: #36445A;
+  --grid-line: rgba(74, 58, 36, 0.16);
+  --slot-stroke: #B4622A;
+  --slot-fill: rgba(180, 98, 42, 0.06);
+  --ghost-hover: rgba(180, 98, 42, 0.32);
+  --ghost-sel: #D9822B;
+  --ghost-sel-stroke: #8A4A12;
+  --paper: #FFFDF7;
+  --paper-ink: #1D1A15;
+  --paper-line: #D9CDB8;
+  --card-back: #EDE3D0;
+  --card-back-line: #C6B69A;
+  --rt-bg: #F6EEDC; --rt-edge: #DED2BA; --rt-shadow: #CDBFA4;
+  --rt-red: #C62828; --rt-blue: #1D4ED8; --rt-amber: #B45309; --rt-black: #1F2937; --rt-joker: #7C3AED;
+  --ui-s: #16130F; --ui-h: #B41C1C; --ui-d: #1D4ED8; --ui-c: #157A3D;
+  --shadow: 0 1px 2px rgba(74, 52, 22, 0.07), 0 4px 12px rgba(74, 52, 22, 0.07);
+  --shadow-lg: 0 18px 44px rgba(74, 52, 22, 0.22);
+  --overlay: rgba(46, 34, 18, 0.36);
+  --lx: 24%; --ly: 16%;
+  --sheen-ang: 135deg;
+  --rim: rgba(255, 255, 255, 0.85);
+  --sheen: rgba(255, 255, 255, 0.62);
+  --shade: rgba(62, 44, 20, 0.22);
+  --shade-deep: rgba(62, 44, 20, 0.36);
+  --tilt-x: 2.4deg;
+}
+html[data-mood="sunset"] {
+  color-scheme: dark;
+  --bg: #2A1711;
+  --bg-soft: rgba(80, 44, 28, 0.55);
+  --stage: linear-gradient(180deg, #3A2234 0%, #E08A5B 27%, #7A4429 100%);
+  --card: rgba(44, 25, 18, 0.70);
+  --card-2: rgba(72, 40, 26, 0.56);
+  --line: rgba(255, 214, 170, 0.16);
+  --line-strong: rgba(255, 214, 170, 0.34);
+  --ink: #FFF2E0;
+  --txt: #F8E3CB;
+  --muted: #E2BF9E;
+  --dim: #CBA88A;
+  --primary-bg: #FFD9A8;
+  --primary-fg: #3A2013;
+  --amber: #FFC078;
+  --amber-bg: #FFB867;
+  --amber-fg: #3A1E08;
+  --amber-soft: rgba(255, 184, 103, 0.18);
+  --green: #7CE0A3;
+  --green-soft: rgba(74, 222, 128, 0.14);
+  --red: #FF9A8A;
+  --red-soft: rgba(248, 113, 113, 0.16);
+  --blue: #9CC4FF;
+  --blue-soft: rgba(147, 197, 253, 0.15);
+  --violet: #C9B1FF;
+  --violet-soft: rgba(196, 181, 253, 0.16);
+  --sel: #FFD9A8;
+  --mark: #FFB867;
+  --wall: #F3C79E;
+  --grid-line: rgba(255, 220, 180, 0.16);
+  --slot-stroke: #FFC078;
+  --slot-fill: rgba(255, 192, 120, 0.07);
+  --ghost-hover: rgba(255, 192, 120, 0.35);
+  --ghost-sel: #FFB867;
+  --ghost-sel-stroke: #FFE7C4;
+  --paper: #FFFBF2;
+  --paper-ink: #221811;
+  --paper-line: #E0CFB8;
+  --card-back: #5A3424;
+  --card-back-line: #8A5A3E;
+  --rt-bg: #F6EEDC; --rt-edge: #DED2BA; --rt-shadow: #CDBFA4;
+  --rt-red: #C62828; --rt-blue: #1D4ED8; --rt-amber: #B45309; --rt-black: #1F2937; --rt-joker: #7C3AED;
+  --ui-s: #F1E6D8; --ui-h: #FF9D8A; --ui-d: #9CC4FF; --ui-c: #86E5A8;
+  --shadow: 0 1px 2px rgba(20, 8, 2, 0.35), 0 6px 16px rgba(20, 8, 2, 0.30);
+  --shadow-lg: 0 22px 54px rgba(16, 6, 2, 0.55);
+  --overlay: rgba(20, 8, 3, 0.55);
+  --lx: 78%; --ly: 22%;
+  --sheen-ang: 35deg;
+  --rim: rgba(255, 214, 164, 0.85);
+  --sheen: rgba(255, 232, 200, 0.50);
+  --shade: rgba(30, 10, 4, 0.32);
+  --shade-deep: rgba(20, 6, 2, 0.52);
+  --tilt-x: 2.4deg;
+}
+html[data-mood="night"] {
+  color-scheme: dark;
+  --bg: #070C18;
+  --bg-soft: rgba(30, 44, 72, 0.50);
+  --stage: linear-gradient(180deg, #050912 0%, #0E1930 27%, #141C2E 100%);
+  --card: rgba(18, 26, 44, 0.72);
+  --card-2: rgba(34, 46, 72, 0.54);
+  --line: rgba(160, 190, 255, 0.14);
+  --line-strong: rgba(160, 190, 255, 0.30);
+  --ink: #EEF4FF;
+  --txt: #D9E3F6;
+  --muted: #A3B4D1;
+  --dim: #8A99B3;
+  --primary-bg: #DCE8FF;
+  --primary-fg: #0C1526;
+  --amber: #FFD08A;
+  --amber-bg: #FFC46B;
+  --amber-fg: #1E1404;
+  --amber-soft: rgba(255, 196, 107, 0.14);
+  --green: #6EE7A0;
+  --green-soft: rgba(74, 222, 128, 0.14);
+  --red: #FF8F8F;
+  --red-soft: rgba(248, 113, 113, 0.15);
+  --blue: #8FBEFF;
+  --blue-soft: rgba(96, 165, 250, 0.16);
+  --violet: #B7A4FF;
+  --violet-soft: rgba(167, 139, 250, 0.16);
+  --sel: #9CC4FF;
+  --mark: #FFC46B;
+  --wall: #A9BCE6;
+  --grid-line: rgba(150, 180, 255, 0.15);
+  --slot-stroke: #8FB8FF;
+  --slot-fill: rgba(120, 160, 255, 0.06);
+  --ghost-hover: rgba(143, 184, 255, 0.35);
+  --ghost-sel: #FFC46B;
+  --ghost-sel-stroke: #FFE6B8;
+  --paper: #FFFBF2;
+  --paper-ink: #14110D;
+  --paper-line: #DCD3C2;
+  --card-back: #2B3856;
+  --card-back-line: #4B5E88;
+  --rt-bg: #F4ECD9; --rt-edge: #D8CCB3; --rt-shadow: #B9AC92;
+  --rt-red: #C62828; --rt-blue: #1D4ED8; --rt-amber: #B45309; --rt-black: #1F2937; --rt-joker: #7C3AED;
+  --ui-s: #E8EDF8; --ui-h: #FF9C9C; --ui-d: #9CC4FF; --ui-c: #86E8AC;
+  --shadow: 0 1px 2px rgba(0, 0, 0, 0.40), 0 8px 20px rgba(0, 0, 0, 0.35);
+  --shadow-lg: 0 24px 60px rgba(0, 0, 0, 0.60);
+  --overlay: rgba(2, 5, 12, 0.62);
+  --lx: 50%; --ly: 16%;
+  --sheen-ang: 160deg;
+  --rim: rgba(170, 200, 255, 0.70);
+  --sheen: rgba(190, 215, 255, 0.32);
+  --shade: rgba(0, 2, 10, 0.40);
+  --shade-deep: rgba(0, 1, 6, 0.62);
+  --tilt-x: 2.4deg;
+}
+
+/* ============================================================
+   터치 반응 · 끊김 최적화 (iPhone WebView)
+   - 모든 탭 대상: touch-action manipulation · 탭 하이라이트 제거 · 즉각 :active 피드백
+   - 애니메이션은 transform / opacity 만 사용
+   ============================================================ */
+button, .btn, input {
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* ============================================================
+   v1.4 — 한 화면(100dvh) 원스크린 압축 · 스크롤 튐 방지
+   기준: iPhone 세로 390×844 (safe-area 47+34 제외 ~763px), 소형 375×667
+   - 화면 자체는 스크롤되지 않고(창 스크롤 0), 필요한 내부 영역만 조용히 스크롤
+   - 모든 게임: 상단 요약 + 중앙 보드(flex:1, min-height:0) + 하단 조작 바
+   ============================================================ */
+
+/* 0) 페이지 고정: 창 스크롤 자체를 없앤다 */
+html, body { height: 100%; overflow: hidden; overscroll-behavior: none; }
+body { min-height: 0; }
+#app {
+  height: 100vh; height: 100dvh; min-height: 0; max-height: 100vh; max-height: 100dvh;
+  display: flex; flex-direction: column; overflow: hidden;
+}
+#app > .screen { flex: 1 1 auto; min-height: 0; }
+.screen.active {
+  display: flex; flex-direction: column;
+  height: 100vh; height: 100dvh; min-height: 0; max-height: 100dvh;
+  padding: 0 10px calc(6px + var(--sb));
+  overflow: hidden;
+}
+
+/* ============================================================
+   v1.6 — 따뜻한 햇살 미니멀 배경 · 공통 토이 3D 테이블(6종) · 말풍선 · 행동 피드 · 공지 게시판 · 부드러운 전환
+   (모션은 transform / opacity 만 애니메이션 · backdrop-filter 없음 · prefers-reduced-motion 존중)
+   ============================================================ */
+
+/* ---------- 1) 배경: 따뜻한 햇살 미니멀 카페 벽면 (CSS 그라디언트 + 경량 SVG, 스크립트/캔버스 없음) ---------- */
+#lumen-stage { background: var(--stage, #EFE6D8); transition: background-color .5s ease; }
+#lumen-stage .bg-wall {
+  position: absolute; inset: 0;
+  background:
+    radial-gradient(120% 70% at 78% 18%, rgba(255,252,244,.55) 0%, rgba(255,252,244,0) 60%),
+    linear-gradient(158deg, #F3EADC 0%, #EEE3D2 44%, #E6D9C5 100%);
+  transition: background .5s ease;
+}
+#lumen-stage .bg-sun {
+  position: absolute; left: -25%; top: -25%; width: 150%; height: 150%;
+  transform: rotate(-27deg); pointer-events: none;
+}
+#lumen-stage .bg-sun i {
+  position: absolute; display: block; border-radius: 18px;
+  background:
+    linear-gradient(90deg, rgba(255,246,226,0) 0%, rgba(255,247,230,.50) 12%, rgba(255,251,240,.66) 50%, rgba(255,247,230,.50) 88%, rgba(255,246,226,0) 100%),
+    linear-gradient(180deg, rgba(255,246,226,0) 0%, rgba(255,250,240,.30) 22%, rgba(255,250,240,.30) 78%, rgba(255,246,226,0) 100%);
+  transition: opacity .5s ease;
+}
+#lumen-stage .bg-sun .bs-a { left: 58%; top: 20%; width: 25%; height: 68%; }
+#lumen-stage .bg-sun .bs-b { left: 16%; top: 38%; width: 36%; height: 20%; opacity: .85; }
+#lumen-stage .bg-sun .bs-c { left: 30%; top: 64%; width: 17%; height: 15%; opacity: .7; }
+#lumen-stage .bg-sun .bs-d { left: 58%; top: 90%; width: 25%; height: 9%; opacity: .55; }
+#lumen-stage .bg-leaf {
+  position: absolute; right: -8px; bottom: 5.2%; width: 122px; height: 168px;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 270'%3E%3Cg fill='%2395A585'%3E%3Cpath d='M88 268h44l-8-58H96z'/%3E%3Cpath d='M98 210h24l3 58H95z' opacity='.85'/%3E%3C/g%3E%3Cg fill='none' stroke='%2395A585' stroke-width='5' stroke-linecap='round'%3E%3Cpath d='M108 212 C104 160 118 112 148 64'/%3E%3Cpath d='M112 212 C118 170 140 140 172 120'/%3E%3Cpath d='M104 212 C92 170 78 140 52 112'/%3E%3C/g%3E%3Cg fill='%2395A585'%3E%3Cpath d='M148 64 C132 56 126 40 132 24 C148 30 156 46 148 64z'/%3E%3Cpath d='M134 96 C118 92 108 78 110 62 C126 66 136 80 134 96z'/%3E%3Cpath d='M156 84 C172 78 186 84 194 98 C178 106 162 100 156 84z'/%3E%3Cpath d='M172 120 C182 106 196 102 206 108 C200 124 186 130 172 120z'/%3E%3Cpath d='M144 132 C130 130 120 118 122 104 C136 106 146 118 144 132z'/%3E%3Cpath d='M52 112 C38 110 28 98 30 82 C44 84 54 96 52 112z'/%3E%3Cpath d='M74 142 C60 142 50 132 50 118 C64 118 74 128 74 142z'/%3E%3Cpath d='M96 150 C82 154 68 148 64 134 C78 130 92 136 96 150z'/%3E%3Cpath d='M118 158 C130 156 142 162 146 176 C132 180 120 172 118 158z'/%3E%3Cpath d='M84 180 C70 184 56 178 52 164 C66 160 80 166 84 180z'/%3E%3C/g%3E%3C/svg%3E") no-repeat center / contain;
+  opacity: .38; pointer-events: none; transition: opacity .5s ease;
+}
+#lumen-stage .bg-floor {
+  position: absolute; left: 0; right: 0; bottom: 0; height: 6.4%;
+  background: linear-gradient(180deg, #E0C296 0%, #D4B080 42%, #C9A170 100%);
+  box-shadow: inset 0 2px 0 rgba(255,255,255,.45), inset 0 8px 12px rgba(150,110,60,.14);
+  transition: background .5s ease;
+}
+html[data-mood="sunset"] #lumen-stage .bg-wall {
+  background:
+    radial-gradient(120% 70% at 78% 18%, rgba(255,226,190,.5) 0%, rgba(255,226,190,0) 60%),
+    linear-gradient(158deg, #F8E4CE 0%, #F2D4B2 46%, #E7BF97 100%);
+}
+html[data-mood="sunset"] #lumen-stage .bg-sun i {
+  background:
+    linear-gradient(90deg, rgba(255,196,140,0) 0%, rgba(255,192,132,.55) 12%, rgba(255,214,158,.66) 50%, rgba(255,192,132,.55) 88%, rgba(255,196,140,0) 100%),
+    linear-gradient(180deg, rgba(255,196,140,0) 0%, rgba(255,208,150,.30) 22%, rgba(255,208,150,.30) 78%, rgba(255,196,140,0) 100%);
+}
+html[data-mood="sunset"] #lumen-stage .bg-floor { background: linear-gradient(180deg, #D9A676 0%, #C08C5C 60%, #AE7B4D 100%); }
+html[data-mood="sunset"] #lumen-stage .bg-leaf { opacity: .30; }
+html[data-mood="night"] #lumen-stage .bg-wall {
+  background:
+    radial-gradient(90% 55% at 16% 88%, rgba(255,196,120,.10) 0%, rgba(255,196,120,0) 62%),
+    linear-gradient(158deg, #262E47 0%, #1C2338 48%, #141928 100%);
+}
+html[data-mood="night"] #lumen-stage .bg-sun i {
+  background:
+    linear-gradient(90deg, rgba(150,172,236,0) 0%, rgba(150,172,236,.12) 12%, rgba(176,194,246,.17) 50%, rgba(150,172,236,.12) 88%, rgba(150,172,236,0) 100%),
+    linear-gradient(180deg, rgba(150,172,236,0) 0%, rgba(166,186,240,.08) 22%, rgba(166,186,240,.08) 78%, rgba(150,172,236,0) 100%);
+}
+html[data-mood="night"] #lumen-stage .bg-floor { background: linear-gradient(180deg, #2E3347 0%, #20253A 60%, #1A1F31 100%); box-shadow: inset 0 2px 0 rgba(255,255,255,.06); }
+html[data-mood="night"] #lumen-stage .bg-leaf { opacity: .16; }
+
+/* ---------- 4) 부드러운 화면 전환 (display:none 대신 opacity + translateY) ---------- */
+#app { position: relative; }
+#app > .screen {
+  display: flex; flex-direction: column;
+  position: absolute; inset: 0; z-index: 0;
+  opacity: 0; visibility: hidden; pointer-events: none;
+  transform: translateY(8px) scale(0.995);
+  transition: opacity .22s cubic-bezier(.22,1,.36,1), transform .22s cubic-bezier(.22,1,.36,1), visibility 0s linear .22s;
+}
+#app > .screen.active {
+  opacity: 1; visibility: visible; pointer-events: auto; z-index: 1;
+  transform: translateY(0) scale(1);
+  transition: opacity .22s cubic-bezier(.22,1,.36,1), transform .22s cubic-bezier(.22,1,.36,1), visibility 0s linear 0s;
+}
+
+/* ---------- 5) 손맛: 모든 탭 요소 즉각 반응 (120~160ms 탄성 · transform/opacity만) ---------- */
+button, .btn {
+  touch-action: manipulation; -webkit-tap-highlight-color: transparent;
+  transition: transform .14s cubic-bezier(.22,1,.36,1), opacity .14s ease, background-color .18s ease, border-color .18s ease, color .18s ease;
+}
+.btn:active:not(:disabled) {
+  transform: scale(0.96);
+}
+
+/* ---------- 6) 모션 줄임 환경 존중 ---------- */
+@media (prefers-reduced-motion: reduce) {
+#app > .screen, #app > .screen.active {
+    animation: none !important; transition: none !important;
+  }
+.btn:active:not(:disabled) { transform: none; }
+}

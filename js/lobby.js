@@ -1,0 +1,373 @@
+/* 미니멀 테이블 — 홈 로비·프로필·열린 방·방 만들기/입장 (lobby.js)
+   담당: 내 전적/닉네임 모달, 15종 게임 그리드(핵심 6종 정렬), 게임 소개 시트,
+         방 만들기/코드 입장/열린 방 목록, 로비 폴링. */
+(function () {
+  'use strict';
+  var NB = window.NB;
+  var $ = NB.$;
+  var el = NB.el;
+  var clear = NB.clear;
+  var T = NB.TEXT;
+
+  /* ---------------- profile ---------------- */
+  function setProfile(p) {
+    NB.profile = p;
+    renderProfileChip();
+  }
+  NB.setProfile = setProfile;
+  NB.renderProfileChip = function () { renderProfileChip(); };
+
+  function renderProfileChip() {
+    var p = NB.profile || { name: '플레이어', wins: 0, losses: 0, streak: 0, best: 0, played: 0, perGame: {} };
+    var nm = p.name || '플레이어';
+    var av = $('prof-avatar');
+    if (av) av.textContent = nm.slice(0, 1);
+    var n = $('prof-name');
+    if (n) n.textContent = nm;
+    var r = $('prof-rec');
+    if (r) {
+      var txt = p.wins + '승 ' + p.losses + '패';
+      if (p.streak >= 2) txt += ' · 🔥' + p.streak + '연승';
+      r.textContent = txt;
+    }
+    NB.renderGameGrid();
+  }
+
+  function loadProfile() {
+    return NB.api('api/profile').then(function (res) {
+      if (res && res.ok && res.profile) setProfile(res.profile);
+      else renderProfileChip();
+    });
+  }
+  NB.loadProfile = loadProfile;
+
+  function openProfileModal() {
+    var p = NB.profile || { name: '플레이어', wins: 0, losses: 0, streak: 0, best: 0, played: 0, perGame: {} };
+    NB.openModal(function (card, close) {
+      NB.modalHead(card, T.lobby.profileTitle, close);
+      var body = el('div', 'modal-body');
+      var grid = el('div', 'record-grid');
+      var boxes = [
+        { num: p.wins, label: '승리' },
+        { num: p.losses, label: '패배' },
+        { num: p.streak, label: '연승 콤보', hot: p.streak >= 2 },
+      ];
+      boxes.forEach(function (b) {
+        var box = el('div', 'record-box' + (b.hot ? ' hot' : ''));
+        box.appendChild(el('div', 'rb-num', String(b.num)));
+        box.appendChild(el('div', 'rb-label', b.label));
+        grid.appendChild(box);
+      });
+      body.appendChild(grid);
+      body.appendChild(el('div', 'field-label', '닉네임'));
+      var input = el('input', 'nick-input');
+      input.type = 'text';
+      input.maxLength = 12;
+      input.value = p.name || '';
+      input.placeholder = '1~12자';
+      input.setAttribute('aria-label', '닉네임');
+      body.appendChild(input);
+      var saveBtn = el('button', 'btn primary block', T.lobby.saveNick);
+      saveBtn.type = 'button';
+      saveBtn.style.marginTop = '10px';
+      saveBtn.onclick = function () {
+        var v = (input.value || '').trim();
+        if (!v) { NB.toast(T.lobby.nickEmpty, 'bad'); return; }
+        saveBtn.disabled = true;
+        NB.post('api/profile', { name: v }).then(function (res) {
+          saveBtn.disabled = false;
+          if (res && res.ok && res.profile) {
+            setProfile(res.profile);
+            NB.toast(T.lobby.nickSaved, 'good');
+            close();
+            if (NB.screen === 'room') NB.renderRoom && NB.renderRoom();
+          } else {
+            NB.toast((res && res.error) || '저장 실패', 'bad');
+          }
+        });
+      };
+      body.appendChild(saveBtn);
+
+      var games = (NB.data && NB.data.games) || NB.allGames();
+      body.appendChild(el('div', 'field-label', '게임별 전적'));
+      games.forEach(function (g) {
+        var rec = (p.perGame && p.perGame[g.id]) || { wins: 0, losses: 0, played: 0 };
+        var row = el('div', 'per-game-row');
+        row.appendChild(el('span', '', g.name));
+        row.appendChild(el('b', '', rec.wins + '승 ' + rec.losses + '패'));
+        body.appendChild(row);
+      });
+      body.appendChild(el('p', '', '최고 연승: ' + (p.best || 0) + ' · 총 ' + (p.played || 0) + '판'));
+      card.appendChild(body);
+    });
+  }
+  NB.openProfileModal = openProfileModal;
+
+  /* ---------------- lobby ---------------- */
+  function tileMeta(g) {
+    var players;
+    var counts = g.counts && g.counts.length ? g.counts : null;
+    if (!counts) {
+      if (g.id === 'quoridor') counts = [2, 4];
+      else if (g.min === g.max) counts = [g.min];
+      else counts = [g.min, g.max];
+    }
+    if (counts.length === 1) players = counts[0] + '인';
+    else {
+      var contiguous = true;
+      for (var i = 1; i < counts.length; i++) if (counts[i] !== counts[i - 1] + 1) contiguous = false;
+      players = contiguous ? (counts[0] + '~' + counts[counts.length - 1] + '인') : (counts.join('·') + '인');
+    }
+    return players + ' · ' + (g.mins || 3) + '분';
+  }
+  NB.tileMeta = tileMeta;
+
+  /* v1.8.0 — 맨 위 핵심 6종 순서: 쿼리도 · 인디언 포커 · 할리갈리 · 다빈치 코드 · 원카드 · 오목 */
+  var FEATURED = ['quoridor', 'indian_poker', 'halli', 'davinci', 'onecard', 'gomoku'];
+  var FEATURED_BADGE = 4;
+  NB.FEATURED = FEATURED;
+  function renderGameGrid() {
+    var grid = $('game-grid');
+    if (!grid) return;
+    var games = (NB.data && NB.data.games) || NB.allGames();
+    var lc = $('lobby-count');
+    if (lc) lc.textContent = games.length + '가지 게임';
+    /* 같은 목록이면 DOM 을 다시 만들지 않는다 — 스크롤 위치도 그대로 */
+    var sig = (NB.mood || '') + '|' + games.map(function (g) { return g.id + ':' + g.name + ':' + g.icon + ':' + g.color; }).join(',');
+    if (grid.__sig === sig && grid.childNodes.length) return;
+    var keepTop = grid.scrollTop || 0;
+    grid.__sig = sig;
+    clear(grid);
+    /* 맨 위 6개(핵심)를 먼저: 쿼리도 · 인디언 포커 · 할리갈리 · 다빈치 코드 · 원카드 · 오목 */
+    var ordered = [];
+    FEATURED.forEach(function (id) {
+      for (var i = 0; i < games.length; i++) if (games[i].id === id) { ordered.push(games[i]); break; }
+    });
+    games.forEach(function (g) { if (FEATURED.indexOf(g.id) < 0) ordered.push(g); });
+    ordered.forEach(function (g, idx) {
+      var feat = idx < FEATURED_BADGE;
+      var btn = el('button', 'game-tile game-tile-big' + (feat ? ' featured' : '') + ' gt-c-' + g.id);
+      btn.type = 'button';
+      btn.setAttribute('role', 'listitem');
+      btn.setAttribute('aria-label', g.name + ' — 대기방 열기');
+      btn.style.setProperty('--ac', g.color || '#B9814F');
+      var top = el('span', 'gt-top');
+      var dot = el('i', 'gt-dot');
+      dot.setAttribute('aria-hidden', 'true');
+      top.appendChild(dot);
+      if (feat) top.appendChild(el('span', 'gt-star', '추천'));
+      btn.appendChild(top);
+      var art = el('span', 'gt-art');
+      art.setAttribute('aria-hidden', 'true');
+      /* v1.9.1 — 홈 선반 카드는 토이풍 입체 일러스트(NB.artHtml)를 우선 사용 */
+      art.innerHTML = (NB.artHtml && NB.artHtml(g.id)) || NB.iconHtml(g.icon) || '';
+      btn.appendChild(art);
+      var txt = el('span', 'gt-text');
+      txt.appendChild(el('span', 'gt-name', g.name));
+      txt.appendChild(el('span', 'gt-meta', tileMeta(g)));
+      btn.appendChild(txt);
+      btn.onclick = function () { NB.sfx.play('tap'); enterWaitingRoom(g); };
+      grid.appendChild(btn);
+    });
+    if (keepTop) grid.scrollTop = keepTop;
+  }
+  NB.renderGameGrid = renderGameGrid;
+
+  function openGameSheet(g) {
+    var modes = NB.timerModeLabels(g);
+    NB.sheetTimer = NB.sheetTimer && modes.some(function (m) { return m.id === NB.sheetTimer; }) ? NB.sheetTimer : 'normal';
+    NB.openModal(function (card, close) {
+      NB.modalHead(card, g.name, close, NB.iconHtml(g.icon) || '', g.color);
+      card.style.setProperty('--ac', g.color);
+      var body = el('div', 'modal-body');
+      body.appendChild(el('p', 'sheet-desc', g.desc));
+      body.appendChild(el('p', 'sheet-quick', tileMeta(g) + ' · 턴 제한 ' + (NB.timerSecsFor(g, 'normal') || g.baseTimer || 20) + '초'));
+
+      var det = el('details', 'rules-fold');
+      det.appendChild(el('summary', 'rules-summary', T.lobby.ruleView));
+      var ul = el('ul', 'rules-list');
+      ul.style.setProperty('--ac', g.color);
+      (g.rules || []).forEach(function (r) { ul.appendChild(el('li', '', r)); });
+      det.appendChild(ul);
+      body.appendChild(det);
+
+      body.appendChild(el('div', 'field-label', T.lobby.timerLabel));
+      var chips = el('div', 'chips');
+      chips.style.marginTop = '6px';
+      var chipEls = [];
+      modes.forEach(function (m) {
+        var c = el('button', 'chip' + (m.id === NB.sheetTimer ? ' on' : ''), m.text);
+        c.type = 'button';
+        c.setAttribute('data-timer', m.id);
+        c.onclick = function () {
+          NB.sheetTimer = m.id;
+          chipEls.forEach(function (x) { x.classList.remove('on'); });
+          c.classList.add('on');
+          NB.sfx.play('tap');
+        };
+        chipEls.push(c);
+        chips.appendChild(c);
+      });
+      body.appendChild(chips);
+      card.appendChild(body);
+
+      var actions = el('div', 'modal-actions');
+      var invite = el('button', 'btn ghost', T.lobby.sheetInvite);
+      invite.type = 'button';
+      invite.onclick = function () { invite.disabled = true; NB.sfx.play('tap'); createRoom(g.id, NB.sheetTimer, false); };
+      var solo = el('button', 'btn primary', T.lobby.sheetSolo);
+      solo.type = 'button';
+      solo.onclick = function () { solo.disabled = true; NB.sfx.play('tap'); createRoom(g.id, NB.sheetTimer, true); };
+      actions.appendChild(invite);
+      actions.appendChild(solo);
+      card.appendChild(actions);
+    });
+  }
+  NB.openGameSheet = openGameSheet;
+
+  /* 로비에서 게임 타일을 누르면 → 바로 그 게임의 대기방(초대·설정·룰)으로 들어간다 */
+  function enterWaitingRoom(g) {
+    if (NB.creatingRoom) return;
+    NB.creatingRoom = true;
+    NB.post('api/rooms', { game: g.id, timer: NB.sheetTimer || 'normal' }).then(function (res) {
+      NB.creatingRoom = false;
+      if (res && res.ok) {
+        NB.closeModal();
+        NB.code = res.code;
+        NB.applyRoom(res);
+        return;
+      }
+      if (res && res.offline) {
+        /* 미리보기(오프라인)에서는 대기방을 못 열므로 게임 소개 시트를 보여 준다 */
+        openGameSheet(g);
+        return;
+      }
+      NB.toast((res && res.error) || '대기방을 만들지 못했어요', 'bad');
+    });
+  }
+  NB.enterWaitingRoom = enterWaitingRoom;
+
+  function createRoom(game, timer, withBot) {
+    NB.post('api/rooms', { game: game, timer: timer }).then(function (res) {
+      if (!res || !res.ok) { NB.toast((res && res.error) || T.lobby.createFail, 'bad'); return; }
+      NB.closeModal();
+      NB.code = res.code;
+      NB.applyRoom(res);
+      if (withBot) {
+        NB.post('api/room/' + res.code + '/addbot', {}).then(function (res2) {
+          if (res2 && res2.ok) {
+            applyRoom(res2);
+            NB.post('api/room/' + res.code + '/start', {}).then(function (res3) {
+              if (res3 && res3.ok) applyRoom(res3);
+              else NB.toast((res3 && res3.error) || T.lobby.startFail, 'bad');
+            });
+          }
+        });
+      }
+    });
+  }
+  NB.createRoom = createRoom;
+
+  function joinRoom(code) {
+    code = (code || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 4);
+    if (code.length < 4) { NB.toast(T.lobby.joinHint, 'bad'); return; }
+    /* 웹 어댑터: ?room= 링크 자동 입장(core.js applyInviteFromUrl)이 성공/실패를 알 수 있게 promise 를 돌려준다 */
+    return NB.post('api/room/' + code + '/join', {}).then(function (res) {
+      if (!res || !res.ok) { NB.toast((res && res.error) || T.lobby.joinFail, 'bad'); return res; }
+      NB.sfx.play('tap');
+      NB.code = res.code;
+      NB.applyRoom(res);
+      return res;
+    });
+  }
+  NB.joinRoom = joinRoom;
+
+  NB.roomsCache = null;
+  NB.roomsOpen = false;
+
+  function renderRoomsInto(list, offline) {
+    if (!list) return;
+    clear(list);
+    if (offline) {
+      list.appendChild(el('div', 'empty-note', T.lobby.previewNote));
+      return;
+    }
+    var rooms = NB.roomsCache || [];
+    if (!rooms.length) {
+      list.appendChild(el('div', 'empty-note', T.lobby.emptyRooms));
+      return;
+    }
+    rooms.forEach(function (r) {
+      var g = NB.gameMeta(r.game) || { name: r.game, color: '#00E5FF' };
+      var row = el('div', 'room-row');
+      row.appendChild(el('span', 'r-code', r.code));
+      var info = el('div', 'r-info');
+      info.appendChild(el('div', 'r-game', g.name + ' · ' + r.count + '/' + r.max + '명'));
+      var sub = el('div', 'r-sub');
+      var dot = el('span', 'status-dot' + (r.status === 'playing' ? ' playing' : ''));
+      sub.appendChild(dot);
+      sub.appendChild(document.createTextNode((r.status === 'playing' ? '진행 중' : '대기 중') + ' · ' + (r.names || []).join(', ')));
+      info.appendChild(sub);
+      row.appendChild(info);
+      var canJoin = r.status === 'waiting' && !r.full;
+      var btn = el('button', 'btn sm ' + (canJoin ? 'primary' : 'ghost'), canJoin ? '참여' : '진행 중');
+      btn.type = 'button';
+      btn.disabled = !canJoin;
+      btn.onclick = function () { NB.closeModal(); joinRoom(r.code); };
+      row.appendChild(btn);
+      list.appendChild(row);
+    });
+  }
+
+  function updateRoomsBadge(offline) {
+    var b = $('rooms-count');
+    var btn = $('btn-rooms');
+    var n = offline ? 0 : (NB.roomsCache || []).length;
+    if (b) b.textContent = offline ? '—' : String(n);
+    /* v1.9.1 — 열린 방이 있을 때만 하단 원목 바 위에 작게 표시 */
+    if (btn) {
+      btn.style.display = (offline || !n) ? 'none' : '';
+      btn.setAttribute('aria-label', '열린 방 ' + n + '개 보기');
+    }
+  }
+
+  function openRoomsModal() {
+    NB.roomsOpen = true;
+    NB.openModal(function (card, close) {
+      NB.modalHead(card, T.lobby.roomsTitle, close);
+      var body = el('div', 'modal-body');
+      var list = el('div', 'rooms-list');
+      list.id = 'rooms-modal-list';
+      body.appendChild(list);
+      card.appendChild(body);
+      renderRoomsInto(list);
+      refreshRooms();
+    });
+    NB.afterModalClose = function () { NB.roomsOpen = false; };
+  }
+
+  function refreshRooms() {
+    if (NB.screen !== 'lobby') return Promise.resolve();
+    return NB.api('api/rooms').then(function (res) {
+      if (res && res.ok) {
+        NB.offline = false;
+        NB.roomsCache = res.rooms || [];
+        updateRoomsBadge(false);
+        if (NB.roomsOpen) renderRoomsInto($('rooms-modal-list'), false);
+      } else if (res && res.offline) {
+        NB.roomsCache = null;
+        updateRoomsBadge(true);
+        if (NB.roomsOpen) renderRoomsInto($('rooms-modal-list'), true);
+      }
+    });
+  }
+  NB.refreshRooms = refreshRooms;
+
+  function startLobbyPoll() {
+    NB.stopPoll();
+    NB.pollKind = 'lobby';
+    NB.lobbyTimer = setInterval(function () { if (!document.hidden && NB.screen === 'lobby') refreshRooms(); }, 2600);
+  }
+
+  NB.startLobbyPoll = startLobbyPoll;
+})();

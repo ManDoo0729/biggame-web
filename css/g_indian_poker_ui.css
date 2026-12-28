@@ -1,0 +1,726 @@
+/* 미니멀 테이블 — 인디언 포커 UI 개편 (css/g_indian_poker_ui.css)
+   담당: v1.7.1 알약 바 · v1.7.2 폴드 안내 · v1.8.1 총 칩 라벨 ·
+         v1.8.2 카운트다운/추가 베팅 · v1.8.3 2단 레이즈 조절 바. */
+/* ============================================================
+   v1.7.1 — 인디언 포커 심플 알약 바 리디자인 · 다빈치 코드 한 줄 자동 축소
+   ============================================================ */
+
+/* ---------- 1) 인디언 포커: 상단은 [‹ 나가기] + [N/M] 알약만 (공용 헤더·상태줄 감춤) ---------- */
+#screen-game.ip-min > .game-top,
+#screen-game.ip-min > .game-status { display: none !important; }
+.ip-fp .ip-top {
+  flex: 0 0 auto; display: flex; align-items: center; justify-content: space-between;
+  flex-wrap: nowrap; gap: 8px;
+  padding: calc(6px + env(safe-area-inset-top, 0px)) 2px 2px;
+}
+.ip-fp .ip-exit-pill {
+  display: inline-flex; align-items: center; justify-content: center;
+  min-height: 44px; padding: 0 16px; border-radius: 999px;
+  border: 2px solid var(--ip-plate-bd); background: var(--ip-plate-bg); color: var(--ip-ink);
+  font-family: var(--font-head); font-weight: 800; font-size: 14px; line-height: 1;
+  box-shadow: 0 2px 0 rgba(140,105,60,.16);
+  -webkit-tap-highlight-color: transparent; touch-action: manipulation;
+}
+.ip-fp .ip-exit-pill:active { transform: scale(.96); }
+.ip-fp .ip-round-pill {
+  display: inline-flex; align-items: center; justify-content: center; gap: 1px;
+  min-height: 40px; padding: 0 16px; border-radius: 999px;
+  border: 2px solid var(--ip-plate-bd); background: var(--ip-plate-bg); color: var(--ip-ink);
+  font-family: var(--font-num); font-weight: 700; font-size: 17px; line-height: 1;
+  box-shadow: 0 2px 0 rgba(140,105,60,.16);
+}
+.ip-fp .ip-round-pill span { color: var(--ip-sub); font-weight: 600; font-size: 15px; }
+
+/* 작은 원목 이름/칩 알약 1개: [● 이름  🪙 180] (한 줄) */
+.ip-fp .ip-plate {
+  display: inline-flex; flex-direction: row; align-items: center; gap: 6px;
+  padding: 5px 12px 5px 8px; border-radius: 999px; max-width: 160px;
+  background: var(--ip-plate-bg); border: 2px solid var(--pcd, var(--ip-plate-bd));
+  box-shadow: 0 2px 0 rgba(140,105,60,.18), 0 4px 8px rgba(110,80,40,.10);
+  line-height: 1; white-space: nowrap; z-index: 4;
+}
+.ip-fp .ip-pname {
+  font-family: var(--font-head); font-weight: 800; font-size: 12px; color: var(--ip-ink);
+  max-width: 92px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.ip-fp .ip-pchips {
+  display: inline-flex; align-items: center; gap: 4px;
+  font-size: 13px; color: var(--ip-ink); white-space: nowrap;
+}
+.ip-fp .ip-pchips b { font-family: var(--font-num); font-weight: 700; font-size: 15px; color: var(--ip-ink); }
+.ip-fp .ip-coin {
+  display: inline-block; width: 13px; height: 13px; border-radius: 50%; flex: none; font-size: 0;
+  background: radial-gradient(circle at 35% 30%, #FFF3D0 0%, #F2CE7A 55%, #D9A94E 100%);
+  border: 1.5px solid #C08F45; box-shadow: inset 0 0 0 2px rgba(255,255,255,.35);
+}
+.ip-fp.is-2p .ip-plate { max-width: 240px; padding: 6px 15px 6px 10px; gap: 7px; }
+.ip-fp.is-2p .ip-pname { font-size: 14px; max-width: 150px; }
+.ip-fp.is-2p .ip-pchips { font-size: 15px; }
+.ip-fp.is-2p .ip-pchips b { font-size: 18px; }
+.ip-fp.is-2p .ip-coin { width: 15px; height: 15px; }
+
+/* 가운데: 넉넉한 여백 + 크림 원목 알약 바 하나 [내 N | 팟 N | 상대(최고) N] */
+.ip-fp .ip-table-inner { display: none; }
+
+/* 잡다한 점선 링 제거 */
+.ip-fp .ip-center-pot { top: 53%; gap: 6px; }
+.ip-fp.is-2p .ip-center-pot { top: 56%; }
+.ip-fp .ip-betbar {
+  display: inline-flex; align-items: stretch;
+  border-radius: 999px; overflow: hidden; max-width: 96%;
+  background: var(--ip-plate-bg); border: 2px solid var(--ip-plate-bd);
+  box-shadow: 0 3px 0 rgba(140,105,60,.16), 0 6px 12px rgba(110,80,40,.10);
+  white-space: nowrap;
+}
+.ip-fp .ip-bb {
+  display: inline-flex; align-items: baseline; gap: 4px; padding: 7px 16px;
+  font-family: var(--font-head); font-weight: 800; font-size: 13px; color: var(--ip-sub);
+  background: transparent;
+}
+.ip-fp .ip-bb + .ip-bb { border-left: 1.5px solid rgba(190,160,120,.45); }
+.ip-fp .ip-bb b { font-family: var(--font-num); font-weight: 700; font-size: 18px; color: var(--ip-ink); }
+.ip-fp .ip-bb-pot, .ip-fp .ip-bb-pot .ip-bb-lbl { background: transparent; color: var(--ip-sub); }
+.ip-fp .ip-bb-pot b { font-size: 18px; color: var(--ip-ink); }
+.ip-fp.is-2p .ip-bb { font-size: 15px; padding: 8px 20px; }
+.ip-fp.is-2p .ip-bb b { font-size: 21px; }
+.ip-fp.is-2p .ip-bb-pot b { font-size: 21px; }
+.ip-fp .ip-need.ip-need-opp { margin-top: 0; }
+
+/* 하단: 깔끔한 2줄 원목 버튼 — 1줄 [폴드 | 체크/콜 +N], 2줄 [+10 | +20 | 올인] */
+.ip-fp .ip-ctrl { gap: 8px; padding-bottom: 2px; }
+.ip-fp .ip-btns { gap: 10px; }
+.ip-fp .ip-btns .ip-btn {
+  flex: 1 1 0; min-width: 0; min-height: 52px; padding: 0 10px; border-radius: 18px;
+  display: flex; flex-direction: row; align-items: center; justify-content: center; gap: 0;
+  font-family: var(--font-head); font-weight: 800; font-size: 16px; white-space: nowrap;
+  color: #5B4635; background: linear-gradient(180deg, #FBE9C8, #EFCF96);
+  border: 2px solid #F6E7CC; text-shadow: none;
+  box-shadow: 0 3px 0 #C49A63, 0 5px 8px rgba(110,80,40,.12), inset 0 2px 0 rgba(255,255,255,.55);
+}
+.ip-fp .ip-btns .ip-btn::after { content: none; }
+.ip-fp .ip-btns .ip-btn:active:not(:disabled) {
+  transform: translateY(2px); box-shadow: 0 1px 0 #C49A63, inset 0 2px 0 rgba(255,255,255,.55);
+}
+.ip-fp .ip-btns .ip-btn-fold { background: linear-gradient(180deg, #F8DDD6, #ECB8AA); color: #8A3A2E; }
+.ip-fp .ip-btns .ip-btn-check { background: linear-gradient(180deg, #E8F0F8, #C6DAEE); color: #2F5A86; }
+.ip-fp .ip-btns .ip-btn-call { background: linear-gradient(180deg, #DDF3EA, #B4E0CE); color: #226A55; }
+.ip-fp .ip-raise-chip {
+  flex: 1 1 0; min-width: 0; min-height: 48px; padding: 0 8px; border-radius: 16px;
+  font-family: var(--font-head); font-weight: 800; font-size: 15px; color: #6B4420;
+  border: 2px solid #F6E7CC; background: linear-gradient(180deg, #FBE7BE, #EBC77F);
+  box-shadow: 0 3px 0 #C49A63, 0 5px 8px rgba(110,80,40,.12), inset 0 2px 0 rgba(255,255,255,.55);
+  text-shadow: none;
+}
+.ip-fp .ip-raise-chip.allin { color: #8A3A2E; background: linear-gradient(180deg, #F8DDD6, #ECB8AA); border-color: #F6E7CC; }
+.ip-fp .ip-raise-chip:active:not(:disabled) { transform: translateY(2px); box-shadow: 0 1px 0 #C49A63; }
+@media (max-height: 700px) {
+.ip-fp .ip-center-pot { top: 50%; }
+.ip-fp.is-2p .ip-center-pot { top: 53%; }
+.ip-fp .ip-btns .ip-btn { min-height: 46px; font-size: 14.5px; }
+.ip-fp .ip-raise-chip { min-height: 42px; font-size: 13.5px; }
+}
+@media (max-width: 380px) {
+.ip-fp .ip-bb { font-size: 12px; padding: 6px 12px; }
+.ip-fp .ip-bb b { font-size: 16px; }
+.ip-fp.is-2p .ip-bb { font-size: 13.5px; padding: 7px 14px; }
+.ip-fp.is-2p .ip-bb b, .ip-fp.is-2p .ip-bb-pot b { font-size: 18px; }
+.ip-fp .ip-btns .ip-btn { font-size: 14.5px; }
+.ip-fp .ip-raise-chip { font-size: 13.5px; }
+}
+
+/* ============================================================
+   v1.7.2 — 2) 인디언 포커: 상대가 폴드(포기)로 판이 끝나면 중앙 3초 안내
+   "{이름}님이 포기했어요!" + "{이름}님이 포기해서 N초 후 다음 판으로 넘어갑니다"
+   ============================================================ */
+.ip-fp .ip-fold-panel {
+  position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
+  z-index: 30;
+  width: min(92%, 330px);
+  display: flex; flex-direction: column; align-items: center; gap: 7px;
+  padding: 14px 16px 14px; border-radius: 22px;
+  background: linear-gradient(180deg, #FFF9E6, #FBEFCC);
+  border: 3px solid #E8B04A;
+  box-shadow: 0 12px 26px rgba(110,80,40,.34), 0 3px 0 rgba(160,120,70,.25);
+  text-align: center;
+  animation: ipFoldIn .26s cubic-bezier(.22,1,.36,1) both;
+}
+html[data-mood="night"] .ip-fp .ip-fold-panel { background: linear-gradient(180deg, #4A4260, #3A3452); border-color: #C9A44A; }
+@keyframes ipFoldIn {
+  0% { transform: translate(-50%, -44%) scale(.9); opacity: 0; }
+  100% { transform: translate(-50%, -50%) scale(1); opacity: 1; }
+}
+.ip-fp .ip-fold-title {
+  font-family: var(--font-head); font-weight: 800; font-size: 21px; line-height: 1.2;
+  color: #8A4F0E; letter-spacing: -.2px; word-break: keep-all;
+}
+html[data-mood="night"] .ip-fp .ip-fold-title { color: #FFE08A; }
+.ip-fp .ip-fold-cd {
+  display: flex; align-items: baseline; justify-content: center; flex-wrap: wrap; gap: 0 2px;
+  min-height: 30px; max-width: 100%;
+  font-family: var(--font-head); font-weight: 800; font-size: 13.5px; line-height: 1.3; color: #6B4A2E;
+}
+html[data-mood="night"] .ip-fp .ip-fold-cd { color: #F0E2CC; }
+.ip-fp .ip-fold-who { white-space: nowrap; }
+.ip-fp .ip-fold-num {
+  font-family: var(--font-num); font-weight: 700; font-size: 32px; line-height: 1;
+  color: #B23A2A; text-shadow: 0 2px 0 rgba(255,255,255,.6); padding: 0 1px;
+}
+html[data-mood="night"] .ip-fp .ip-fold-num { color: #FF9B8A; text-shadow: none; }
+.ip-fp .ip-fold-msg { white-space: nowrap; }
+.ip-fp .ip-fold-deltas {
+  display: flex; align-items: center; justify-content: center; gap: 2px; flex-wrap: nowrap;
+  max-width: 100%; padding: 3px 12px; border-radius: 999px;
+  background: rgba(255,255,255,.55); border: 1.5px solid rgba(190,160,120,.35);
+  font-family: var(--font-num); font-weight: 700; font-size: 12.5px; white-space: nowrap;
+}
+html[data-mood="night"] .ip-fp .ip-fold-deltas { background: rgba(255,255,255,.08); border-color: rgba(200,180,255,.18); }
+.ip-fp .ip-fold-delta { color: var(--ip-ink); }
+.ip-fp .ip-fold-delta.plus { color: #1B6B3A; }
+.ip-fp .ip-fold-delta.minus { color: #A33A33; }
+html[data-mood="night"] .ip-fp .ip-fold-delta.plus { color: #9CE0B4; }
+html[data-mood="night"] .ip-fp .ip-fold-delta.minus { color: #F2A8A0; }
+.ip-fp .ip-fold-dot { color: var(--ip-sub); }
+.ip-fp .ip-fold-next {
+  min-height: 44px; padding: 0 20px; margin-top: 2px; border-radius: 999px;
+  font-family: var(--font-head); font-weight: 800; font-size: 14px;
+  background: linear-gradient(180deg, #F4CE82, #E2AB4C); color: #4B3410;
+  border: 2px solid #F6E3C4; box-shadow: 0 3px 0 #A9713E, 0 5px 10px rgba(110,80,40,.2);
+}
+.ip-fp .ip-fold-next:active:not(:disabled) { transform: translateY(2px); box-shadow: 0 1px 0 #A9713E; }
+.ip-fp .ip-fold-next:disabled { opacity: .55; }
+@media (max-width: 380px) {
+.ip-fp .ip-fold-panel { padding: 11px 12px 12px; }
+.ip-fp .ip-fold-title { font-size: 19px; }
+.ip-fp .ip-fold-num { font-size: 29px; }
+.ip-fp .ip-fold-cd { font-size: 12.5px; }
+}
+@media (prefers-reduced-motion: reduce) {
+.ip-fp .ip-fold-panel { animation: none !important; }
+.ip-fp .ip-exit-pill:active, .ip-fp .ip-btns .ip-btn:active:not(:disabled), .ip-fp .ip-raise-chip:active:not(:disabled) { transform: none; }
+.ip-fp .ip-fold-next:active:not(:disabled) { transform: none; }
+}
+
+/* 3) 인디언 포커 — 공개 예고 패널의 '왜 공개하는지' 한 줄 (상대 콜 +N · 베팅 일치) */
+.ip-fp .ip-rc-why {
+  font-family: var(--font-head); font-weight: 800; font-size: 10.5px; line-height: 1.3;
+  color: #7A4A2E; white-space: nowrap; max-width: 100%; overflow: hidden; text-overflow: ellipsis;
+}
+html[data-mood="night"] .ip-fp .ip-rc-why { color: #E0CDB8; }
+@media (max-width: 380px) {
+.ip-fp .ip-rc-why { font-size: 9.5px; }
+}
+
+/* ============================================================
+   v1.8.1 — 2) 인디언 포커: 중앙 알약 바 '총 칩' 라벨 (한 줄 고정)
+   ============================================================ */
+.ip-fp .ip-bb { flex: 0 0 auto; white-space: nowrap; }
+.ip-fp .ip-bb-lbl { white-space: nowrap; }
+@media (max-width: 380px) {
+.ip-fp .ip-bb { padding: 2px 6px; }
+.ip-fp .ip-bb + .ip-bb { border-left-width: 1px; }
+}
+
+/* ============================================================
+   v1.8.2 — 1) 인디언 포커: '5초 후 카드 공개' 초간결 카운트다운 + 하단 '추가 베팅' 원목 알약
+   ============================================================ */
+.ip-fp .ip-reveal-cd { gap: 1px; padding: 10px 16px 12px; }
+.ip-fp .ip-rc-big { gap: 1px; }
+.ip-fp .ip-rc-msg { font-size: 14px; letter-spacing: -.1px; }
+.ip-fp .ip-rc-sub {
+  font-family: var(--font-head); font-weight: 700; font-size: 10.5px; line-height: 1.2;
+  color: #9A7B58; white-space: nowrap; margin-top: 1px;
+}
+html[data-mood="night"] .ip-fp .ip-rc-sub { color: #C8B8A0; }
+.ip-fp .ip-rc-bar { margin-top: 7px; }
+
+/* 공개 카운트다운 중 하단 '추가 베팅' 줄 (+10 / +20 / 올인) */
+.ip-fp .ip-ctrl-reopen { gap: 4px; }
+.ip-fp .ip-reopen-row { justify-content: stretch; flex-wrap: nowrap; gap: 8px; }
+.ip-fp .ip-reopen-btn { flex: 1 1 0; min-height: 44px; font-size: 15px; }
+.ip-fp .ip-reopen-btn:disabled { opacity: .45; }
+
+/* 내 자리에서 추가 베팅 칩이 위로 날아오르는 연출 */
+.ip-fp .ip-me .ip-fly { top: 10%; }
+.ip-fp .ip-me .ip-fly-chip { --fx: 0px; --fy: -150px; }
+@media (max-height: 700px) {
+.ip-fp .ip-reveal-cd { padding: 8px 13px 9px; }
+.ip-fp .ip-rc-msg { font-size: 13px; }
+.ip-fp .ip-reopen-btn { min-height: 40px; font-size: 14px; }
+}
+
+/* 2) 인디언 포커 — 1단: 딱 3개 [폴드·포기] [체크 / 콜 +N] [레이즈·추가베팅] */
+.ip-fp .ip-btns3 { gap: 8px; flex-wrap: nowrap; }
+.ip-fp .ip-btns .ip-btn {
+  flex-direction: column; gap: 0; padding: 5px 6px 5px; min-height: 54px; line-height: 1.05;
+}
+.ip-fp .ip-btns .ip-btn .ip-btn-main { font-size: 16px; font-weight: 800; white-space: nowrap; }
+.ip-fp .ip-btns .ip-btn .ip-btn-sub {
+  display: block; margin-top: 2px; font-family: var(--font-head); font-weight: 700;
+  font-size: 10px; line-height: 1.1; opacity: .78; white-space: nowrap; letter-spacing: -.2px;
+}
+.ip-fp .ip-btns .ip-btn:disabled { opacity: .45; }
+.ip-fp .ip-btns .ip-btn-raise { background: linear-gradient(180deg, #FBE3B4, #E7BC76); color: #5B3A10; }
+
+/* 카운트다운 중 1단: [레이즈 · 추가베팅] 원목 알약 버튼 하나 */
+.ip-fp .ip-reopen-single { justify-content: stretch; flex-wrap: nowrap; gap: 0; }
+.ip-fp .ip-reopen-single .ip-btn {
+  flex: 1 1 0; min-width: 0; min-height: 54px; padding: 5px 10px; border-radius: 18px;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0;
+  font-family: var(--font-head); font-weight: 800; font-size: 16px; white-space: nowrap; line-height: 1.05;
+  color: #5B3A10; background: linear-gradient(180deg, #FBE3B4, #E7BC76);
+  border: 2px solid #F6E7CC; text-shadow: none;
+  box-shadow: 0 3px 0 #C49A63, 0 5px 8px rgba(110,80,40,.12), inset 0 2px 0 rgba(255,255,255,.55);
+}
+.ip-fp .ip-reopen-single .ip-btn::after { content: none; }
+.ip-fp .ip-reopen-single .ip-btn:active:not(:disabled) { transform: translateY(2px); box-shadow: 0 1px 0 #C49A63; }
+.ip-fp .ip-reopen-single .ip-btn:disabled { opacity: .45; }
+.ip-fp .ip-reopen-single .ip-btn .ip-btn-main { font-size: 16px; }
+.ip-fp .ip-reopen-single .ip-btn .ip-btn-sub {
+  display: block; margin-top: 2px; font-family: var(--font-head); font-weight: 700;
+  font-size: 10px; line-height: 1.1; opacity: .78; white-space: nowrap;
+}
+
+/* 2단: 레이즈 조절 바 — [-10] 금액 [+10] / [+30] [올인] / [‹ 뒤로] [N 베팅] */
+.ip-fp .ip-ctrl-adjust { gap: 8px; padding-bottom: 2px; }
+.ip-fp .ip-adj-row { display: flex; align-items: center; gap: 8px; width: 100%; min-width: 0; flex-wrap: nowrap; }
+.ip-fp .ip-adj-row > * { min-width: 0; }
+.ip-fp .ip-adj-num { justify-content: space-between; gap: 10px; }
+.ip-fp .ip-adj-btn {
+  flex: 0 0 auto; min-width: 72px; min-height: 48px; padding: 0 12px; border-radius: 16px;
+  font-family: var(--font-num); font-weight: 700; font-size: 18px; white-space: nowrap;
+  color: #5B4635; background: linear-gradient(180deg, #FFF9EC, #EFD9B4);
+  border: 2px solid #F3E0BE;
+  box-shadow: 0 3px 0 #C49A63, 0 5px 8px rgba(110,80,40,.14), inset 0 2px 0 rgba(255,255,255,.6);
+}
+.ip-fp .ip-adj-btn:active:not(:disabled) { transform: translateY(2px); box-shadow: 0 1px 0 #C49A63; }
+.ip-fp .ip-adj-btn:disabled { opacity: .4; box-shadow: none; }
+.ip-fp .ip-adj-val {
+  flex: 1 1 auto; min-width: 0; display: flex; align-items: center; justify-content: center;
+  min-height: 48px; padding: 0 8px; border-radius: 16px;
+  background: #FFF9EC; border: 2px solid #E2BF92;
+  box-shadow: inset 0 2px 4px rgba(140,105,60,.14);
+}
+html[data-mood="night"] .ip-fp .ip-adj-val { background: #35324C; border-color: #56516F; }
+.ip-fp .ip-adj-amt {
+  font-family: var(--font-num); font-weight: 700; font-size: 32px; line-height: 1; color: #7A4B0E;
+  letter-spacing: .5px;
+}
+html[data-mood="night"] .ip-fp .ip-adj-amt { color: #FFE08A; }
+.ip-fp .ip-adj-quick { gap: 8px; }
+.ip-fp .ip-adj-quick .ip-raise-chip { flex: 1 1 0; min-width: 0; min-height: 44px; border-radius: 16px; font-size: 15px; }
+.ip-fp .ip-adj-foot { gap: 8px; }
+.ip-fp .ip-adj-back {
+  flex: 0.85 1 0; min-width: 0; min-height: 50px; padding: 0 8px; border-radius: 16px;
+  font-family: var(--font-head); font-weight: 800; font-size: 14.5px; color: #5B4635;
+  background: linear-gradient(180deg, #FFF9EC, #EFD9B4); border: 2px solid #F3E0BE;
+  box-shadow: 0 3px 0 #C49A63, 0 5px 8px rgba(110,80,40,.12), inset 0 2px 0 rgba(255,255,255,.6);
+  white-space: nowrap;
+}
+.ip-fp .ip-adj-back:active { transform: translateY(2px); box-shadow: 0 1px 0 #C49A63; }
+.ip-fp .ip-adj-confirm {
+  flex: 1.25 1 0; min-width: 0; min-height: 50px; padding: 0 8px; border-radius: 16px;
+  font-family: var(--font-head); font-weight: 800; font-size: 16px; color: #5B3A10;
+  background: linear-gradient(180deg, #F8CE7E, #E4A63F); border: 2px solid #F6E3C4;
+  box-shadow: 0 3px 0 #B27A3E, 0 5px 8px rgba(110,80,40,.16), inset 0 2px 0 rgba(255,255,255,.5);
+  white-space: nowrap;
+}
+.ip-fp .ip-adj-confirm.allin {
+  color: #7A1F16; background: linear-gradient(180deg, #F8B3A6, #E48673); border-color: #F8D6CC;
+  box-shadow: 0 3px 0 #B45B45, 0 5px 8px rgba(110,80,40,.16), inset 0 2px 0 rgba(255,255,255,.5);
+}
+.ip-fp .ip-adj-confirm:active { transform: translateY(2px); box-shadow: 0 1px 0 #B27A3E; }
+html[data-mood="night"] .ip-fp .ip-adj-back { background: linear-gradient(180deg, #4A4568, #35324C); border-color: #56516F; color: #F0E9DB; box-shadow: 0 3px 0 #232036; }
+@media (max-width: 340px) {
+.ip-fp .ip-btns3 { gap: 6px; }
+.ip-fp .ip-btns .ip-btn .ip-btn-main { font-size: 14.5px; }
+.ip-fp .ip-btns .ip-btn .ip-btn-sub { font-size: 9px; }
+.ip-fp .ip-adj-btn { min-width: 62px; font-size: 16px; padding: 0 8px; }
+.ip-fp .ip-adj-amt { font-size: 28px; }
+.ip-fp .ip-adj-back, .ip-fp .ip-adj-confirm { font-size: 13.5px; }
+}
+@media (max-height: 700px) {
+.ip-fp .ip-btns .ip-btn, .ip-fp .ip-reopen-single .ip-btn { min-height: 48px; }
+.ip-fp .ip-adj-btn, .ip-fp .ip-adj-val { min-height: 42px; }
+.ip-fp .ip-adj-quick .ip-raise-chip { min-height: 38px; }
+.ip-fp .ip-adj-back, .ip-fp .ip-adj-confirm { min-height: 44px; }
+}
+@media (prefers-reduced-motion: reduce) {
+.ip-fp .ip-adj-btn:active:not(:disabled), .ip-fp .ip-adj-back:active, .ip-fp .ip-adj-confirm:active,
+  .ip-fp .ip-reopen-single .ip-btn:active:not(:disabled) { transform: none; }
+}
+
+/* ============================================================
+   v1.9.1 — 인디언 포커: 상단 ⏱ 타이머 · 100dvh 안전영역 한 화면 · 괄호 버튼 ·
+   중앙 정렬 심플 레이즈 바([-10] 금액 [+10] [올인] / [‹ 뒤로] [N 베팅])
+   ============================================================ */
+/* 1) 화면 골격: 100dvh + 위·아래 안전영역 안에 상단·테이블·하단 버튼이 1px도 잘리지 않게 */
+#screen-game.ip-min {
+  padding: 0 10px calc(4px + env(safe-area-inset-bottom, 0px));
+  height: 100dvh; max-height: 100dvh; overflow: hidden;
+}
+#screen-game.ip-min .board { padding: 0; overflow: hidden; }
+#screen-game.ip-min .controls { padding: 2px 0 0; flex: 0 0 auto; }
+.ip-fp.ip-wrap { flex: 1 1 auto; min-height: 0; max-height: 100%; gap: 2px; overflow: hidden; }
+.ip-fp .ip-top {
+  flex: 0 0 auto; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center;
+  width: 100%; gap: 6px; padding: calc(6px + env(safe-area-inset-top, 0px)) 0 2px;
+}
+.ip-fp .ip-exit-pill { justify-self: start; }
+.ip-fp .ip-round-pill { justify-self: center; }
+.ip-fp .ip-clock-pill {
+  justify-self: end; display: inline-flex; align-items: center; justify-content: center; gap: 4px;
+  min-height: 40px; min-width: 62px; padding: 0 12px; border-radius: 999px;
+  border: 2px solid var(--ip-plate-bd); background: var(--ip-plate-bg); color: var(--ip-ink);
+  font-family: var(--font-num); font-weight: 700; font-size: 17px; line-height: 1;
+  box-shadow: 0 2px 0 rgba(140,105,60,.16); white-space: nowrap;
+}
+.ip-fp .ip-clock-ico { font-size: 14px; line-height: 1; }
+.ip-fp .ip-clock-num { font-family: var(--font-num); font-weight: 700; font-size: 17px; color: var(--ip-ink); }
+.ip-fp .ip-stage { flex: 1 1 auto; min-height: 0; }
+.ip-fp.is-2p .ip-pos-center { top: 16px; }
+.ip-fp .ip-pos-center { top: 16px; }
+.ip-fp .ip-pos-left, .ip-fp .ip-pos-right { top: max(10%, 14px); }
+.ip-fp .ip-me { bottom: 3px; }
+
+/* 2) 1단 괄호 버튼: [폴드(포기)] [체크/콜 +N] [레이즈(추가 베팅)] — 한 줄 고정 */
+.ip-fp .ip-btns3 { gap: 6px; flex-wrap: nowrap; align-items: stretch; }
+.ip-fp .ip-btns3 .ip-btn {
+  flex: 1 1 0; min-width: 0; min-height: 54px; padding: 0 4px; border-radius: 18px;
+  display: flex; flex-direction: row; align-items: center; justify-content: center; gap: 0;
+  font-family: var(--font-head); font-weight: 800; letter-spacing: -.35px; line-height: 1;
+  font-size: clamp(10px, 3.05vw, 15px); white-space: nowrap;
+}
+.ip-fp .ip-reopen-single .ip-btn { flex-direction: row; font-size: 16px; padding: 0 10px; }
+
+/* 3) 2단 레이즈 바: 가운데 정렬 · [-10] 금액 [+10] [올인] 한 줄 + [‹ 뒤로] [N 베팅] */
+.ip-fp .ip-ctrl-adjust {
+  align-items: center; justify-content: center; margin: 0 auto; width: 100%; gap: 8px;
+}
+.ip-fp .ip-ctrl-adjust .ip-adj-row {
+  display: flex; align-items: center; justify-content: center; gap: 6px;
+  width: 100%; max-width: 420px; margin: 0 auto; min-width: 0; flex-wrap: nowrap;
+}
+.ip-fp .ip-ctrl-adjust .ip-adj-num { justify-content: center; gap: 6px; }
+.ip-fp .ip-adj-num .ip-adj-btn {
+  flex: 0 0 auto; min-width: 54px; min-height: 48px; padding: 0 8px; border-radius: 16px;
+  display: inline-flex; align-items: center; justify-content: center;
+  font-size: 17px; letter-spacing: -.2px;
+}
+.ip-fp .ip-adj-val {
+  flex: 1 1 48px; min-width: 62px; max-width: 150px; min-height: 48px; padding: 0 6px;
+  display: flex; align-items: center; justify-content: center; margin: 0 auto;
+}
+.ip-fp .ip-adj-amt { font-size: clamp(26px, 8vw, 32px); }
+.ip-fp .ip-adj-num .ip-adj-allin {
+  flex: 0 0 auto; min-width: 58px; min-height: 48px; padding: 0 10px; border-radius: 16px;
+  display: inline-flex; align-items: center; justify-content: center;
+  font-family: var(--font-head); font-weight: 800; font-size: 15px; white-space: nowrap;
+  color: #7A1F16; background: linear-gradient(180deg, #F8B3A6, #E48673); border: 2px solid #F8D6CC;
+  box-shadow: 0 3px 0 #B45B45, 0 5px 8px rgba(110,80,40,.16), inset 0 2px 0 rgba(255,255,255,.5);
+}
+.ip-fp .ip-adj-num .ip-adj-allin:active:not(:disabled) { transform: translateY(2px); box-shadow: 0 1px 0 #B45B45; }
+.ip-fp .ip-adj-num .ip-adj-allin:disabled { opacity: .4; box-shadow: none; }
+.ip-fp .ip-adj-foot { max-width: 420px; gap: 8px; }
+.ip-fp .ip-adj-back, .ip-fp .ip-adj-confirm { min-height: 52px; }
+@media (max-width: 350px) {
+.ip-fp .ip-btns3 { gap: 4px; }
+.ip-fp .ip-btns3 .ip-btn { font-size: 10px; padding: 0 2px; }
+.ip-fp .ip-adj-num .ip-adj-btn { min-width: 46px; padding: 0 5px; font-size: 15px; }
+.ip-fp .ip-adj-num .ip-adj-allin { min-width: 50px; padding: 0 6px; font-size: 13.5px; }
+.ip-fp .ip-adj-val { min-width: 48px; }
+.ip-fp .ip-adj-amt { font-size: 24px; }
+}
+@media (max-height: 760px) {
+.ip-fp.is-2p .ip-figure, .ip-fp.is-2p .ip-bust { width: 112px; height: 118px; }
+.ip-fp.is-2p .ip-card.ip-fhead { width: 56px; height: 76px; margin-left: -28px; top: -12px; }
+.ip-fp.is-2p .ip-card.ip-fhead .ip-rank { font-size: 40px; }
+.ip-fp.is-2p .ip-mycard, .ip-fp.is-2p .ip-mycard .ip-card { width: 58px; height: 80px; }
+.ip-fp.is-2p .ip-mycard .ip-card .ip-rank { font-size: 38px; }
+.ip-fp .ip-center-pot { top: 48%; }
+.ip-fp.is-2p .ip-center-pot { top: 50%; }
+}
+@media (max-height: 680px) {
+.ip-fp .ip-figure, .ip-fp .ip-bust { width: 82px; height: 86px; }
+.ip-fp.is-2p .ip-figure, .ip-fp.is-2p .ip-bust { width: 96px; height: 100px; }
+.ip-fp .ip-card.ip-fhead { width: 42px; height: 56px; margin-left: -21px; top: -8px; }
+.ip-fp.is-2p .ip-card.ip-fhead { width: 50px; height: 68px; margin-left: -25px; top: -10px; }
+.ip-fp .ip-card.ip-fhead .ip-rank { font-size: 29px; }
+.ip-fp.is-2p .ip-card.ip-fhead .ip-rank { font-size: 34px; }
+.ip-fp .ip-mycard, .ip-fp .ip-mycard .ip-card { width: 46px; height: 62px; }
+.ip-fp.is-2p .ip-mycard, .ip-fp.is-2p .ip-mycard .ip-card { width: 52px; height: 72px; }
+.ip-fp.is-2p .ip-mycard .ip-card .ip-rank { font-size: 32px; }
+.ip-fp .ip-btns3 .ip-btn { min-height: 46px; }
+.ip-fp .ip-adj-num .ip-adj-btn, .ip-fp .ip-adj-val, .ip-fp .ip-adj-num .ip-adj-allin { min-height: 42px; }
+.ip-fp .ip-adj-back, .ip-fp .ip-adj-confirm { min-height: 46px; }
+}
+html[data-mood="night"] .ip-fp .ip-clock-pill { border-color: var(--ip-plate-bd); background: var(--ip-plate-bg); }
+html[data-mood="night"] .ip-fp .ip-clock-num { color: var(--ip-ink); }
+@media (prefers-reduced-motion: reduce) {
+.ip-fp .ip-adj-num .ip-adj-allin:active:not(:disabled) { transform: none; }
+}
+
+/* ============================================================
+   v1.9.1(2) — 인디언 포커: 카운트다운 중앙 카드 + 바로 아래 [레이즈(추가 베팅)] ·
+   누르면 카드가 '⏳ Ns 후 공개' 배지 + 일반 턴과 같은 .ip-ctrl-adjust 조절 바로 바뀐다
+   ============================================================ */
+/* 1) 닫힘: 카드 하단 테두리에 걸친 [레이즈(추가 베팅)] 원목 알약 — 하단 #controls 는 비워 둔다 */
+.ip-fp .ip-reveal-cd.ip-cd-has-raise { padding-bottom: 30px; top: 39%; }
+.ip-fp .ip-reveal-cd.ip-reveal-cd-adj { top: 39%; }
+.ip-fp .ip-reveal-cd .ip-cd-ctl {
+  position: absolute; left: 50%; bottom: 0; transform: translate(-50%, 50%);
+  width: 72%; max-width: 220px; min-width: 150px; z-index: 2;
+  gap: 0; padding-bottom: 0;
+}
+.ip-fp .ip-reveal-cd .ip-cd-ctl .ip-reopen-single { gap: 0; }
+.ip-fp .ip-reveal-cd .ip-cd-ctl .ip-reopen-btn {
+  width: 100%; min-height: 52px; padding: 0 14px; border-radius: 999px;
+  font-size: 16px; letter-spacing: -.3px;
+  border: 2.5px solid #F6E7CC; background: linear-gradient(180deg, #FBE3B4, #E7BC76);
+  box-shadow: 0 3px 0 #B98456, 0 6px 10px rgba(110,80,40,.22), inset 0 2px 0 rgba(255,255,255,.55);
+}
+.ip-fp .ip-reveal-cd .ip-cd-ctl .ip-reopen-btn:active:not(:disabled) {
+  transform: translateY(2px);
+  box-shadow: 0 1px 0 #B98456, inset 0 2px 0 rgba(255,255,255,.55);
+}
+.ip-fp .ip-reveal-cd .ip-cd-ctl .ip-reopen-btn:disabled { opacity: .5; box-shadow: 0 2px 0 #C9B79A; }
+
+/* 2) 열림(조절 바): 같은 카드가 조금 넓어져 위쪽 배지 + 조절 바 2줄을 담는다 */
+.ip-fp .ip-reveal-cd.ip-reveal-cd-adj {
+  width: min(94%, 340px); padding: 22px 14px 14px; gap: 8px;
+}
+.ip-fp .ip-reveal-cd .ip-rc-badge {
+  position: absolute; left: 50%; top: 0; transform: translate(-50%, -50%);
+  display: inline-flex; align-items: center; justify-content: center; gap: 4px;
+  min-height: 30px; padding: 0 14px; border-radius: 999px; z-index: 2;
+  background: linear-gradient(180deg, #FFF9E9, #F5E2BE);
+  border: 2px solid #D8A75C; color: #7A4B0E;
+  font-family: var(--font-head); font-weight: 800; font-size: 13px; line-height: 1; white-space: nowrap;
+  box-shadow: 0 2px 0 rgba(160,120,70,.28), 0 4px 8px rgba(110,80,40,.16);
+}
+html[data-mood="night"] .ip-fp .ip-reveal-cd .ip-rc-badge {
+  background: linear-gradient(180deg, #564E74, #443E5E); border-color: #B9965A; color: #FFE08A;
+}
+/* 카드 안 조절 바는 일반 턴 #controls 의 .ip-ctrl-adjust 와 같은 컴포넌트·같은 스타일 그대로.
+   카드 안쪽 폭(약 306px)에 맞게 양 끝 여백만 카드 패딩이 맡는다. */
+.ip-fp .ip-reveal-cd .ip-ctrl-adjust { width: 100%; gap: 8px; padding-bottom: 0; }
+.ip-fp .ip-reveal-cd .ip-ctrl-adjust .ip-adj-row { max-width: 100%; }
+@media (max-height: 700px) {
+.ip-fp .ip-reveal-cd.ip-reveal-cd-adj { padding: 19px 12px 11px; gap: 6px; }
+.ip-fp .ip-reveal-cd .ip-cd-ctl .ip-reopen-btn { min-height: 48px; font-size: 15px; }
+}
+/* 3) 카운트다운 중(ip-cd-on)에는 카드+레이즈 버튼이 중앙 알약 바와 겹치지 않게 알약 바를 아래로 비켜 둔다 */
+@media (max-height: 760px) {
+.ip-fp.ip-cd-on .ip-center-pot, .ip-fp.ip-cd-on.is-2p .ip-center-pot { top: 60%; }
+}
+@media (max-height: 600px) {
+.ip-fp .ip-reveal-cd.ip-cd-has-raise, .ip-fp .ip-reveal-cd.ip-reveal-cd-adj { top: 44%; }
+.ip-fp .ip-reveal-cd.ip-cd-has-raise { padding-top: 6px; padding-bottom: 26px; }
+.ip-fp .ip-reveal-cd.ip-cd-has-raise .ip-rc-num { font-size: 40px; }
+.ip-fp .ip-reveal-cd.ip-reveal-cd-adj { padding: 15px 10px 8px; gap: 4px; }
+.ip-fp.ip-cd-on .ip-center-pot, .ip-fp.ip-cd-on.is-2p .ip-center-pot { top: 64%; }
+}
+@media (max-width: 350px) {
+.ip-fp .ip-reveal-cd .ip-cd-ctl { width: 78%; min-width: 140px; }
+.ip-fp .ip-reveal-cd .ip-cd-ctl .ip-reopen-btn { font-size: 14.5px; padding: 0 10px; }
+.ip-fp .ip-reveal-cd.ip-reveal-cd-adj { padding-left: 10px; padding-right: 10px; }
+.ip-fp .ip-reveal-cd .ip-rc-badge { font-size: 12px; padding: 0 11px; }
+}
+@media (prefers-reduced-motion: reduce) {
+.ip-fp .ip-reveal-cd .ip-cd-ctl .ip-reopen-btn:active:not(:disabled) { transform: none; }
+}
+
+/* ============================================================
+   v1.9.1(3) — 인디언 포커: 하단 #controls 도 .ip-fp 와 '같은' 원목 스타일 적용
+   (기존 v1.7.1~v1.9.1 규칙은 모두 `.ip-fp …` 로 시작해 보드 안(.ip-wrap.ip-fp)의 요소에만
+    적용됐다. 하단 #controls 는 #board 밖의 형제라 그 규칙이 닿지 않아 기본 .btn 모양으로 보였다.
+    → 일반 턴 [폴드(포기)][체크][레이즈(추가 베팅)] 와 레이즈 조절 바가 디자인대로 보이고,
+      카운트다운 중앙 조절 바와 100% 같은 모양이 되도록 같은 선언을 그대로 미러링한다.) */
+#screen-game.ip-min .controls .ip-ctrl {gap: 8px; padding-bottom: 2px; }
+#screen-game.ip-min .controls .ip-btns {gap: 10px; }
+#screen-game.ip-min .controls .ip-btns .ip-btn {flex: 1 1 0; min-width: 0; min-height: 52px; padding: 0 10px; border-radius: 18px;
+  display: flex; flex-direction: row; align-items: center; justify-content: center; gap: 0;
+  font-family: var(--font-head); font-weight: 800; font-size: 16px; white-space: nowrap;
+  color: #5B4635; background: linear-gradient(180deg, #FBE9C8, #EFCF96);
+  border: 2px solid #F6E7CC; text-shadow: none;
+  box-shadow: 0 3px 0 #C49A63, 0 5px 8px rgba(110,80,40,.12), inset 0 2px 0 rgba(255,255,255,.55); }
+#screen-game.ip-min .controls .ip-btns .ip-btn::after {content: none; }
+#screen-game.ip-min .controls .ip-btns .ip-btn:active:not(:disabled) {transform: translateY(2px); box-shadow: 0 1px 0 #C49A63, inset 0 2px 0 rgba(255,255,255,.55); }
+#screen-game.ip-min .controls .ip-btns .ip-btn-fold {background: linear-gradient(180deg, #F8DDD6, #ECB8AA); color: #8A3A2E; }
+#screen-game.ip-min .controls .ip-btns .ip-btn-check {background: linear-gradient(180deg, #E8F0F8, #C6DAEE); color: #2F5A86; }
+#screen-game.ip-min .controls .ip-btns .ip-btn-call {background: linear-gradient(180deg, #DDF3EA, #B4E0CE); color: #226A55; }
+#screen-game.ip-min .controls .ip-raise-chip {flex: 1 1 0; min-width: 0; min-height: 48px; padding: 0 8px; border-radius: 16px;
+  font-family: var(--font-head); font-weight: 800; font-size: 15px; color: #6B4420;
+  border: 2px solid #F6E7CC; background: linear-gradient(180deg, #FBE7BE, #EBC77F);
+  box-shadow: 0 3px 0 #C49A63, 0 5px 8px rgba(110,80,40,.12), inset 0 2px 0 rgba(255,255,255,.55);
+  text-shadow: none; }
+#screen-game.ip-min .controls .ip-raise-chip.allin {color: #8A3A2E; background: linear-gradient(180deg, #F8DDD6, #ECB8AA); border-color: #F6E7CC; }
+#screen-game.ip-min .controls .ip-raise-chip:active:not(:disabled) {transform: translateY(2px); box-shadow: 0 1px 0 #C49A63; }
+@media (max-height: 700px) {
+#screen-game.ip-min .controls .ip-btns .ip-btn {min-height: 46px; font-size: 14.5px; }
+#screen-game.ip-min .controls .ip-raise-chip {min-height: 42px; font-size: 13.5px; }
+}
+@media (max-width: 380px) {
+#screen-game.ip-min .controls .ip-btns .ip-btn {font-size: 14.5px; }
+#screen-game.ip-min .controls .ip-raise-chip {font-size: 13.5px; }
+}
+@media (prefers-reduced-motion: reduce) {
+#screen-game.ip-min .controls .ip-btns .ip-btn:active:not(:disabled),
+#screen-game.ip-min .controls .ip-raise-chip:active:not(:disabled) {transform: none; }
+}
+#screen-game.ip-min .controls .ip-ctrl-reopen {gap: 4px; }
+#screen-game.ip-min .controls .ip-reopen-row {justify-content: stretch; flex-wrap: nowrap; gap: 8px; }
+#screen-game.ip-min .controls .ip-reopen-btn {flex: 1 1 0; min-height: 44px; font-size: 15px; }
+#screen-game.ip-min .controls .ip-reopen-btn:disabled {opacity: .45; }
+@media (max-height: 700px) {
+#screen-game.ip-min .controls .ip-reopen-btn {min-height: 40px; font-size: 14px; }
+}
+#screen-game.ip-min .controls .ip-btns3 {gap: 8px; flex-wrap: nowrap; }
+#screen-game.ip-min .controls .ip-btns .ip-btn {flex-direction: column; gap: 0; padding: 5px 6px 5px; min-height: 54px; line-height: 1.05; }
+#screen-game.ip-min .controls .ip-btns .ip-btn .ip-btn-main {font-size: 16px; font-weight: 800; white-space: nowrap; }
+#screen-game.ip-min .controls .ip-btns .ip-btn .ip-btn-sub {display: block; margin-top: 2px; font-family: var(--font-head); font-weight: 700;
+  font-size: 10px; line-height: 1.1; opacity: .78; white-space: nowrap; letter-spacing: -.2px; }
+#screen-game.ip-min .controls .ip-btns .ip-btn:disabled {opacity: .45; }
+#screen-game.ip-min .controls .ip-btns .ip-btn-raise {background: linear-gradient(180deg, #FBE3B4, #E7BC76); color: #5B3A10; }
+#screen-game.ip-min .controls .ip-reopen-single {justify-content: stretch; flex-wrap: nowrap; gap: 0; }
+#screen-game.ip-min .controls .ip-reopen-single .ip-btn {flex: 1 1 0; min-width: 0; min-height: 54px; padding: 5px 10px; border-radius: 18px;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0;
+  font-family: var(--font-head); font-weight: 800; font-size: 16px; white-space: nowrap; line-height: 1.05;
+  color: #5B3A10; background: linear-gradient(180deg, #FBE3B4, #E7BC76);
+  border: 2px solid #F6E7CC; text-shadow: none;
+  box-shadow: 0 3px 0 #C49A63, 0 5px 8px rgba(110,80,40,.12), inset 0 2px 0 rgba(255,255,255,.55); }
+#screen-game.ip-min .controls .ip-reopen-single .ip-btn::after {content: none; }
+#screen-game.ip-min .controls .ip-reopen-single .ip-btn:active:not(:disabled) {transform: translateY(2px); box-shadow: 0 1px 0 #C49A63; }
+#screen-game.ip-min .controls .ip-reopen-single .ip-btn:disabled {opacity: .45; }
+#screen-game.ip-min .controls .ip-reopen-single .ip-btn .ip-btn-main {font-size: 16px; }
+#screen-game.ip-min .controls .ip-reopen-single .ip-btn .ip-btn-sub {display: block; margin-top: 2px; font-family: var(--font-head); font-weight: 700;
+  font-size: 10px; line-height: 1.1; opacity: .78; white-space: nowrap; }
+#screen-game.ip-min .controls .ip-ctrl-adjust {gap: 8px; padding-bottom: 2px; }
+#screen-game.ip-min .controls .ip-adj-row {display: flex; align-items: center; gap: 8px; width: 100%; min-width: 0; flex-wrap: nowrap; }
+#screen-game.ip-min .controls .ip-adj-row > * {min-width: 0; }
+#screen-game.ip-min .controls .ip-adj-num {justify-content: space-between; gap: 10px; }
+#screen-game.ip-min .controls .ip-adj-btn {flex: 0 0 auto; min-width: 72px; min-height: 48px; padding: 0 12px; border-radius: 16px;
+  font-family: var(--font-num); font-weight: 700; font-size: 18px; white-space: nowrap;
+  color: #5B4635; background: linear-gradient(180deg, #FFF9EC, #EFD9B4);
+  border: 2px solid #F3E0BE;
+  box-shadow: 0 3px 0 #C49A63, 0 5px 8px rgba(110,80,40,.14), inset 0 2px 0 rgba(255,255,255,.6); }
+#screen-game.ip-min .controls .ip-adj-btn:active:not(:disabled) {transform: translateY(2px); box-shadow: 0 1px 0 #C49A63; }
+#screen-game.ip-min .controls .ip-adj-btn:disabled {opacity: .4; box-shadow: none; }
+#screen-game.ip-min .controls .ip-adj-val {flex: 1 1 auto; min-width: 0; display: flex; align-items: center; justify-content: center;
+  min-height: 48px; padding: 0 8px; border-radius: 16px;
+  background: #FFF9EC; border: 2px solid #E2BF92;
+  box-shadow: inset 0 2px 4px rgba(140,105,60,.14); }
+html[data-mood="night"] #screen-game.ip-min .controls .ip-adj-val {background: #35324C; border-color: #56516F; }
+#screen-game.ip-min .controls .ip-adj-amt {font-family: var(--font-num); font-weight: 700; font-size: 32px; line-height: 1; color: #7A4B0E;
+  letter-spacing: .5px; }
+html[data-mood="night"] #screen-game.ip-min .controls .ip-adj-amt {color: #FFE08A; }
+#screen-game.ip-min .controls .ip-adj-quick {gap: 8px; }
+#screen-game.ip-min .controls .ip-adj-quick .ip-raise-chip {flex: 1 1 0; min-width: 0; min-height: 44px; border-radius: 16px; font-size: 15px; }
+#screen-game.ip-min .controls .ip-adj-foot {gap: 8px; }
+#screen-game.ip-min .controls .ip-adj-back {flex: 0.85 1 0; min-width: 0; min-height: 50px; padding: 0 8px; border-radius: 16px;
+  font-family: var(--font-head); font-weight: 800; font-size: 14.5px; color: #5B4635;
+  background: linear-gradient(180deg, #FFF9EC, #EFD9B4); border: 2px solid #F3E0BE;
+  box-shadow: 0 3px 0 #C49A63, 0 5px 8px rgba(110,80,40,.12), inset 0 2px 0 rgba(255,255,255,.6);
+  white-space: nowrap; }
+#screen-game.ip-min .controls .ip-adj-back:active {transform: translateY(2px); box-shadow: 0 1px 0 #C49A63; }
+#screen-game.ip-min .controls .ip-adj-confirm {flex: 1.25 1 0; min-width: 0; min-height: 50px; padding: 0 8px; border-radius: 16px;
+  font-family: var(--font-head); font-weight: 800; font-size: 16px; color: #5B3A10;
+  background: linear-gradient(180deg, #F8CE7E, #E4A63F); border: 2px solid #F6E3C4;
+  box-shadow: 0 3px 0 #B27A3E, 0 5px 8px rgba(110,80,40,.16), inset 0 2px 0 rgba(255,255,255,.5);
+  white-space: nowrap; }
+#screen-game.ip-min .controls .ip-adj-confirm.allin {color: #7A1F16; background: linear-gradient(180deg, #F8B3A6, #E48673); border-color: #F8D6CC;
+  box-shadow: 0 3px 0 #B45B45, 0 5px 8px rgba(110,80,40,.16), inset 0 2px 0 rgba(255,255,255,.5); }
+#screen-game.ip-min .controls .ip-adj-confirm:active {transform: translateY(2px); box-shadow: 0 1px 0 #B27A3E; }
+html[data-mood="night"] #screen-game.ip-min .controls .ip-adj-back {background: linear-gradient(180deg, #4A4568, #35324C); border-color: #56516F; color: #F0E9DB; box-shadow: 0 3px 0 #232036; }
+@media (max-width: 340px) {
+#screen-game.ip-min .controls .ip-btns3 {gap: 6px; }
+#screen-game.ip-min .controls .ip-btns .ip-btn .ip-btn-main {font-size: 14.5px; }
+#screen-game.ip-min .controls .ip-btns .ip-btn .ip-btn-sub {font-size: 9px; }
+#screen-game.ip-min .controls .ip-adj-btn {min-width: 62px; font-size: 16px; padding: 0 8px; }
+#screen-game.ip-min .controls .ip-adj-amt {font-size: 28px; }
+#screen-game.ip-min .controls .ip-adj-back,
+#screen-game.ip-min .controls .ip-adj-confirm {font-size: 13.5px; }
+}
+@media (max-height: 700px) {
+#screen-game.ip-min .controls .ip-btns .ip-btn,
+#screen-game.ip-min .controls .ip-reopen-single .ip-btn {min-height: 48px; }
+#screen-game.ip-min .controls .ip-adj-btn,
+#screen-game.ip-min .controls .ip-adj-val {min-height: 42px; }
+#screen-game.ip-min .controls .ip-adj-quick .ip-raise-chip {min-height: 38px; }
+#screen-game.ip-min .controls .ip-adj-back,
+#screen-game.ip-min .controls .ip-adj-confirm {min-height: 44px; }
+}
+@media (prefers-reduced-motion: reduce) {
+#screen-game.ip-min .controls .ip-adj-btn:active:not(:disabled),
+#screen-game.ip-min .controls .ip-adj-back:active,
+#screen-game.ip-min .controls .ip-adj-confirm:active,
+#screen-game.ip-min .controls .ip-reopen-single .ip-btn:active:not(:disabled) {transform: none; }
+}
+#screen-game.ip-min .controls .ip-btns3 {gap: 6px; flex-wrap: nowrap; align-items: stretch; }
+#screen-game.ip-min .controls .ip-btns3 .ip-btn {flex: 1 1 0; min-width: 0; min-height: 54px; padding: 0 4px; border-radius: 18px;
+  display: flex; flex-direction: row; align-items: center; justify-content: center; gap: 0;
+  font-family: var(--font-head); font-weight: 800; letter-spacing: -.35px; line-height: 1;
+  font-size: clamp(10px, 3.05vw, 15px); white-space: nowrap; }
+#screen-game.ip-min .controls .ip-reopen-single .ip-btn {flex-direction: row; font-size: 16px; padding: 0 10px; }
+#screen-game.ip-min .controls .ip-ctrl-adjust {align-items: center; justify-content: center; margin: 0 auto; width: 100%; gap: 8px; }
+#screen-game.ip-min .controls .ip-ctrl-adjust .ip-adj-row {display: flex; align-items: center; justify-content: center; gap: 6px;
+  width: 100%; max-width: 420px; margin: 0 auto; min-width: 0; flex-wrap: nowrap; }
+#screen-game.ip-min .controls .ip-ctrl-adjust .ip-adj-num {justify-content: center; gap: 6px; }
+#screen-game.ip-min .controls .ip-adj-num .ip-adj-btn {flex: 0 0 auto; min-width: 54px; min-height: 48px; padding: 0 8px; border-radius: 16px;
+  display: inline-flex; align-items: center; justify-content: center;
+  font-size: 17px; letter-spacing: -.2px; }
+#screen-game.ip-min .controls .ip-adj-val {flex: 1 1 48px; min-width: 62px; max-width: 150px; min-height: 48px; padding: 0 6px;
+  display: flex; align-items: center; justify-content: center; margin: 0 auto; }
+#screen-game.ip-min .controls .ip-adj-amt {font-size: clamp(26px, 8vw, 32px); }
+#screen-game.ip-min .controls .ip-adj-num .ip-adj-allin {flex: 0 0 auto; min-width: 58px; min-height: 48px; padding: 0 10px; border-radius: 16px;
+  display: inline-flex; align-items: center; justify-content: center;
+  font-family: var(--font-head); font-weight: 800; font-size: 15px; white-space: nowrap;
+  color: #7A1F16; background: linear-gradient(180deg, #F8B3A6, #E48673); border: 2px solid #F8D6CC;
+  box-shadow: 0 3px 0 #B45B45, 0 5px 8px rgba(110,80,40,.16), inset 0 2px 0 rgba(255,255,255,.5); }
+#screen-game.ip-min .controls .ip-adj-num .ip-adj-allin:active:not(:disabled) {transform: translateY(2px); box-shadow: 0 1px 0 #B45B45; }
+#screen-game.ip-min .controls .ip-adj-num .ip-adj-allin:disabled {opacity: .4; box-shadow: none; }
+#screen-game.ip-min .controls .ip-adj-foot {max-width: 420px; gap: 8px; }
+#screen-game.ip-min .controls .ip-adj-back,
+#screen-game.ip-min .controls .ip-adj-confirm {min-height: 52px; }
+@media (max-width: 350px) {
+#screen-game.ip-min .controls .ip-btns3 {gap: 4px; }
+#screen-game.ip-min .controls .ip-btns3 .ip-btn {font-size: 10px; padding: 0 2px; }
+#screen-game.ip-min .controls .ip-adj-num .ip-adj-btn {min-width: 46px; padding: 0 5px; font-size: 15px; }
+#screen-game.ip-min .controls .ip-adj-num .ip-adj-allin {min-width: 50px; padding: 0 6px; font-size: 13.5px; }
+#screen-game.ip-min .controls .ip-adj-val {min-width: 48px; }
+#screen-game.ip-min .controls .ip-adj-amt {font-size: 24px; }
+}
+@media (max-height: 680px) {
+#screen-game.ip-min .controls .ip-btns3 .ip-btn {min-height: 46px; }
+#screen-game.ip-min .controls .ip-adj-num .ip-adj-btn,
+#screen-game.ip-min .controls .ip-adj-val,
+#screen-game.ip-min .controls .ip-adj-num .ip-adj-allin {min-height: 42px; }
+#screen-game.ip-min .controls .ip-adj-back,
+#screen-game.ip-min .controls .ip-adj-confirm {min-height: 46px; }
+}
+@media (prefers-reduced-motion: reduce) {
+#screen-game.ip-min .controls .ip-adj-num .ip-adj-allin:active:not(:disabled) {transform: none; }
+}
+
+/* ============================================================
+   v1.9.2 — 인디언 포커 조커 카드 토이풍 광대 일러스트 (모자·방울·별)
+   ============================================================ */
+.ip-fp .ip-card.ip-joker { overflow: hidden; }
+.ip-fp .ip-card.ip-joker:not(.ip-fhead) { position: relative; }
+.ip-fp .ip-card.ip-joker .ip-joker-art {
+  position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
+  width: 80%; height: 80%; display: flex; align-items: center; justify-content: center;
+  pointer-events: none; z-index: 1;
+}
+.ip-fp .ip-card.ip-joker .ip-joker-art svg { width: 100%; height: 100%; display: block; }
+.ip-fp .ip-card.ip-joker .ip-rank {
+  position: absolute; top: 2px; left: 4px; font-size: 12px; line-height: 1; letter-spacing: 0;
+  z-index: 2; opacity: .9; transform: none;
+}
+.ip-fp .ip-card.ip-joker .ip-suit { position: absolute; top: 2px; right: 4px; left: auto; font-size: 10px; line-height: 1; z-index: 2; opacity: .85; }
+.ip-fp .ip-card.ip-joker .ip-suit-br { position: absolute; bottom: 2px; right: 4px; font-size: 10px; line-height: 1; transform: rotate(180deg); z-index: 2; opacity: .85; }
+.ip-fp .ip-card.ip-fhead.ip-joker .ip-rank,
+.ip-fp .ip-mycard .ip-card.ip-joker .ip-rank,
+.ip-fp .ip-card.ip-res-face.ip-joker .ip-rank { position: absolute; top: 2px; left: 4px; font-size: 12px; letter-spacing: 0; z-index: 2; }
+.ip-fp.is-2p .ip-card.ip-fhead.ip-joker .ip-rank,
+.ip-fp.is-2p .ip-mycard .ip-card.ip-joker .ip-rank { top: 3px; left: 5px; font-size: 14px; }
+.ip-fp .ip-card.ip-res-face.ip-joker .ip-rank { top: 3px; left: 5px; font-size: 13px; }

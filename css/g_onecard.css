@@ -1,0 +1,787 @@
+/* 미니멀 테이블 — 원카드 기본 (css/g_onecard.css)
+   담당: .oc-* / .oab-* / .one-* (v1.8.0 우드 토이 테이블 · 손패 · 연출 · 상대 좌석).
+   ※ v1.8.0 잔재 정리 + v1.8.1 전면 재정비는 css/g_onecard_ui.css (바로 다음 로드) */
+/* ============================================================
+   원카드
+   ============================================================ */
+.oc-wrap { display: flex; flex-direction: column; gap: 10px; flex: 1; min-height: 0; }
+.oc-opps { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
+.oc-opp {
+  display: flex; align-items: center; gap: 8px;
+  padding: 8px 10px;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  background: var(--card);
+  transition: border-color 0.15s ease;
+  min-height: 52px;
+}
+.oc-opp.turn { border-color: var(--ink); box-shadow: inset 0 0 0 1px var(--ink); }
+.oc-opp.out { opacity: 0.45; }
+.oc-opp .oc-warn { font-size: 11px; color: var(--amber); font-weight: 600; }
+.oc-opp .oc-warn.bad { color: var(--red); }
+.oc-opp .oc-warn.good { color: var(--green); }
+.oc-center { display: flex; align-items: center; justify-content: center; gap: 14px; padding: 4px 0; flex: 1; min-height: 150px; }
+.oc-pile { position: relative; width: 96px; height: 138px; flex: none; }
+.oc-pile .oc-card { position: absolute; inset: 0; width: 96px; height: 138px; border-radius: 10px; }
+.oc-pile .oc-card .oc-rank { font-size: 34px; top: 8px; left: 10px; }
+.oc-pile .oc-card .oc-suit-tl { top: 46px; left: 12px; width: 16px; height: 16px; }
+.oc-pile .oc-card .oc-suit-br { bottom: 9px; right: 11px; width: 20px; height: 20px; }
+.oc-pile .oc-card .oc-suit-big { width: 42px; height: 42px; }
+.oc-pile .oc-card .oc-jstar { font-size: 40px; }
+.oc-pile .oc-card .oc-joker-label { font-size: 12px; }
+.oc-pile .oc-card .oc-joker-atk { font-size: 12px; bottom: 9px; }
+.oc-suit { position: absolute; }
+.oc-suit-wrap { display: inline-flex; align-items: center; }
+.oc-suit-wrap svg { display: block; }
+.suit-btn.S { --sc: var(--ui-s); }
+.suit-btn.H { --sc: var(--ui-h); }
+.suit-btn.D { --sc: var(--ui-d); }
+.suit-btn.C { --sc: var(--ui-c); }
+.oc-attack-banner {
+  align-self: center;
+  padding: 6px 14px; border-radius: 999px;
+  border: 1px solid var(--red);
+  background: var(--red-soft);
+  color: var(--red);
+  font-family: var(--font-head); font-size: 13px; font-weight: 700;
+  text-align: center;
+}
+.oc-attack-banner.mine { box-shadow: inset 0 0 0 1px var(--red); }
+.oc-hand-zone { padding: 8px 4px 4px; }
+.oc-hand-head { display: flex; justify-content: space-between; align-items: center; font-size: 11.5px; color: var(--muted); padding: 0 4px 4px; }
+.oc-hand { display: flex; gap: 6px; overflow-x: auto; padding: 10px 4px 8px; scrollbar-width: none; align-items: flex-end; }
+.oc-hand::-webkit-scrollbar { display: none; }
+.oc-card {
+  position: relative;
+  width: 60px; height: 88px; flex: none;
+  border-radius: 8px;
+  border: 1px solid var(--paper-line);
+  background: var(--paper);
+  color: var(--sc, var(--ink));
+  display: flex; align-items: center; justify-content: center;
+  box-shadow: 0 1px 2px rgba(16, 24, 40, 0.16), 0 3px 7px rgba(16, 24, 40, 0.1);
+  transition: transform 0.1s ease, box-shadow 0.15s ease, opacity 0.15s ease, border-color 0.15s ease;
+  user-select: none;
+  padding: 0;
+  font-family: var(--font-num);
+}
+.oc-card.S { --sc: var(--cf-s); }
+.oc-card.H { --sc: var(--cf-h); }
+.oc-card.D { --sc: var(--cf-d); }
+.oc-card.C { --sc: var(--cf-c); }
+.oc-card.JB { --sc: var(--cf-jb); }
+.oc-card.JC { --sc: var(--cf-jc); border-color: var(--cf-jc); }
+.oc-card .oc-rank { position: absolute; top: 4px; left: 6px; font-weight: 700; font-size: 22px; line-height: 1; letter-spacing: -0.5px; }
+.oc-card .oc-suit-tl { position: absolute; top: 27px; left: 8px; width: 12px; height: 12px; }
+.oc-card .oc-suit-tl svg { width: 12px; height: 12px; }
+.oc-card .oc-suit-br { position: absolute; bottom: 5px; right: 7px; }
+.oc-card .oc-suit-br svg { width: 14px; height: 14px; }
+.oc-card .oc-suit-big svg { width: 28px; height: 28px; opacity: 0.95; }
+.oc-card .oc-atk {
+  position: absolute; top: 4px; right: 4px;
+  font-family: var(--font-head); font-size: 9.5px; font-weight: 700; line-height: 1.4;
+  padding: 0 4px; border-radius: 999px;
+  background: var(--oc-atk-soft); color: var(--oc-atk); border: 1px solid var(--oc-atk);
+}
+.oc-card .oc-jstar { font-size: 22px; top: 6px; left: 7px; }
+.oc-card .oc-joker-label { font-family: var(--font-head); font-size: 10.5px; font-weight: 700; letter-spacing: 0.1px; }
+.oc-card .oc-joker-atk { position: absolute; bottom: 5px; left: 0; right: 0; text-align: center; font-family: var(--font-head); font-size: 10px; font-weight: 600; color: var(--oc-atk); }
+.oc-card.playable { border-color: var(--sc); cursor: pointer; transform: translateY(-5px); box-shadow: 0 0 0 2px var(--sc), 0 5px 10px rgba(16, 24, 40, 0.16); }
+.oc-card.playable:active { transform: translateY(-8px) scale(1.04); }
+.oc-card.dead { opacity: 0.5; }
+.oc-hand-foot { font-size: 11px; color: var(--dim); padding: 2px 4px 0; min-height: 14px; }
+.suit-pick { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; margin-top: 12px; }
+.suit-btn {
+  min-height: 62px; border-radius: 12px;
+  border: 1.5px solid var(--sc, var(--line-strong));
+  background: var(--card);
+  color: var(--sc, var(--ink));
+  font-family: var(--font-head); font-weight: 700; font-size: 16px;
+  display: flex; align-items: center; justify-content: center; gap: 8px;
+}
+.suit-btn .oc-suit-wrap svg { width: 22px; height: 22px; }
+.suit-btn:active { transform: scale(0.97); }
+.oc-btns { display: flex; gap: 8px; }
+.oc-btns .btn { flex: 1; min-height: 50px; font-size: 16px; }
+@media (max-width: 380px) {
+.oc-card { width: 54px; height: 80px; }
+}
+html[data-tilt="3d"] .oc-center {
+  transform: perspective(1100px) rotateX(var(--tilt-x, 2.4deg));
+  transform-origin: 50% 100%;
+}
+
+/* ============================================================
+   원카드 3D — 덱 두께 · 부채꼴 손패 · 날아가는 카드
+   ============================================================ */
+.oc-opp {
+  background: linear-gradient(165deg, var(--card), var(--card-2));
+  box-shadow: var(--shadow), 0 5px 12px var(--shade), inset 0 1px 0 var(--rim);
+}
+.oc-pile { perspective: 800px; }
+.oc-pile .oc-card {
+  box-shadow: 0 3px 0 var(--paper-line), 0 10px 20px var(--shade-deep), inset 0 1px 0 #fff;
+}
+.oc-card::after {
+  content: ""; position: absolute; inset: 0; border-radius: 8px; pointer-events: none;
+  background: linear-gradient(var(--sheen-ang, 135deg), var(--sheen) 0%, rgba(255, 255, 255, 0) 46%);
+  opacity: 0.42;
+}
+.oc-pile .oc-card::after { opacity: 0.3; }
+.oc-hand { perspective: 900px; }
+.oc-hand .oc-card {
+  transform: rotate(var(--fanr, 0deg)) translateY(var(--fany, 0px));
+  transform-origin: 50% 130%;
+}
+.oc-hand .oc-card.playable {
+  transform: rotate(var(--fanr, 0deg)) translateY(calc(var(--fany, 0px) - 6px));
+}
+.oc-hand .oc-card.playable:active {
+  transform: rotate(var(--fanr, 0deg)) translateY(-11px) scale(1.05);
+}
+.oc-fly {
+  position: fixed; left: 0; top: 0; width: 60px; height: 88px; z-index: 5;
+  pointer-events: none; transform-style: preserve-3d; will-change: transform;
+}
+.oc-fly .oc-card { position: absolute; inset: 0; width: 60px; height: 88px; }
+.oc-fly.fly-play { animation: ocFlyPlay 0.44s cubic-bezier(0.22, 0.85, 0.32, 1) forwards; }
+.oc-fly.fly-draw { animation: ocFlyDraw 0.40s cubic-bezier(0.22, 0.85, 0.32, 1) forwards; }
+@keyframes ocFlyPlay {
+  0% { transform: translate(var(--x0), var(--y0)) rotate(-8deg) rotateY(0deg) scale(0.86); opacity: 0; }
+  15% { opacity: 1; }
+  55% { transform: translate(var(--xm), var(--ym)) rotate(7deg) rotateY(96deg) scale(1.14); opacity: 1; }
+  100% { transform: translate(var(--x1), var(--y1)) rotate(0deg) rotateY(180deg) scale(1); opacity: 1; }
+}
+@keyframes ocFlyDraw {
+  0% { transform: translate(var(--x1), var(--y1)) rotate(6deg) rotateY(180deg) scale(1); opacity: 1; }
+  100% { transform: translate(var(--x0), var(--y0)) rotate(-6deg) rotateY(0deg) scale(0.9); opacity: 0.2; }
+}
+@media (prefers-reduced-motion: reduce) {
+.oc-fly { animation-duration: 0.01ms !important; }
+}
+.oc-card, .suit-btn {
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+.suit-btn, .oc-card {
+  will-change: auto;
+}
+.oc-card:active { transform: translateY(-3px) scale(0.98); }
+.oc-card.playable:active { transform: rotate(var(--fanr, 0deg)) translateY(-10px) scale(1.05); }
+
+/* ============================================================
+   원카드 정교화 — 공격 누적 배지 · 바뀐 무늬 배지 · 직전 액션 배너
+   ============================================================ */
+.oc-attack-badge {
+  position: absolute; left: 50%; top: -12px; transform: translateX(-50%); z-index: 3;
+  display: inline-flex; align-items: baseline; gap: 3px;
+  padding: 2px 10px 3px; border-radius: 999px;
+  background: var(--red); color: #fff; border: 2px solid var(--card);
+  box-shadow: 0 6px 14px var(--shade-deep);
+  animation: popIn 0.24s cubic-bezier(0.2, 1.2, 0.4, 1) both;
+  white-space: nowrap;
+}
+.oc-attack-badge .oab-num { font-family: var(--font-num); font-weight: 700; font-size: 24px; line-height: 1; }
+.oc-attack-badge .oab-lbl { font-family: var(--font-head); font-weight: 700; font-size: 10px; opacity: 0.92; }
+.oc-attack-badge.mine { background: var(--red); box-shadow: 0 0 0 3px var(--red-soft), 0 6px 14px var(--shade-deep); }
+.oc-card.dead { position: relative; }
+.oc-card.dead::before {
+  content: ""; position: absolute; inset: 0; border-radius: 7px; pointer-events: none;
+  background: repeating-linear-gradient(135deg, rgba(120, 120, 120, 0.10) 0 3px, transparent 3px 8px);
+}
+.oc-hand-foot { min-height: 15px; }
+
+/* ---------------- 원카드: 같은 숫자 동시 선택 ---------------- */
+.oc-hand .oc-card.selected {
+  transform: rotate(var(--fanr, 0deg)) translateY(-20px) scale(1.05);
+  border-color: var(--ink);
+  box-shadow: 0 0 0 2.5px var(--amber-bg), 0 12px 18px var(--shade-deep);
+  z-index: 4;
+}
+.oc-hand .oc-card.selected:active {
+  transform: rotate(var(--fanr, 0deg)) translateY(-22px) scale(1.05);
+}
+.oc-sel-badge {
+  position: absolute; top: -10px; left: 50%; transform: translateX(-50%);
+  min-width: 22px; height: 22px; padding: 0 5px; border-radius: 999px;
+  background: var(--amber-bg); color: var(--amber-fg);
+  font-family: var(--font-num); font-weight: 700; font-size: 14px; line-height: 22px; text-align: center;
+  box-shadow: 0 2px 6px var(--shade-deep); z-index: 5;
+  pointer-events: none;
+}
+.oc-card.dim { opacity: 0.33; }
+
+/* 원카드 선택 카드/뱃지가 잘리지 않도록 손패 위쪽 여유 */
+.oc-hand { padding: 34px 4px 10px; }
+
+/* ---------------- 원카드: 부드러운 선택/해제 (강제 가이드 제거) ---------------- */
+.oc-card {
+  transition: transform 0.18s cubic-bezier(0.2, 0.8, 0.2, 1), box-shadow 0.18s ease, opacity 0.18s ease, border-color 0.18s ease;
+}
+.oc-hand .oc-card { transform: rotate(var(--fanr, 0deg)) translateY(var(--fany, 0px)); }
+.oc-hand .oc-card:active { transform: rotate(var(--fanr, 0deg)) translateY(calc(var(--fany, 0px) - 6px)) scale(1.02); }
+.oc-hand .oc-card.sel {
+  transform: rotate(var(--fanr, 0deg)) translateY(calc(var(--fany, 0px) - 18px)) scale(1.05);
+  border-color: var(--ink);
+  box-shadow: 0 0 0 2px var(--amber-bg), 0 12px 18px var(--shade-deep);
+  z-index: 4;
+}
+.oc-hand .oc-card.sel:active { transform: rotate(var(--fanr, 0deg)) translateY(calc(var(--fany, 0px) - 20px)) scale(1.05); }
+.oc-card.oc-new { animation: ocIn 0.24s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+@keyframes ocIn { from { opacity: 0; transform: translateY(10px) scale(0.92); } to { opacity: 1; } }
+.oc-top-holder { position: absolute; inset: 0; }
+.oc-top-holder .oc-card { position: absolute; inset: 0; width: 96px; height: 138px; border-radius: 10px; }
+.oc-top-holder .oc-card.oc-top-pop { animation: ocTopIn 0.26s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+@keyframes ocTopIn { from { transform: translateY(-10px) rotateX(34deg) scale(0.9); opacity: 0.3; } to { transform: none; opacity: 1; } }
+.oc-top-holder .oc-card .oc-rank { font-size: 34px; top: 8px; left: 10px; }
+.oc-top-holder .oc-card .oc-suit-tl { top: 46px; left: 12px; width: 16px; height: 16px; }
+.oc-top-holder .oc-card .oc-suit-tl svg { width: 16px; height: 16px; }
+.oc-top-holder .oc-card .oc-suit-br { bottom: 9px; right: 11px; }
+.oc-top-holder .oc-card .oc-suit-br svg { width: 20px; height: 20px; }
+.oc-top-holder .oc-card .oc-suit-big svg { width: 42px; height: 42px; }
+.oc-top-holder .oc-card .oc-jstar { font-size: 40px; }
+.oc-btns { display: flex; gap: 8px; align-items: stretch; }
+.oc-btns .btn { flex: 1; min-height: 52px; font-size: 16px; }
+.oc-btns .onecard-btn { flex: 0 0 auto; padding: 0 14px; }
+.oc-btns .pill-note { display: flex; align-items: center; justify-content: center; min-height: 52px; margin: 0; }
+.oc-card.sel .oc-sel-badge { top: -10px; }
+
+/* ---------------- 신규 게임 터치 · 모션 최소화 ---------------- */
+.oc-card { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+@media (prefers-reduced-motion: reduce) {
+.oc-card.oc-new, .oc-top-holder .oc-card.oc-top-pop { animation: none !important; }
+.oc-card { transition: none; }
+}
+
+/* --- 원카드 --- */
+.oc-wrap { gap: 4px; flex: 1 1 auto; min-height: 0; }
+.oc-opps { gap: 4px; }
+.oc-opp { padding: 3px 7px; min-height: 34px; gap: 4px; border-radius: 10px; }
+.oc-opp .pavatar { width: 22px !important; height: 22px !important; font-size: 11px !important; }
+.oc-opp .oc-warn { font-size: 10px; }
+.oc-center { min-height: 0; flex: 1 1 auto; gap: 10px; padding: 2px 0; }
+.oc-pile { width: 76px; height: 108px; }
+.oc-pile .oc-card, .oc-top-holder .oc-card { width: 76px; height: 108px; }
+.oc-pile .oc-card .oc-rank, .oc-top-holder .oc-card .oc-rank { font-size: 26px; top: 6px; left: 8px; }
+.oc-pile .oc-card .oc-suit-tl, .oc-top-holder .oc-card .oc-suit-tl { top: 35px; left: 9px; width: 13px; height: 13px; }
+.oc-pile .oc-card .oc-suit-tl svg, .oc-top-holder .oc-card .oc-suit-tl svg { width: 13px; height: 13px; }
+.oc-pile .oc-card .oc-suit-big svg, .oc-top-holder .oc-card .oc-suit-big svg { width: 33px; height: 33px; }
+.oc-pile .oc-card .oc-jstar, .oc-top-holder .oc-card .oc-jstar { font-size: 28px; }
+.oc-attack-badge { top: -10px; }
+.oc-attack-badge .oab-num { font-size: 19px; }
+.oc-attack-banner { padding: 3px 10px; font-size: 11.5px; }
+.oc-hand-zone { padding: 2px 2px 0; }
+.oc-hand-head { font-size: 10px; padding: 0 2px 2px; }
+.oc-hand { gap: 4px; padding: 22px 2px 4px; }
+.oc-hand-foot { display: none; }
+.oc-card { width: 48px; height: 70px; border-radius: 7px; }
+.oc-card .oc-rank { font-size: 18px; top: 3px; left: 5px; }
+.oc-card .oc-suit-tl { top: 21px; left: 6px; width: 10px; height: 10px; }
+.oc-card .oc-suit-tl svg { width: 10px; height: 10px; }
+.oc-card .oc-suit-br svg { width: 11px; height: 11px; }
+.oc-card .oc-suit-big svg { width: 22px; height: 22px; }
+.oc-card .oc-atk { font-size: 8px; padding: 0 3px; }
+.oc-card .oc-jstar { font-size: 18px; top: 4px; left: 5px; }
+.oc-card .oc-joker-label { font-size: 8px; }
+.oc-card .oc-joker-atk { font-size: 8px; bottom: 3px; }
+.oc-hand .oc-card.sel, .oc-hand .oc-card.selected { transform: rotate(var(--fanr, 0deg)) translateY(calc(var(--fany, 0px) - 15px)) scale(1.05); }
+.oc-sel-badge, .oc-card.sel .oc-sel-badge { min-width: 18px; height: 18px; line-height: 18px; font-size: 12px; top: -8px; }
+.oc-btns { gap: 5px; }
+.oc-btns .btn { min-height: 44px; font-size: 14px; }
+.oc-btns .pill-note { min-height: 44px; }
+.oc-btns .onecard-btn { padding: 0 11px; }
+@media (max-width: 380px) {
+.oc-card { width: 44px; height: 64px; }
+.oc-pile, .oc-pile .oc-card, .oc-top-holder .oc-card { width: 70px; height: 100px; }
+}
+
+/* 원카드: 토이 테이블 */
+.oc-stage .tt-opp .oc-mini-fan { position: absolute; top: calc(100% - 2px); left: 0; right: 0; margin: 0 auto; width: max-content; display: flex; align-items: flex-end; height: 30px; z-index: 2; pointer-events: none; }
+.oc-mini-back {
+  display: block; width: 15px; height: 23px; margin-left: -5px; border-radius: 4px; border: 1.5px solid #FFFFFF;
+  background: linear-gradient(155deg, #C9C2F7 0%, #F3B7CC 52%, #F8DFA0 100%); box-shadow: 0 2px 3px rgba(110,80,40,.22);
+  transform: rotate(calc((var(--fi) - (var(--fn) - 1) / 2) * 13deg)); transform-origin: 50% 100%;
+}
+.oc-mini-back:first-child { margin-left: 0; }
+.oc-mini-more { font-family: var(--font-num); font-size: 10px; color: var(--tt-ink); margin-left: 3px; align-self: center; }
+.oc-stage .tt-opp .oc-warn { position: absolute; top: calc(100% + 24px); left: 0; right: 0; margin: 0 auto; width: max-content; font-size: 9.5px; white-space: nowrap; }
+.oc-stage .tt-opp .oc-catch { position: absolute; top: calc(100% + 38px); left: 0; right: 0; margin: 0 auto; width: max-content; min-height: 30px; padding: 0 10px; font-size: 11px; z-index: 9; }
+.oc-stage .oc-center.tt-center { position: absolute; left: 50%; top: 40%; transform: translateX(-50%); z-index: 3; display: flex; flex-direction: column; align-items: center; min-height: 0; flex: none; padding: 0; }
+.oc-stage .oc-pile, .oc-stage .oc-pile .oc-card, .oc-stage .oc-top-holder .oc-card { width: 66px; height: 94px; }
+.oc-stage .oc-pile .oc-card .oc-rank { font-size: 24px; top: 5px; left: 7px; }
+.oc-stage .oc-pile .oc-card .oc-suit-tl { top: 31px; left: 8px; width: 12px; height: 12px; }
+.oc-stage .oc-pile .oc-card .oc-suit-big svg { width: 29px; height: 29px; }
+.oc-stage .oc-pile .oc-card .oc-jstar { font-size: 25px; }
+.oc-hand-head .oc-my-bub .tt-bubble { font-size: 10px; padding: 1px 8px 2px; }
+.oc-hand-head { display: flex; align-items: center; gap: 6px; }
+.oc-hand-head .oc-my-bub { margin-left: auto; }
+.oc-card, .suit-btn {
+  touch-action: manipulation; -webkit-tap-highlight-color: transparent;
+  transition: transform .14s cubic-bezier(.22,1,.36,1), opacity .14s ease, background-color .18s ease, border-color .18s ease, color .18s ease;
+}
+.suit-btn:active {
+  transform: scale(0.96);
+}
+.oc-card { will-change: auto; }
+.oc-card:active { transform: scale(0.95); }
+.oc-card { transition: transform .16s cubic-bezier(.22,1,.36,1), opacity .16s ease, background-color .18s ease, box-shadow .18s ease; }
+
+/* 카드/주사위/타일이 뚝 나타나지 않게: 열림·진행 모션 */
+.oc-top-holder .oc-card, .oc-card.oc-top-pop { animation: cardOpen .26s cubic-bezier(.22,1,.36,1) both; }
+@keyframes cardOpen { from { transform: translateY(-8px) rotateX(48deg) scale(.9); opacity: .3; } to { transform: translateY(0) rotateX(0) scale(1); opacity: 1; } }
+.oc-attack-banner { transition: opacity .18s ease, transform .18s ease; }
+@media (prefers-reduced-motion: reduce) {
+.oc-top-holder .oc-card, .oc-card.oc-top-pop {
+    animation: none !important; transition: none !important;
+  }
+.oc-card:active { transform: none; }
+}
+
+/* ============================================================
+   v1.8.0 — 1) 원카드 · 2) 오목 우드 토이 업그레이드
+   - 공용 헤더·상태줄 숨김 + 화면 전체가 따뜻한 오크/크림 나무 결 (dv-min 과 같은 방식)
+   - 원카드: 전용 상단 알약 3개 · 상대 알약/카드 뒷면 팬 · 중앙 덱/버린 더미 · 한 줄 자동 축소 손패
+   - 오목: 전용 상단 알약 3개 · 흑/백 알약 · 오크 15×15 바둑판 · 광택 바둑돌 · 조준 프리뷰
+   ============================================================ */
+
+/* ---------- 공통: 화면 배경 ---------- */
+#screen-game.oc-min > .game-top, #screen-game.oc-min > .game-status { display: none !important; }
+#screen-game.oc-min {
+  padding: 0 !important;
+  background-color: #F0E2C8;
+  background-image:
+    radial-gradient(125% 55% at 6% -8%, rgba(255,251,240,.92) 0%, rgba(255,251,240,0) 58%),
+    radial-gradient(90% 55% at 102% 104%, rgba(190,150,100,.30) 0%, rgba(190,150,100,0) 62%),
+    repeating-linear-gradient(91deg, rgba(165,125,75,.07) 0 2px, rgba(165,125,75,0) 2px 10px),
+    repeating-linear-gradient(89deg, rgba(255,255,255,.12) 0 3px, rgba(255,255,255,0) 3px 19px),
+    linear-gradient(180deg, #F5EAD4 0%, #F0E2C8 52%, #E9D7B8 100%);
+}
+#screen-game.oc-min .board {
+  background: transparent !important; padding: 0 !important; gap: 0 !important;
+  outline: none !important; border-radius: 0 !important;
+}
+#screen-game.oc-min.turn-mine .board { box-shadow: none !important; outline-color: transparent !important; }
+#screen-game.oc-min .controls { flex: 0 0 auto; padding: 2px 12px calc(env(safe-area-inset-bottom, 0px) + 8px) !important; gap: 4px; }
+
+/* 공통 상단 알약 (원카드 · 오목) */
+#screen-game.oc-min .oc-top-pill {
+  display: inline-flex; align-items: center; justify-content: center; gap: 5px;
+  min-height: 44px; padding: 0 14px; border-radius: 999px;
+  background: linear-gradient(180deg, #FFF9EC 0%, #F2E1C3 100%);
+  border: 2px solid #DDC092;
+  box-shadow: 0 3px 0 #BE9C6A, 0 5px 9px rgba(110,80,40,.20), inset 0 1px 0 rgba(255,255,255,.9);
+  font-family: var(--font-head); font-weight: 800; font-size: 13px; line-height: 1; color: #5B4635;
+  white-space: nowrap; max-width: 100%; min-width: 0; box-sizing: border-box;
+}
+
+/* ============================================================
+   1) 원카드
+   ============================================================ */
+.oc-wrap.tt-oc {
+  box-sizing: border-box; width: 100%; max-width: 100%; min-width: 0;
+  display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; overflow: hidden;
+  padding: calc(env(safe-area-inset-top, 0px) + 8px) 12px 2px; gap: 4px;
+}
+#screen-game.oc-min .oc-topbar {
+  flex: 0 0 auto; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center;
+  gap: 6px; padding: 0 0 2px; position: relative; z-index: 12;
+}
+#screen-game.oc-min .oc-exit-pill { justify-self: start; cursor: pointer; }
+#screen-game.oc-min .oc-exit-pill:active { transform: translateY(2px); box-shadow: 0 1px 0 #BE9C6A; }
+#screen-game.oc-min .oc-turn-pill { justify-self: center; font-size: 15px; padding: 0 22px; }
+#screen-game.oc-min .oc-turn-pill.mine {
+  border-color: #E0AE55; background: linear-gradient(180deg, #FFF3D0, #F6DE9E); color: #7A4B0E;
+}
+#screen-game.oc-min .oc-timer-pill { justify-self: end; padding: 0 12px; gap: 5px; font-family: var(--font-num); }
+#screen-game.oc-min .oc-clock { font-size: 13px; line-height: 1; }
+#screen-game.oc-min .oc-timer { font-family: var(--font-num); font-weight: 700; font-size: 15px; letter-spacing: .4px; color: #4A3828; }
+
+/* 스테이지: 둥근 테이블·3D 기울임 제거, 세로 플렉스 */
+.oc-wrap.tt-oc .oc-stage {
+  position: relative; flex: 1 1 auto; min-height: 0; width: 100%;
+  overflow: hidden; perspective: none !important; border-radius: 0;
+}
+.oc-wrap.tt-oc .oc-stage .tt-scene {
+  position: relative; inset: auto; height: 100%; min-height: 0; width: 100%;
+  display: flex; flex-direction: column; align-items: center; justify-content: flex-start;
+  padding: 2px 0 0; box-sizing: border-box; transform-style: flat !important;
+}
+.oc-wrap.tt-oc .tt-table { display: none !important; }
+
+/* 상대 좌석: 토이 아바타 + 알약 + 카드 뒷면 팬 */
+.oc-wrap.tt-oc .oc-opps-row {
+  flex: 0 0 auto; display: flex; flex-wrap: nowrap; justify-content: center; align-items: flex-start;
+  gap: 14px; width: 100%; max-width: 100%; padding: 0 4px; box-sizing: border-box;
+}
+.oc-wrap.tt-oc .oc-stage .tt-opp {
+  position: relative; left: auto; top: auto; margin: 0; flex: 0 1 auto;
+  display: flex; flex-direction: column; align-items: center; width: auto; min-width: 0; gap: 0;
+  z-index: 8;
+}
+.oc-wrap.tt-oc .oc-stage .tt-opp .tt-figure {
+  width: 82px !important; height: 82px !important; flex: 0 0 auto; border-radius: 50%; overflow: hidden;
+  display: flex; align-items: center; justify-content: center;
+  background: radial-gradient(circle at 50% 32%, #FFFDF7 0%, #F8ECD7 68%, #EFDEC0 100%);
+  border: 5px solid #E3C79C;
+  box-shadow: 0 3px 0 #C7A574, 0 8px 14px rgba(110,80,40,.20), inset 0 2px 6px rgba(255,255,255,.85);
+}
+.oc-wrap.tt-oc .oc-stage .tt-opp .tt-bust { width: 72px !important; height: 82px !important; margin-top: 10px; }
+.oc-wrap.tt-oc.is-2p .oc-stage .tt-opp .tt-figure { width: 108px !important; height: 108px !important; border-width: 6px; }
+.oc-wrap.tt-oc.is-2p .oc-stage .tt-opp .tt-bust { width: 96px !important; height: 108px !important; margin-top: 12px; }
+.oc-wrap.tt-oc .oc-stage .tt-opp .tt-plate {
+  margin-top: -8px; max-width: 148px; padding: 2px 11px 2px 7px;
+  background: #FFF7E8; border: 2px solid #E2C79A;
+  box-shadow: 0 2px 0 rgba(160,120,70,.22), 0 5px 9px rgba(110,80,40,.16);
+  z-index: 4; gap: 4px;
+}
+.oc-wrap.tt-oc .oc-stage .tt-opp .tt-pname { font-size: 12px; max-width: 96px; color: #5B4635; }
+.oc-wrap.tt-oc .oc-stage .tt-opp .tt-psub { font-size: 9.5px; color: #92785C; }
+.oc-wrap.tt-oc.is-2p .oc-stage .tt-opp .tt-plate { max-width: 190px; padding: 3px 14px 3px 9px; }
+.oc-wrap.tt-oc.is-2p .oc-stage .tt-opp .tt-pname { font-size: 14px; max-width: 126px; }
+.oc-wrap.tt-oc.is-2p .oc-stage .tt-opp .tt-psub { font-size: 11px; }
+
+/* 카드 뒷면 미니 팬 + 장수 */
+.oc-wrap.tt-oc .oc-mini-fan {
+  display: flex; align-items: center; justify-content: center; height: 32px; margin-top: 4px;
+  width: 100%; min-width: 0; position: relative;
+}
+.oc-wrap.tt-oc .oc-mini-back {
+  display: block; width: 22px; height: 31px; border-radius: 5px; flex: none;
+  background: repeating-linear-gradient(45deg, rgba(255,255,255,.22) 0 3px, rgba(255,255,255,0) 3px 6px),
+    linear-gradient(160deg, #F4E3C4 0%, #DFC08C 100%);
+  border: 1.5px solid #C7A06B; box-shadow: 0 2px 0 #B28C58, 0 3px 5px rgba(110,80,40,.18);
+  transform-origin: 50% 110%;
+  transform: rotate(calc((var(--fi, 0) - (var(--fn, 1) - 1) / 2) * 7deg)) translateY(calc(var(--fi, 0) * 0.4px));
+}
+.oc-wrap.tt-oc .oc-mini-back + .oc-mini-back { margin-left: -7px; }
+.oc-wrap.tt-oc.is-2p .oc-mini-back { width: 27px; height: 38px; border-radius: 6px; }
+.oc-wrap.tt-oc.is-2p .oc-mini-back + .oc-mini-back { margin-left: -8px; }
+.oc-wrap.tt-oc .oc-mini-more { font-family: var(--font-num); font-weight: 700; font-size: 11px; color: #6B4E31; margin-left: 3px; }
+
+/* 상대 말풍선 자리 · 진행 표시 · 원카드 경고/잡기 */
+.oc-wrap.tt-oc .oc-stage .tt-opp .tt-bubble { --bub-bg: rgba(255,253,247,.93); background: var(--bub-bg); }
+.oc-wrap.tt-oc .oc-warn {
+  position: absolute; top: -4px; right: 0; z-index: 14;
+  display: inline-block; padding: 1px 7px 2px; border-radius: 999px; white-space: nowrap;
+  font-family: var(--font-head); font-weight: 800; font-size: 9px; line-height: 1.3;
+  background: #FBE3DE; border: 1.5px solid #E28B7D; color: #9A3327;
+  box-shadow: 0 2px 4px rgba(110,80,40,.16);
+}
+.oc-wrap.tt-oc.is-2p .oc-warn { top: -6px; font-size: 10px; padding: 2px 8px 3px; }
+.oc-wrap.tt-oc .oc-warn.good { background: #E4F5EC; border-color: #6FB99A; color: #1F6A4C; }
+.oc-wrap.tt-oc .oc-warn.bad { background: #ECE8E1; border-color: #BDB3A5; color: #5F5548; }
+.oc-wrap.tt-oc .oc-catch {
+  position: absolute; top: calc(100% + 2px); left: 50%; transform: translateX(-50%); z-index: 16;
+  min-height: 30px; padding: 0 12px; border-radius: 999px; cursor: pointer;
+  font-family: var(--font-head); font-weight: 800; font-size: 11.5px; line-height: 1; color: #8A3A2E;
+  background: linear-gradient(180deg, #F8DDD6, #ECB8AA); border: 2px solid #F6E7CC;
+  box-shadow: 0 3px 0 #B77A6C, 0 4px 7px rgba(110,80,40,.18);
+  -webkit-tap-highlight-color: transparent; touch-action: manipulation;
+}
+.oc-wrap.tt-oc.is-2p .oc-catch { min-height: 34px; font-size: 12.5px; padding: 0 15px; }
+.oc-wrap.tt-oc .oc-catch:active { transform: translateX(-50%) translateY(2px); box-shadow: 0 1px 0 #B77A6C; }
+.oc-wrap.tt-oc .oc-catch:disabled { opacity: .5; }
+
+/* 중앙: 덱 더미 + 버린 더미 + 공격 배지 + 무늬 변경 알약 */
+.oc-wrap.tt-oc .oc-center.tt-center {
+  position: relative; inset: auto; flex: 1 1 auto; min-height: 0; width: 100%;
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: 7px; padding: 12px 0 4px; z-index: 6;
+}
+.oc-wrap.tt-oc .oc-pile {
+  position: relative; display: flex; align-items: center; justify-content: center; gap: 26px;
+  perspective: none; z-index: 6;
+}
+.oc-wrap.tt-oc.is-2p .oc-pile { gap: 34px; }
+
+/* 덱 더미 (카드 뒷면 3겹 + 남은 장수) */
+.oc-wrap.tt-oc .oc-deck { position: relative; width: 60px; height: 86px; flex: none; }
+.oc-wrap.tt-oc.is-2p .oc-deck { width: 68px; height: 98px; }
+.oc-wrap.tt-oc .oc-deck-back {
+  position: absolute; inset: 0; display: block; border-radius: 10px;
+  background: repeating-linear-gradient(45deg, rgba(255,255,255,.24) 0 4px, rgba(255,255,255,0) 4px 8px),
+    linear-gradient(160deg, #F4E3C4 0%, #DDBB85 100%);
+  border: 2px solid #C7A06B;
+  box-shadow: 0 3px 0 #B28C58, 0 5px 8px rgba(110,80,40,.18);
+}
+.oc-wrap.tt-oc .oc-deck-back.b1 { transform: translate(0, 0); }
+.oc-wrap.tt-oc .oc-deck-back.b2 { transform: translate(4px, 4px); }
+.oc-wrap.tt-oc .oc-deck-back.b3 { transform: translate(8px, 8px); }
+.oc-wrap.tt-oc .oc-deck-count {
+  position: absolute; right: -10px; bottom: -10px; z-index: 4;
+  min-width: 30px; height: 30px; padding: 0 6px; border-radius: 999px; box-sizing: border-box;
+  display: inline-flex; align-items: center; justify-content: center;
+  background: #FFF9EC; border: 2px solid #DDC092; color: #5B4635;
+  font-family: var(--font-num); font-weight: 700; font-size: 17px; line-height: 1;
+  box-shadow: 0 2px 0 #BE9C6A, 0 4px 7px rgba(110,80,40,.16);
+}
+.oc-wrap.tt-oc.is-2p .oc-deck-count { min-width: 34px; height: 34px; font-size: 20px; }
+
+/* 버린 더미 (최신 카드 + 동시 제출 부채꼴) */
+.oc-wrap.tt-oc .oc-discard { position: relative; width: 80px; height: 96px; flex: none; }
+.oc-wrap.tt-oc.is-2p .oc-discard { width: 92px; height: 112px; }
+.oc-wrap.tt-oc .oc-top-holder { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: 64px; height: 90px; z-index: 3; }
+.oc-wrap.tt-oc.is-2p .oc-top-holder { width: 72px; height: 102px; }
+.oc-wrap.tt-oc .oc-top-holder .oc-card {
+  position: absolute; inset: 0; width: 100% !important; height: 100% !important; max-width: none;
+  border-radius: 11px; font-size: 32px; --oc-fs: 32px;
+  box-shadow: 0 5px 0 #C6A97C, 0 10px 16px rgba(110,80,40,.28), inset 0 1px 0 rgba(255,255,255,.95);
+  cursor: default;
+}
+.oc-wrap.tt-oc.is-2p .oc-top-holder .oc-card { font-size: 36px; --oc-fs: 36px; }
+.oc-wrap.tt-oc .oc-top-holder .oc-card.oc-top-pop { animation: ocTopIn 0.26s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+.oc-wrap.tt-oc .oc-pile-fan { position: absolute; left: 50%; top: 50%; width: 0; height: 0; z-index: 1; }
+.oc-wrap.tt-oc .oc-fan-card {
+  position: absolute; left: 50%; top: 50%; width: 64px !important; height: 90px !important; max-width: none; --oc-fs: 28px;
+  margin: -45px 0 0 -32px; border-radius: 11px; font-size: 28px; z-index: 1; pointer-events: none;
+  transform-origin: 50% 120%;
+  transform: translateX(calc((var(--fi, 0) - (var(--fn, 1) - 1) / 2) * 15px)) rotate(calc((var(--fi, 0) - (var(--fn, 1) - 1) / 2) * 9deg));
+  box-shadow: 0 4px 0 #C6A97C, 0 6px 10px rgba(110,80,40,.2);
+  opacity: .96;
+}
+.oc-wrap.tt-oc.is-2p .oc-fan-card { width: 72px !important; height: 102px !important; margin: -51px 0 0 -36px; font-size: 32px; --oc-fs: 32px; }
+
+/* 공격 누적 배지 (⚔️ +N / 누적 N장) */
+.oc-wrap.tt-oc .oc-attack-badge {
+  position: relative; left: auto; top: auto; transform: none;
+  display: inline-flex; align-items: center; gap: 4px; z-index: 7;
+  padding: 3px 12px 4px; border-radius: 999px; white-space: nowrap;
+  background: linear-gradient(180deg, #E2503F, #C9342B); color: #FFFFFF;
+  border: 2px solid #FFF3E0;
+  box-shadow: 0 3px 0 rgba(120,30,20,.35), 0 6px 12px rgba(110,20,20,.26);
+  animation: popIn 0.24s cubic-bezier(0.2, 1.2, 0.4, 1) both;
+}
+.oc-wrap.tt-oc .oc-attack-badge .oab-ico { font-size: 13px; line-height: 1; }
+.oc-wrap.tt-oc .oc-attack-badge .oab-num { font-family: var(--font-num); font-weight: 700; font-size: 21px; line-height: 1; }
+.oc-wrap.tt-oc .oc-attack-badge .oab-lbl { font-family: var(--font-head); font-weight: 800; font-size: 10px; opacity: .94; }
+.oc-wrap.tt-oc .oc-attack-badge.mine { box-shadow: 0 0 0 3px rgba(226,80,63,.25), 0 3px 0 rgba(120,30,20,.35), 0 6px 12px rgba(110,20,20,.26); }
+
+/* 7 무늬 변경 알약 (변경: ♥) */
+.oc-wrap.tt-oc .oc-suit-pill {
+  position: relative; display: inline-flex; align-items: center; gap: 4px; z-index: 7;
+  padding: 3px 11px 3px 8px; border-radius: 999px; white-space: nowrap;
+  background: rgba(255,249,236,.96); border: 2px solid #DDC092; color: #5B4635;
+  box-shadow: 0 2px 0 #BE9C6A, 0 4px 8px rgba(110,80,40,.16);
+  font-family: var(--font-head); font-weight: 800; font-size: 12px; line-height: 1.2;
+}
+.oc-wrap.tt-oc .oc-suit-pill .oc-suit-wrap { display: inline-flex; }
+.oc-wrap.tt-oc .oc-suit-pill svg { width: 15px; height: 15px; display: block; }
+.oc-wrap.tt-oc .oc-suit-pill.H, .oc-wrap.tt-oc .oc-suit-pill.D { color: #C23B2E; }
+.oc-wrap.tt-oc .oc-suit-pill.S, .oc-wrap.tt-oc .oc-suit-pill.C { color: #3E3024; }
+.oc-wrap.tt-oc .oc-suit-pill .osp-txt { color: inherit; }
+
+/* 내 손패 영역 */
+.oc-wrap.tt-oc .oc-hand-zone {
+  position: relative; flex: 0 0 auto; width: 100%; max-width: 100%; min-width: 0;
+  display: flex; flex-direction: column; align-items: center; gap: 1px; padding: 0; z-index: 10;
+}
+.oc-wrap.tt-oc .oc-hand-head {
+  display: flex; align-items: center; justify-content: center; gap: 6px;
+  width: 100%; min-width: 0; padding: 0; font-size: 11px; color: #6B5238; white-space: nowrap; min-height: 30px;
+}
+.oc-wrap.tt-oc .oc-hand-head .tt-plate.oc-me-plate {
+  position: static; padding: 2px 10px 2px 6px; max-width: 170px; flex: none;
+  background: #FFF7E8; border: 2px solid #E2C79A; box-shadow: 0 2px 0 rgba(160,120,70,.22), 0 4px 7px rgba(110,80,40,.14);
+  gap: 4px;
+}
+.oc-wrap.tt-oc .oc-me-plate .tt-pname { font-size: 11.5px; max-width: 92px; color: #5B4635; }
+.oc-wrap.tt-oc .oc-me-plate .tt-psub { font-size: 9.5px; color: #92785C; }
+.oc-wrap.tt-oc .oc-hand-count { font-family: var(--font-head); font-weight: 800; font-size: 11px; color: #5B4635; }
+.oc-wrap.tt-oc .oc-my-bub { display: inline-flex; align-items: center; }
+.oc-wrap.tt-oc .oc-my-bub .tt-bubble {
+  font-size: 10.5px; padding: 1px 8px 2px; max-width: 120px;
+  --bub-bg: rgba(255,253,247,.93); background: var(--bub-bg);
+}
+.oc-wrap.tt-oc .oc-head-right { font-family: var(--font-head); font-weight: 700; font-size: 10.5px; color: #8A6A4C; }
+
+/* 손패: 무조건 한 줄 (flex-wrap: nowrap) + 동적 크기/겹침 */
+.oc-wrap.tt-oc .oc-hand {
+  display: flex; flex-wrap: nowrap !important; justify-content: center; align-items: flex-end;
+  width: 100%; max-width: 100%; min-width: 0; box-sizing: border-box;
+  gap: var(--oc-gap, 6px); padding: 16px 0 4px; overflow: visible;
+  height: calc(var(--oc-ch, 88px) + 22px); perspective: none;
+}
+.oc-wrap.tt-oc .oc-hand .oc-card {
+  position: relative; flex: 0 0 auto; width: var(--oc-cw, 58px); height: var(--oc-ch, 88px);
+  min-width: 0; padding: 0; margin: 0; box-sizing: border-box; cursor: pointer; overflow: visible;
+  display: flex; align-items: center; justify-content: center;
+  border-radius: calc(var(--oc-cw, 58px) * 0.16); border: 1.5px solid #E0C9A2;
+  background:
+    repeating-linear-gradient(92deg, rgba(170,130,80,.07) 0 1px, rgba(170,130,80,0) 1px 6px),
+    linear-gradient(165deg, #FFFDF5 0%, #F7ECD6 55%, #EBDCC0 100%);
+  color: #3F3229; font-family: var(--font-num); font-size: var(--oc-fs, 32px);
+  box-shadow: 0 4px 0 #C6A97C, 0 6px 10px rgba(110,80,40,.22), inset 0 1px 0 rgba(255,255,255,.95);
+  transform: rotate(var(--fanr, 0deg)) translateY(var(--fany, 0px));
+  transition: transform 0.14s cubic-bezier(0.2, 0.8, 0.2, 1), box-shadow 0.14s ease, border-color 0.14s ease;
+  -webkit-tap-highlight-color: transparent; touch-action: manipulation; user-select: none;
+}
+.oc-wrap.tt-oc .oc-hand .oc-card + .oc-card { margin-left: calc(-1 * var(--oc-ov, 0px)); }
+.oc-wrap.tt-oc .oc-hand .oc-card.H, .oc-wrap.tt-oc .oc-hand .oc-card.D,
+.oc-wrap.tt-oc .oc-fan-card.H, .oc-wrap.tt-oc .oc-fan-card.D,
+.oc-wrap.tt-oc .oc-top-holder .oc-card.H, .oc-wrap.tt-oc .oc-top-holder .oc-card.D { color: #C83A2E; }
+.oc-wrap.tt-oc .oc-hand .oc-card.S, .oc-wrap.tt-oc .oc-hand .oc-card.C,
+.oc-wrap.tt-oc .oc-fan-card.S, .oc-wrap.tt-oc .oc-fan-card.C,
+.oc-wrap.tt-oc .oc-top-holder .oc-card.S, .oc-wrap.tt-oc .oc-top-holder .oc-card.C { color: #3F3229; }
+.oc-wrap.tt-oc .oc-hand .oc-card.JB,
+.oc-wrap.tt-oc .oc-top-holder .oc-card.JB { color: #35322E; background: linear-gradient(165deg, #F4F1E8 0%, #DAD3C4 100%); }
+.oc-wrap.tt-oc .oc-hand .oc-card.JC,
+.oc-wrap.tt-oc .oc-top-holder .oc-card.JC { color: #9C2F73; background: linear-gradient(165deg, #FFF4F8 0%, #F6DDE8 100%); }
+.oc-wrap.tt-oc .oc-hand .oc-card.sel {
+  transform: translateY(-12px) scale(1.04) rotate(0deg); z-index: 6;
+  border-color: #E0AE55; box-shadow: 0 0 0 2.5px #F2C14E, 0 6px 0 #C6A97C, 0 10px 14px rgba(110,80,40,.28);
+}
+.oc-wrap.tt-oc .oc-hand .oc-card:active { transform: translateY(-8px) scale(1.03) rotate(0deg); }
+.oc-wrap.tt-oc .oc-hand .oc-card.oc-new { animation: ocIn 0.24s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+
+/* 카드 앞면 글자/문양 (동적 크기에 비례) */
+#screen-game.oc-min .oc-card .oc-rank {
+  position: absolute; top: .08em; left: .16em; margin: 0;
+  font-family: var(--font-num); font-weight: 700; font-size: 1em; line-height: 1;
+  letter-spacing: -.03em;
+}
+#screen-game.oc-min .oc-card .oc-suit-tl {
+  position: absolute; top: .92em; left: .2em; width: .4em; height: .4em;
+}
+#screen-game.oc-min .oc-card .oc-suit-tl svg { width: 100%; height: 100%; display: block; }
+#screen-game.oc-min .oc-card .oc-suit-br { position: absolute; bottom: .14em; right: .18em; width: .42em; height: .42em; }
+#screen-game.oc-min .oc-card .oc-suit-br svg { width: 100%; height: 100%; display: block; }
+#screen-game.oc-min .oc-card .oc-suit-big {
+  position: absolute; left: 50%; top: 52%; transform: translate(-50%, -50%);
+  display: flex; align-items: center; justify-content: center; pointer-events: none;
+}
+#screen-game.oc-min .oc-card .oc-suit-big svg { width: .92em; height: .92em; display: block; opacity: .92; }
+#screen-game.oc-min .oc-card .oc-atk {
+  position: absolute; top: .12em; right: .12em; font-family: var(--font-head); font-weight: 800;
+  font-size: max(7px, calc(var(--oc-fs, 30px) * 0.26)); line-height: 1.35;
+  padding: 0 max(2px, calc(var(--oc-fs, 30px) * 0.08)); border-radius: 999px;
+  background: rgba(200,58,46,.12); color: #C83A2E; border: 1px solid rgba(200,58,46,.45);
+}
+#screen-game.oc-min .oc-card .oc-jstar {
+  position: absolute; top: .06em; left: .12em; font-family: var(--font-head); font-weight: 800;
+  font-size: max(10px, calc(var(--oc-fs, 30px) * 0.72)); line-height: 1; color: inherit;
+}
+#screen-game.oc-min .oc-card .oc-joker-label {
+  position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
+  font-family: var(--font-head); font-weight: 800; font-size: max(7px, calc(var(--oc-fs, 30px) * 0.3));
+  letter-spacing: -.2px; white-space: nowrap;
+}
+#screen-game.oc-min .oc-card .oc-joker-atk {
+  position: absolute; bottom: .28em; left: 0; right: 0; text-align: center;
+  font-family: var(--font-head); font-weight: 800; font-size: max(7px, calc(var(--oc-fs, 30px) * 0.26)); color: #C83A2E;
+}
+.oc-wrap.tt-oc .oc-hand .oc-card .oc-sel-badge,
+.oc-wrap.tt-oc .oc-hand .oc-card.sel .oc-sel-badge {
+  position: absolute; top: -12px; left: 50%; transform: translateX(-50%); z-index: 8;
+  min-width: 20px; height: 20px; padding: 0 5px; border-radius: 999px; box-sizing: border-box;
+  display: inline-flex; align-items: center; justify-content: center;
+  background: #E2A94C; color: #FFFDF7; border: 2px solid #FFF9EC;
+  font-family: var(--font-num); font-weight: 700; font-size: 13px; line-height: 1;
+  box-shadow: 0 2px 0 #A9713E, 0 3px 6px rgba(110,80,40,.25);
+}
+.oc-wrap.tt-oc .oc-hand-foot {
+  display: block; width: 100%; text-align: center; min-height: 15px; padding: 1px 4px 0;
+  font-family: var(--font-head); font-weight: 700; font-size: 10.5px; line-height: 1.3; color: #7A6040;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+
+/* 원카드 하단 버튼 (원목 알약) */
+#screen-game.oc-min .oc-btns { display: flex; align-items: stretch; gap: 8px; width: 100%; min-width: 0; }
+#screen-game.oc-min .oc-btns .btn {
+  flex: 1 1 0; min-width: 0; min-height: 50px; padding: 0 8px; border-radius: 18px;
+  font-family: var(--font-head); font-weight: 800; font-size: 15.5px; line-height: 1; white-space: nowrap;
+  text-shadow: none; display: inline-flex; align-items: center; justify-content: center;
+  transition: transform .08s ease, box-shadow .08s ease;
+  -webkit-tap-highlight-color: transparent; touch-action: manipulation;
+}
+#screen-game.oc-min .oc-btns .btn::after { content: none; }
+#screen-game.oc-min .oc-btns .btn.ghost {
+  background: linear-gradient(180deg, #FFF9EC, #F0DFBF); color: #5B4635; border: 2px solid #F6E7CC;
+  box-shadow: 0 3px 0 #BE9C6A, 0 5px 9px rgba(110,80,40,.16), inset 0 2px 0 rgba(255,255,255,.6);
+}
+#screen-game.oc-min .oc-btns .btn.primary {
+  background: linear-gradient(180deg, #F7D98C, #E2AC4C); color: #4B3410; border: 2px solid #F6E7CC;
+  box-shadow: 0 3px 0 #A9713E, 0 5px 9px rgba(110,80,40,.18), inset 0 2px 0 rgba(255,255,255,.55);
+}
+#screen-game.oc-min .oc-btns .btn.amber, #screen-game.oc-min .oc-btns .onecard-btn {
+  background: linear-gradient(180deg, #F8DDD6, #ECB8AA); color: #8A3A2E; border: 2px solid #F6E7CC;
+  box-shadow: 0 3px 0 #B77A6C, 0 5px 9px rgba(110,80,40,.18), inset 0 2px 0 rgba(255,255,255,.55);
+  flex: 0 0 auto; padding: 0 14px;
+}
+#screen-game.oc-min .oc-btns .btn:active:not(:disabled) { transform: translateY(2px); box-shadow: 0 1px 0 #A9713E; }
+#screen-game.oc-min .oc-btns .btn:disabled { opacity: .45; filter: saturate(.7); box-shadow: none; }
+#screen-game.oc-min .oc-btns .pill-note {
+  flex: 1; display: flex; align-items: center; justify-content: center; min-height: 50px; margin: 0;
+  font-family: var(--font-head); font-weight: 700; font-size: 12.5px; color: #6B5238; text-align: center;
+}
+
+/* 무효 제출 작은 빨간 반투명 말풍선 */
+.oc-wrap.tt-oc .oc-err-bub {
+  position: absolute; left: 50%; bottom: 100%; transform: translate(-50%, 8px); z-index: 40;
+  pointer-events: none; padding: 4px 10px 5px; border-radius: 10px;
+  background: rgba(220, 38, 38, 0.82); color: #FFFFFF;
+  font-family: var(--font-head); font-weight: 800; font-size: 11px; line-height: 1.2;
+  white-space: nowrap; max-width: 94vw; overflow: hidden; text-overflow: ellipsis;
+  box-shadow: 0 3px 8px rgba(110, 20, 20, .30), inset 0 1px 0 rgba(255,255,255,.25);
+  animation: ocErrBub 1.9s ease-out both;
+}
+.oc-wrap.tt-oc .oc-err-bub::after {
+  content: ""; position: absolute; left: 50%; top: 100%; margin-left: -5px;
+  width: 0; height: 0; border: 5px solid transparent;
+  border-top-color: rgba(220, 38, 38, 0.82); border-bottom: 0;
+}
+@keyframes ocErrBub {
+  0% { opacity: 0; transform: translate(-50%, 16px) scale(.92); }
+  8% { opacity: 1; transform: translate(-50%, 0) scale(1); }
+  78% { opacity: 1; }
+  100% { opacity: 0; transform: translate(-50%, -4px) scale(1); }
+}
+
+/* 7 무늬 선택 모달 문구 */
+.oc-suit-pick-sub { margin: 0; font-size: 12.5px; color: #6B5238; text-align: center; }
+
+/* 날아가는 카드(연출)도 새 카드 톤에 맞춤 */
+.oc-fly .oc-card {
+  width: 60px; height: 88px; border-radius: 10px; border: 1.5px solid #E0C9A2;
+  background: linear-gradient(165deg, #FFFDF5 0%, #F7ECD6 55%, #EBDCC0 100%); color: #3F3229;
+  box-shadow: 0 6px 14px rgba(110,80,40,.3), inset 0 1px 0 rgba(255,255,255,.95);
+}
+.oc-fly .oc-card.H, .oc-fly .oc-card.D { color: #C83A2E; }
+
+/* 작은 화면 보정 */
+@media (max-height: 700px) {
+.oc-wrap.tt-oc .oc-stage .tt-opp .tt-figure { width: 68px !important; height: 68px !important; border-width: 4px; }
+.oc-wrap.tt-oc .oc-stage .tt-opp .tt-bust { width: 60px !important; height: 68px !important; margin-top: 8px; }
+.oc-wrap.tt-oc.is-2p .oc-stage .tt-opp .tt-figure { width: 90px !important; height: 90px !important; border-width: 5px; }
+.oc-wrap.tt-oc.is-2p .oc-stage .tt-opp .tt-bust { width: 80px !important; height: 90px !important; margin-top: 10px; }
+.oc-wrap.tt-oc .oc-hand { padding-top: 12px; height: calc(var(--oc-ch, 88px) + 18px); }
+#screen-game.oc-min .oc-top-pill { min-height: 40px; }
+#screen-game.oc-min .oc-btns .btn { min-height: 44px; font-size: 14.5px; }
+}
+@media (max-width: 380px) {
+.oc-wrap.tt-oc { padding-left: 8px; padding-right: 8px; }
+#screen-game.oc-min .oc-top-pill { min-height: 42px; font-size: 12px; padding: 0 10px; }
+#screen-game.oc-min .oc-turn-pill { font-size: 14px; padding: 0 16px; }
+#screen-game.oc-min .oc-timer { font-size: 13.5px; }
+#screen-game.oc-min .oc-btns { gap: 6px; }
+#screen-game.oc-min .oc-btns .btn { font-size: 14px; }
+#screen-game.oc-min .oc-btns .btn.amber, #screen-game.oc-min .oc-btns .onecard-btn { padding: 0 10px; }
+}
+@media (prefers-reduced-motion: reduce) {
+.oc-wrap.tt-oc .oc-err-bub { animation: none !important; }
+#screen-game.oc-min .oc-err-bub { opacity: 1; }
+#screen-game.oc-min .oc-btns .btn:active:not(:disabled), .oc-wrap.tt-oc .oc-hand .oc-card.sel { transform: none; }
+}
+
+/* ============================================================
+   v1.9.2 — 조커 카드 토이풍 광대 일러스트(모자·방울·별) 오버레이
+   ============================================================ */
+.oc-card .oc-joker-art {
+  position: absolute; left: 50%; top: 45%; transform: translate(-50%, -50%);
+  width: 74%; height: 62%; display: flex; align-items: center; justify-content: center;
+  pointer-events: none;
+}
+.oc-card .oc-joker-art svg { width: 100%; height: 100%; display: block; }
+.oc-card .oc-joker-label { position: absolute; left: 0; right: 0; bottom: 16%; text-align: center; }
+.oc-card .oc-joker-atk { bottom: 4%; }
+.oc-pile .oc-card .oc-joker-label, .oc-top-holder .oc-card .oc-joker-label { bottom: 17%; }
+.oc-pile .oc-card .oc-joker-atk, .oc-top-holder .oc-card .oc-joker-atk { bottom: 5%; }
