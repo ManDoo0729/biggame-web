@@ -119,7 +119,7 @@
     </main>
 
     <footer class="lobby-foot lobby-foot-v2 bg-foot">
-      <button id="btn-rooms" class="bg-rooms-chip" type="button" aria-label="열린 방 목록" style="display:none">👥 <b id="rooms-count">0</b></button>
+      <button id="btn-rooms" class="bg-rooms-chip" type="button" aria-label="온라인 · 공개 방 목록">🌐 온라인 <b id="rooms-count">0</b></button>
       <div class="bg-foot-pill">
         <button id="btn-profile" class="bg-foot-btn" type="button" aria-label="내 전적과 닉네임">
           <svg viewBox="0 0 32 32" aria-hidden="true" focusable="false">
@@ -170,10 +170,15 @@
     </header>
 
     <main class="room-main room-v2">
-      <button id="btn-room-code" class="room-code-badge" type="button" title="방 코드 복사">CODE: <b id="room-code-big">ABCD</b></button>
+      <div class="room-top-row">
+        <button id="btn-room-code" class="room-code-badge" type="button" title="방 코드 복사">CODE: <b id="room-code-big">ABCD</b></button>
+        <!-- v1.9.4 — 방장: 원탭 공개/비공개 토글, 참가자: 읽기 전용 배지 -->
+        <button id="btn-room-privacy" class="room-privacy-badge on" type="button" aria-pressed="true">🔓 공개</button>
+      </div>
       <!-- v1.9.3 — 3~4인전 중 대기방에 먼저 온 사람에게 보여 주는 진행 중 배너 + 게임 바꾸기 -->
       <div id="room-live-banner" class="room-live-banner" style="display:none"></div>
-      <button id="btn-change-game" class="room-change-game" type="button">🎮 게임 바꾸기</button>
+      <!-- v1.9.4 — 큼직한 게임 바꾸기 버튼 (대기방 테이블 위 중앙) -->
+      <button id="btn-change-game" class="room-change-game room-change-game-big" type="button">🎮 게임 바꾸기</button>
 
       <div class="room-table-wrap">
         <div class="room-table-disc" aria-hidden="true">
@@ -297,6 +302,8 @@
 <div id="action-feed" class="action-feed" aria-live="polite" aria-atomic="true"></div>
 <div id="fx-layer" aria-hidden="true"></div>
 <div id="emote-layer" aria-hidden="true"></div>
+<!-- v1.9.4 — 온라인 초대 토스트 카드 ({이름}님이 [게임] 방에 초대했어요 · [거절] [입장]) -->
+<div id="invite-toast-root" class="invite-toast-root" aria-live="polite"></div>
 <div id="modal-root" class="modal-root hidden" role="dialog" aria-modal="true"></div>
 <div id="toast-root" class="toast-root" aria-live="polite"></div>
 
@@ -313,6 +320,7 @@
 <script src="js/toy_table.js"></script>
 <script src="js/room.js"></script>
 <script src="js/game_shell.js"></script>
+<script src="js/online.js"></script>
 <script src="js/lumen_bg.js"></script>
 <script src="js/emotes.js"></script>
 <!-- 게임 로직 15종 -->

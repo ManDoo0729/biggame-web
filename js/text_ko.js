@@ -9,7 +9,7 @@
   'use strict';
   var NB = (window.NB = window.NB || {});
 
-  NB.APP_VERSION = '1.9.3';
+  NB.APP_VERSION = '1.9.4';
 
   var NB_TEXT = {
     common: {
@@ -95,6 +95,52 @@
       tip1: '링크를 복사해 카카오톡으로 보내면',
       tip2: '친구는 누르는 순간 이 방에 바로 들어와요!',
       noRoom: '게임을 골라 방을 만들면 방 코드가 함께 공유돼요'
+    },
+    online: {
+      onlineTitle: '🌐 온라인',
+      publicRooms: '공개 방',
+      publicRoomsHint: '누구나 들어올 수 있는 방',
+      noPublicRooms: '지금 열린 공개 방이 없어요.\n게임을 골라 첫 방을 만들어 보세요!',
+      onlineUsers: '접속 중인 친구',
+      onlineUsersHint: '지금 빅게임에 접속해 있어요',
+      noOnlineUsers: '지금 접속 중인 친구가 없어요',
+      statusLobby: '로비',
+      statusWaiting: '대기방',
+      statusPlaying: '🎮 게임 중',
+      roomWaiting: '대기 중',
+      roomPlaying: '🎮 게임 중',
+      join: '입장',
+      full: '만석',
+      hostPrefix: '방장 ',
+      peopleSuffix: '명',
+      onlineInviteTitle: '② 온라인 유저 초대',
+      codeSectionTitle: '① 코드 · 링크로 초대',
+      onlineInviteHint: '접속 중인 친구에게 초대를 보내요',
+      invite: '초대',
+      invited: '초대함',
+      alreadySent: '이미 초대했어요',
+      sentToast: '님에게 초대를 보냈어요',
+      noOnline: '지금 접속 중인 다른 친구가 없어요',
+      loadFail: '접속 중인 친구를 불러오지 못했어요',
+      makeRoomFirst: '방 만들면 초대',
+      invitedRoomPrefix: '님이 [',
+      invitedRoomSuffix: '] 방에 초대했어요',
+      inviteCodePrefix: '초대 코드 ',
+      accept: '입장',
+      decline: '거절',
+      acceptedToast: '초대받은 방에 들어왔어요!',
+      publicOn: '🔓 공개',
+      publicOff: '🔒 비공개',
+      privacyHostHint: '눌러서 공개/비공개 바꾸기',
+      privacyGuestHint: '방장이 공개/비공개를 정해요',
+      toastPublic: '공개 방으로 바꿨어요 — 온라인 목록에 보여요',
+      toastPrivate: '비공개 방으로 바꿨어요 — 초대한 친구만 들어와요',
+      gameChangedPrefix: '게임이 [',
+      gameChangedMid: ']',
+      gameChangedSuffix: ' 바뀌었어요',
+      changeGameTail: '게임 바꾸기 ▾',
+      changeGameNoFit: '명 불가',
+      changeGameOnly: '명 전용'
     },
     shell: {
       leftRoom: '방에서 나왔어요',
@@ -324,6 +370,18 @@
 
   /* ---------------- 업데이트 공지 게시판 (패치노트) ---------------- */
   var CHANGELOG = [
+    {
+      version: "1.9.4", date: "2026.12.29", title: "《빅게임》 온라인 초대 · 공개/비공개 방 · 게임 바꾸기",
+      items: [
+        "🌐 접속 중인 친구에게 초대 보내기",
+        "📨 초대받으면 [입장] 카드가 떠요",
+        "🔓 공개 · 🔒 비공개 방 원탭 전환",
+        "👥 로비 🌐 온라인에서 공개 방 입장",
+        "🎮 대기방 큼직한 게임 바꾸기 버튼",
+        "🃏 쿼리도·인디언 포커 등 원탭 전환",
+        "🤝 초대는 2분 안에 · 거절하면 사라져요",
+      ],
+    },
     {
       version: "1.9.3", date: "2026.12.28", title: "《빅게임》 내 진영 아래로 · 퇴장 종료 · 대기방 자동 복귀",
       items: [

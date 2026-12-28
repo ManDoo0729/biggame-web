@@ -85,12 +85,12 @@
     try { NB.closeRoomSheet(); } catch (e1) {}
     hideOver();
     if (NB.closeModal) NB.closeModal();
+    /* 웹 어댑터: 방에서 나오면 주소창의 ?room=... 를 지워 새로고침해도 다시 들어가지 않게 한다 */
+    try { if (NB.clearInviteParam) NB.clearInviteParam(); } catch (e2) {}
     NB.showScreen('lobby');
     NB.startLobbyPoll();
     NB.loadProfile();
     NB.refreshRooms();
-    /* 웹 어댑터: 방에서 나오면 주소창의 ?room=... 를 지워 새로고침해도 다시 들어가지 않게 한다 */
-    try { if (NB.clearInviteParam) NB.clearInviteParam(); } catch (e2) {}
   }
   NB.goLobby = goLobby;
 

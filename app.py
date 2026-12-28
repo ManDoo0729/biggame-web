@@ -6,6 +6,7 @@
   · X-Client-Id 헤더(브라우저 localStorage UUID) → 고유 플레이어 ID ('web:<uuid>')
   · 정적 파일 서빙 (/ → index.html, /css/*, /js/*) + CORS
   · /healthz (Render 헬스 체크)"""
+import hashlib
 import json
 import os
 import random
@@ -36,7 +37,7 @@ import game_spot_diff  # noqa: E402
 import game_ox_quiz  # noqa: E402
 import game_reaction  # noqa: E402
 
-APP_VERSION = "1.9.3"
+APP_VERSION = "1.9.4"
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 DATA_DIR = os.environ.get("DATA_DIR", BASE_DIR)
 DB_PATH = os.path.join(DATA_DIR, "neon_board.db")
@@ -97,6 +98,10 @@ TIMER_MODES = [
 ]
 BOT_NAMES = ["테이블봇", "체커", "타일러", "페어", "핍", "다이스"]
 CODE_CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
+# v1.9.4 — 온라인 접속 감지 · 온라인 초대
+PRESENCE_TTL = 50.0        # 최근 50초 안에 접속(heartbeat/poll)한 사람만 온라인
+INVITE_TTL = 120.0         # 초대 유효 시간 2분
+PRESENCE_COLORS = ["#C2703D", "#3E7CB1", "#7C5CBF", "#2F8F6B"]
 
 
 def _turn_secs(game, timer_mode):
@@ -206,7 +211,27 @@ def init_db():
             state TEXT NOT NULL DEFAULT '{}',
             rev INTEGER NOT NULL DEFAULT 0,
             created_at REAL NOT NULL DEFAULT 0,
-            updated REAL NOT NULL DEFAULT 0
+            updated REAL NOT NULL DEFAULT 0,
+            is_public INTEGER NOT NULL DEFAULT 1
+        );
+        CREATE TABLE IF NOT EXISTS presence (
+            user_id TEXT PRIMARY KEY,
+            pub TEXT NOT NULL DEFAULT '',
+            name TEXT NOT NULL DEFAULT '플레이어',
+            color TEXT NOT NULL DEFAULT '#C2703D',
+            status TEXT NOT NULL DEFAULT 'lobby',
+            room_code TEXT NOT NULL DEFAULT '',
+            last_seen REAL NOT NULL DEFAULT 0
+        );
+        CREATE TABLE IF NOT EXISTS invites (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            from_user TEXT NOT NULL,
+            from_name TEXT NOT NULL DEFAULT '',
+            to_user TEXT NOT NULL,
+            room_code TEXT NOT NULL,
+            game_id TEXT NOT NULL DEFAULT '',
+            created_at REAL NOT NULL DEFAULT 0,
+            status TEXT NOT NULL DEFAULT 'pending'
         );
         CREATE TABLE IF NOT EXISTS room_players (
             code TEXT NOT NULL,
@@ -235,6 +260,16 @@ def init_db():
             conn.execute("ALTER TABLE rooms ADD COLUMN bot_level TEXT NOT NULL DEFAULT 'normal'")
         except Exception:
             pass
+    if "is_public" not in cols:
+        try:
+            conn.execute("ALTER TABLE rooms ADD COLUMN is_public INTEGER NOT NULL DEFAULT 1")
+        except Exception:
+            pass
+    try:
+        conn.execute("CREATE INDEX IF NOT EXISTS idx_invites_to ON invites(to_user, status)")
+        conn.execute("CREATE INDEX IF NOT EXISTS idx_invites_room ON invites(room_code, status)")
+    except Exception:
+        pass
     pcols = {r["name"] for r in conn.execute("PRAGMA table_info(room_players)")}
     if "left" not in pcols:
         try:
@@ -380,6 +415,8 @@ def _cleanup_rooms(conn, now):
                  (now - 1800, now - 7200, now - 21600))
     conn.execute("DELETE FROM rooms WHERE (status='over' AND updated < ?) OR (status='waiting' AND updated < ?) OR updated < ?",
                  (now - 1800, now - 7200, now - 21600))
+    conn.execute("DELETE FROM presence WHERE last_seen < ?", (now - 3600,))
+    conn.execute("DELETE FROM invites WHERE created_at < ?", (now - 7200,))
 
 
 def _players(conn, code):
@@ -410,6 +447,94 @@ def _bot_name(rows):
         if b not in names:
             return b
     return "테이블봇" + str(len(rows) + 1)
+
+
+# ---------------------------------------------------------------- online presence · invites (v1.9.4)
+
+def _as_bool(v, default=True):
+    if v is None:
+        return default
+    if isinstance(v, str):
+        return v.strip().lower() in ("1", "true", "on", "yes")
+    return bool(v)
+
+
+def _pub_of(uid):
+    """다른 유저에게 보여 주는 익명 공개 키 — 실제 user_id(X-User / X-Client-Id)는 절대 노출하지 않는다."""
+    return hashlib.sha1(("nb-pub:" + str(uid)).encode("utf-8")).hexdigest()[:12]
+
+
+def _room_of_user(conn, uid, now=None):
+    """이 사용자가 지금 들어가 있는 방(가장 최근 것)을 찾아 presence 상태로 돌려준다."""
+    if not uid:
+        return None
+    row = conn.execute(
+        "SELECT r.code, r.status, r.game, r.updated, p.in_waiting, p.left "
+        "FROM room_players p JOIN rooms r ON r.code = p.code "
+        "WHERE p.pid=? AND p.bot=0 ORDER BY r.updated DESC LIMIT 1",
+        (uid,),
+    ).fetchone()
+    if row is None or row["left"]:
+        return None
+    if row["status"] == "playing":
+        if row["in_waiting"]:
+            return {"code": row["code"], "status": "waiting", "game": row["game"]}
+        return {"code": row["code"], "status": "playing", "game": row["game"]}
+    if row["status"] in ("waiting", "over"):
+        return {"code": row["code"], "status": "waiting", "game": row["game"]}
+    return None
+
+
+def _presence_touch(conn, uid, now=None, name=None):
+    """접속 중 표시 갱신 — status/room_code 는 지금 들어가 있는 방에서 자동으로 정한다."""
+    if not uid or uid == "guest:local-player":
+        return None
+    now = time.time() if now is None else now
+    if not name:
+        prow = conn.execute("SELECT nickname FROM profiles WHERE user_id=?", (uid,)).fetchone()
+        name = (prow["nickname"] if prow and prow["nickname"] else None) or "플레이어"
+    name = clean_name(name) or "플레이어"
+    info = _room_of_user(conn, uid, now)
+    status = info["status"] if info else "lobby"
+    room_code = info["code"] if info else ""
+    color = PRESENCE_COLORS[sum(ord(ch) for ch in str(uid)) % len(PRESENCE_COLORS)]
+    conn.execute(
+        "INSERT INTO presence(user_id, pub, name, color, status, room_code, last_seen) VALUES(?,?,?,?,?,?,?) "
+        "ON CONFLICT(user_id) DO UPDATE SET pub=excluded.pub, name=excluded.name, color=excluded.color, "
+        "status=excluded.status, room_code=excluded.room_code, last_seen=excluded.last_seen",
+        (uid, _pub_of(uid), name, color, status, room_code, now),
+    )
+    return {"name": name, "status": status, "color": color}
+
+
+def _expire_invites(conn, now):
+    conn.execute("UPDATE invites SET status='expired' WHERE status='pending' AND created_at < ?", (now - INVITE_TTL,))
+
+
+def _presence_online(conn, now):
+    return conn.execute(
+        "SELECT user_id, pub, name, color, status, room_code, last_seen FROM presence WHERE last_seen >= ? ORDER BY last_seen DESC",
+        (now - PRESENCE_TTL,),
+    ).fetchall()
+
+
+def _remove_from_waiting_room(conn, code, uid, now):
+    """다른 대기방에 남아 있던 자리를 정리한다(방에 사람이 없으면 방을 닫고, 방장은 넘긴다)."""
+    conn.execute("DELETE FROM room_players WHERE code=? AND pid=?", (code, uid))
+    r = conn.execute("SELECT * FROM rooms WHERE code=?", (code,)).fetchone()
+    if r is None:
+        return
+    rest = _players(conn, code)
+    active = [p for p in rest if not p["left"]]
+    humans = [p for p in active if not p["bot"]] or active
+    if not humans:
+        conn.execute("DELETE FROM room_players WHERE code=?", (code,))
+        conn.execute("DELETE FROM rooms WHERE code=?", (code,))
+        return
+    if r["host"] == uid:
+        conn.execute("UPDATE rooms SET host=? WHERE code=?", (humans[0]["pid"], code))
+    _reindex(conn, code)
+    conn.execute("UPDATE rooms SET updated=?, rev=rev+1 WHERE code=?", (now, code))
 
 
 # ---------------------------------------------------------------- emotes (v1.9.2)
@@ -597,6 +722,7 @@ def _build_room_response(conn, code, uid, now=None):
         "game": r["game"],
         "status": r["status"],
         "host": r["host"],
+        "isPublic": bool(r["is_public"]),
         "timer": r["timer"],
         "settings": room_settings,
         "timerSecs": _timer_secs_map(r["game"], room_settings),
@@ -655,6 +781,17 @@ def _save_state(conn, code, state, now, bump=True):
 
 @app.get("/api/load")
 def api_load():
+    # v1.9.4 — 앱을 열 때(load)도 접속 중으로 표시한다. (앱 자체 호출처럼 사용자를 모르는 경우는 기록하지 않는다)
+    uid, role, guest = ident()
+    if uid and uid != "guest:local-player":
+        now = time.time()
+        conn = db()
+        try:
+            conn.execute("BEGIN IMMEDIATE")
+            _presence_touch(conn, uid, now)
+            conn.commit()
+        finally:
+            conn.close()
     return jsonify(
         {
             "ok": True,
@@ -694,10 +831,304 @@ def api_profile_set():
         (uid, name, now),
     )
     conn.execute("UPDATE room_players SET name=? WHERE pid=? AND bot=0", (name, uid))
+    conn.execute("UPDATE presence SET name=? WHERE user_id=?", (name, uid))
     p = _profile_payload(conn, uid)
     conn.commit()
     conn.close()
     return jsonify({"ok": True, "profile": p})
+
+
+# ---------------------------------------------------------------- routes: online (v1.9.4)
+
+@app.get("/api/heartbeat")
+@app.post("/api/heartbeat")
+def api_heartbeat():
+    """v1.9.4 — 접속 중 표시(last_seen) 갱신. 페이지가 20초마다 조용히 불러 온다."""
+    uid, role, guest = ident()
+    now = time.time()
+    info = None
+    if uid and uid != "guest:local-player":
+        conn = db()
+        try:
+            conn.execute("BEGIN IMMEDIATE")
+            info = _presence_touch(conn, uid, now)
+            _expire_invites(conn, now)
+            conn.commit()
+        finally:
+            conn.close()
+    return jsonify({"ok": True, "online": True, "presence": info, "serverNow": now})
+
+
+@app.get("/api/presence")
+def api_presence():
+    """v1.9.4 — 지금 온라인(최근 50초 이내)인 다른 유저 목록.
+    · 본인 · 이미 같은 방에 있는 인원 · 만료 유저는 제외
+    · 실제 user_id 대신 익명 공개키(pub)만 내려 준다"""
+    uid, role, guest = ident()
+    now = time.time()
+    room = (request.args.get("room") or "").upper().strip()
+    conn = db()
+    conn.execute("BEGIN IMMEDIATE")
+    _expire_invites(conn, now)
+    rows = _presence_online(conn, now)
+    ctx_room = room
+    if not ctx_room and uid and uid != "guest:local-player":
+        info = _room_of_user(conn, uid, now)
+        ctx_room = info["code"] if info else ""
+    same_pids = set()
+    invited = set()
+    if ctx_room:
+        rr = conn.execute("SELECT code FROM rooms WHERE code=? AND status='waiting'", (ctx_room,)).fetchone()
+        if rr is not None:
+            same_pids = {p["pid"] for p in _players(conn, ctx_room) if not p["bot"]}
+            for iv in conn.execute(
+                "SELECT to_user FROM invites WHERE room_code=? AND status='pending' AND created_at >= ?",
+                (ctx_room, now - INVITE_TTL),
+            ):
+                invited.add(iv["to_user"])
+    out = []
+    for r in rows:
+        if r["user_id"] == uid:
+            continue
+        if r["user_id"] in same_pids:
+            continue
+        out.append(
+            {
+                "id": r["pub"],
+                "name": r["name"],
+                "color": r["color"],
+                "status": r["status"] if r["status"] in ("lobby", "waiting", "playing") else "lobby",
+                "invited": r["user_id"] in invited,
+            }
+        )
+    conn.commit()
+    conn.close()
+    return jsonify({"ok": True, "users": out, "room": ctx_room, "serverNow": now})
+
+
+@app.get("/api/invites")
+def api_invites_list():
+    """v1.9.4 — 나에게 온 아직 유효한(pending) 온라인 초대 목록."""
+    uid, role, guest = ident()
+    now = time.time()
+    conn = db()
+    conn.execute("BEGIN IMMEDIATE")
+    _expire_invites(conn, now)
+    rows = conn.execute(
+        "SELECT * FROM invites WHERE to_user=? AND status='pending' AND created_at >= ? ORDER BY created_at DESC",
+        (uid, now - INVITE_TTL),
+    ).fetchall()
+    out = []
+    stale = []
+    for it in rows:
+        r = conn.execute("SELECT * FROM rooms WHERE code=?", (it["room_code"],)).fetchone()
+        ok = False
+        if r is not None and r["status"] == "waiting":
+            pl = _players(conn, r["code"])
+            mod = GAME_MODS[r["game"]]
+            if any(p["pid"] == uid for p in pl):
+                ok = False  # 이미 그 방에 들어와 있음 → 조용히 정리
+            elif len(pl) < mod.MAX_PLAYERS:
+                ok = True
+        if ok:
+            mod = GAME_MODS[r["game"]]
+            out.append(
+                {
+                    "id": it["id"],
+                    "from_name": it["from_name"] or "친구",
+                    "room_code": it["room_code"],
+                    "game": r["game"],
+                    "game_name": mod.NAME,
+                    "created_at": it["created_at"],
+                    "expires_at": it["created_at"] + INVITE_TTL,
+                    "expires_in": max(0, int(round(it["created_at"] + INVITE_TTL - now))),
+                }
+            )
+        else:
+            stale.append(it["id"])
+    if stale:
+        conn.execute("UPDATE invites SET status='expired' WHERE id IN (%s)" % ",".join("?" * len(stale)), stale)
+    conn.commit()
+    conn.close()
+    return jsonify({"ok": True, "invites": out, "serverNow": now})
+
+
+@app.post("/api/invites")
+def api_invite_create():
+    """v1.9.4 — 온라인 유저 직접 초대. 같은 방·같은 사람에게 pending 초대가 있으면 중복으로 거절한다."""
+    uid, role, guest = ident()
+    d = body()
+    now = time.time()
+    to_pub = str(d.get("to") or "").strip()
+    room = str(d.get("room") or "").upper().strip()
+    conn = db()
+    conn.execute("BEGIN IMMEDIATE")
+    try:
+        if not room and uid and uid != "guest:local-player":
+            info = _room_of_user(conn, uid, now)
+            if info and info["status"] == "waiting":
+                room = info["code"]
+        r = conn.execute("SELECT * FROM rooms WHERE code=?", (room,)).fetchone() if room else None
+        if r is None:
+            conn.rollback()
+            return err("방을 찾을 수 없습니다", 404)
+        mine = conn.execute("SELECT * FROM room_players WHERE code=? AND pid=?", (room, uid)).fetchone()
+        if mine is None or mine["left"]:
+            conn.rollback()
+            return err("방 참가자만 친구를 초대할 수 있어요", 403)
+        if r["status"] != "waiting":
+            conn.rollback()
+            return err("대기방에서만 친구를 초대할 수 있어요", 409)
+        pl = _players(conn, room)
+        mod = GAME_MODS[r["game"]]
+        if len(pl) >= mod.MAX_PLAYERS:
+            conn.rollback()
+            return err("방이 가득 찼어요", 409)
+        _expire_invites(conn, now)
+        target = conn.execute(
+            "SELECT * FROM presence WHERE pub=? AND last_seen >= ?", (to_pub, now - PRESENCE_TTL)
+        ).fetchone() if to_pub else None
+        if target is None:
+            conn.rollback()
+            return err("지금 접속 중인 친구가 아니에요", 404)
+        to_uid = target["user_id"]
+        if to_uid == uid:
+            conn.rollback()
+            return err("자기 자신은 초대할 수 없어요", 400)
+        if any(p["pid"] == to_uid for p in pl):
+            conn.rollback()
+            return err("이미 이 방에 있는 친구예요", 409)
+        dup = conn.execute(
+            "SELECT * FROM invites WHERE to_user=? AND room_code=? AND status='pending' AND created_at >= ?",
+            (to_uid, room, now - INVITE_TTL),
+        ).fetchone()
+        if dup is not None:
+            conn.commit()
+            resp = jsonify({"ok": False, "duplicate": True, "error": "이미 초대했어요", "inviteId": dup["id"]})
+            resp.status_code = 409
+            return resp
+        from_name = mine["name"] or _profile_name(conn, uid)
+        cur = conn.execute(
+            "INSERT INTO invites(from_user, from_name, to_user, room_code, game_id, created_at, status) VALUES(?,?,?,?,?,?,'pending')",
+            (uid, from_name, to_uid, room, r["game"], now),
+        )
+        inv_id = cur.lastrowid
+        _presence_touch(conn, uid, now)
+        conn.commit()
+        return jsonify(
+            {
+                "ok": True,
+                "invite": {
+                    "id": inv_id,
+                    "to": to_pub,
+                    "to_name": target["name"],
+                    "room_code": room,
+                    "game": r["game"],
+                    "expires_in": int(INVITE_TTL),
+                },
+            }
+        )
+    finally:
+        try:
+            conn.close()
+        except Exception:
+            pass
+
+
+@app.post("/api/invites/<int:inv_id>/accept")
+def api_invite_accept(inv_id):
+    """v1.9.4 — 초대 수락: 코드 입력 없이 바로 그 대기방으로 입장한 것과 같은 방 응답을 돌려준다."""
+    uid, role, guest = ident()
+    now = time.time()
+    conn = db()
+    conn.execute("BEGIN IMMEDIATE")
+    it = conn.execute("SELECT * FROM invites WHERE id=?", (inv_id,)).fetchone()
+    if it is None or it["to_user"] != uid:
+        conn.rollback()
+        conn.close()
+        return err("초대를 찾을 수 없습니다", 404)
+    if it["status"] == "accepted":
+        conn.rollback()
+        conn.close()
+        return err("이미 입장한 초대예요", 409)
+    if it["status"] != "pending":
+        conn.rollback()
+        conn.close()
+        return err("초대가 만료됐어요", 410)
+    if now - it["created_at"] > INVITE_TTL:
+        conn.execute("UPDATE invites SET status='expired' WHERE id=?", (inv_id,))
+        conn.commit()
+        conn.close()
+        return err("초대가 만료됐어요", 410)
+    code = it["room_code"]
+    r = conn.execute("SELECT * FROM rooms WHERE code=?", (code,)).fetchone()
+    if r is None:
+        conn.execute("UPDATE invites SET status='expired' WHERE id=?", (inv_id,))
+        conn.commit()
+        conn.close()
+        return err("방이 닫혔어요", 404)
+    existing = conn.execute("SELECT * FROM room_players WHERE code=? AND pid=?", (code, uid)).fetchone()
+    if existing is None:
+        if r["status"] != "waiting":
+            conn.execute("UPDATE invites SET status='expired' WHERE id=?", (inv_id,))
+            conn.commit()
+            conn.close()
+            return err("이미 게임이 시작된 방이에요", 409)
+        pl = _players(conn, code)
+        mod = GAME_MODS[r["game"]]
+        if len(pl) >= mod.MAX_PLAYERS:
+            conn.execute("UPDATE invites SET status='expired' WHERE id=?", (inv_id,))
+            conn.commit()
+            conn.close()
+            return err("방이 가득 찼어요", 409)
+        # 다른 대기방에 남아 있던 자리는 정리
+        for other in conn.execute(
+            "SELECT r.code FROM rooms r JOIN room_players p ON p.code=r.code "
+            "WHERE p.pid=? AND r.code<>? AND r.status='waiting' AND p.left=0",
+            (uid, code),
+        ).fetchall():
+            _remove_from_waiting_room(conn, other["code"], uid, now)
+        seat = max([p["seat"] for p in pl], default=-1) + 1
+        name = _unique_name(pl, _profile_name(conn, uid))
+        conn.execute(
+            "INSERT INTO room_players(code, pid, name, seat, bot, joined, rematch, seen) VALUES(?,?,?,?,0,?,0,?)",
+            (code, uid, name, seat, now, now),
+        )
+        conn.execute("UPDATE rooms SET updated=?, rev=rev+1 WHERE code=?", (now, code))
+    else:
+        conn.execute("UPDATE room_players SET seen=?, left=0, in_waiting=0 WHERE code=? AND pid=?", (now, code, uid))
+        if r["status"] == "playing":
+            st = json.loads(r["state"]) if r["state"] else {}
+            seat = gc.seat_of(st, uid)
+            if seat is not None and seat in st.get("auto", []):
+                st["auto"] = [s for s in st["auto"] if s != seat]
+                _resume_deadline(st, seat, now, _turn_secs(r["game"], r["timer"]))
+                _save_state(conn, code, st, now)
+    conn.execute("UPDATE invites SET status='accepted' WHERE id=?", (inv_id,))
+    conn.execute("UPDATE invites SET status='declined' WHERE to_user=? AND id<>? AND status='pending'", (uid, inv_id))
+    _presence_touch(conn, uid, now)
+    resp = _build_room_response(conn, code, uid, now)
+    conn.commit()
+    conn.close()
+    return jsonify(resp)
+
+
+@app.post("/api/invites/<int:inv_id>/decline")
+def api_invite_decline(inv_id):
+    """v1.9.4 — 초대 거절."""
+    uid, role, guest = ident()
+    conn = db()
+    conn.execute("BEGIN IMMEDIATE")
+    it = conn.execute("SELECT * FROM invites WHERE id=?", (inv_id,)).fetchone()
+    if it is None or it["to_user"] != uid:
+        conn.rollback()
+        conn.close()
+        return err("초대를 찾을 수 없습니다", 404)
+    if it["status"] == "pending":
+        conn.execute("UPDATE invites SET status='declined' WHERE id=?", (inv_id,))
+    conn.commit()
+    conn.close()
+    return jsonify({"ok": True, "status": "declined"})
 
 
 # ---------------------------------------------------------------- routes: rooms
@@ -708,8 +1139,9 @@ def api_rooms_list():
     conn = db()
     conn.execute("BEGIN IMMEDIATE")
     _cleanup_rooms(conn, now)
+    # v1.9.4 — 비공개 방(is_public=0)은 공개 목록 응답에서 절대 내려주지 않는다
     rows = conn.execute(
-        "SELECT code, game, host, status, timer, updated FROM rooms WHERE status IN ('waiting','playing') ORDER BY updated DESC LIMIT 24"
+        "SELECT code, game, host, status, timer, updated FROM rooms WHERE is_public=1 AND status IN ('waiting','playing') ORDER BY updated DESC LIMIT 24"
     ).fetchall()
     out = []
     for r in rows:
@@ -726,11 +1158,54 @@ def api_rooms_list():
                 "min": mod.MIN_PLAYERS,
                 "names": [p["name"] for p in pl[:4]],
                 "full": len(pl) >= mod.MAX_PLAYERS,
+                "isPublic": True,
             }
         )
     conn.commit()
     conn.close()
     return jsonify({"ok": True, "rooms": out})
+
+
+@app.get("/api/rooms/public")
+def api_rooms_public():
+    """v1.9.4 — 로비 🌐 온라인 시트에 보여 줄 공개 방 목록 (is_public=1 만 · 비공개 방 절대 비노출)."""
+    now = time.time()
+    conn = db()
+    conn.execute("BEGIN IMMEDIATE")
+    _cleanup_rooms(conn, now)
+    rows = conn.execute(
+        "SELECT code, game, host, status, updated FROM rooms WHERE is_public=1 AND status IN ('waiting','playing') ORDER BY updated DESC LIMIT 30"
+    ).fetchall()
+    out = []
+    for r in rows:
+        pl = _players(conn, r["code"])
+        humans = [p for p in pl if not p["bot"] and not p["left"]]
+        if not humans:
+            continue  # 사람 없이 봇만 남은 방은 공개 목록에서 뺀다
+        mod = GAME_MODS[r["game"]]
+        host_row = next((p for p in pl if p["pid"] == r["host"]), None)
+        host_name = (host_row["name"] if host_row else humans[0]["name"]) or "플레이어"
+        full = len(pl) >= mod.MAX_PLAYERS
+        out.append(
+            {
+                "code": r["code"],
+                "game": r["game"],
+                "gameName": mod.NAME,
+                "icon": mod.ICON,
+                "color": mod.COLOR,
+                "hostName": host_name,
+                "status": r["status"],
+                "count": len(pl),
+                "max": mod.MAX_PLAYERS,
+                "min": mod.MIN_PLAYERS,
+                "full": full,
+                "joinable": bool(r["status"] == "waiting" and not full),
+                "updated": r["updated"],
+            }
+        )
+    conn.commit()
+    conn.close()
+    return jsonify({"ok": True, "rooms": out, "serverNow": now})
 
 
 @app.post("/api/rooms")
@@ -744,6 +1219,7 @@ def api_rooms_create():
     timer = d.get("timer") if d.get("timer") in TIMER_FACTOR else "normal"
     settings = _room_settings(mod, d.get("settings")) or {}
     bot_level = d.get("botLevel") if d.get("botLevel") in ("easy", "normal", "hard") else "normal"
+    is_public = 1 if _as_bool(d.get("public", d.get("isPublic")), True) else 0
     now = time.time()
     conn = db()
     conn.execute("BEGIN IMMEDIATE")
@@ -756,13 +1232,14 @@ def api_rooms_create():
     code = _new_code(conn)
     name = clean_name(d.get("name")) or _profile_name(conn, uid)
     conn.execute(
-        "INSERT INTO rooms(code, game, host, status, timer, settings, bot_level, state, rev, created_at, updated) VALUES(?,?,?,?,?,?,?,?,?,?,?)",
-        (code, game, uid, "waiting", timer, json.dumps(settings, ensure_ascii=False), bot_level, "{}", 0, now, now),
+        "INSERT INTO rooms(code, game, host, status, timer, settings, bot_level, state, rev, created_at, updated, is_public) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)",
+        (code, game, uid, "waiting", timer, json.dumps(settings, ensure_ascii=False), bot_level, "{}", 0, now, now, is_public),
     )
     conn.execute(
         "INSERT INTO room_players(code, pid, name, seat, bot, joined, rematch, seen) VALUES(?,?,?,?,?,?,?,?)",
         (code, uid, name, 0, 0, now, 0, now),
     )
+    _presence_touch(conn, uid, now, name)
     resp = _build_room_response(conn, code, uid, now)
     conn.commit()
     conn.close()
@@ -814,6 +1291,7 @@ def api_room_join(code):
                 st["auto"] = [s for s in st["auto"] if s != seat]
                 _resume_deadline(st, seat, now, _turn_secs(r["game"], r["timer"]))
                 _save_state(conn, code, st, now)
+    _presence_touch(conn, uid, now)
     resp = _build_room_response(conn, code, uid, now)
     conn.commit()
     conn.close()
@@ -856,6 +1334,7 @@ def api_room_get(code):
                 _save_state(conn, code, state, now)
     conn.execute("UPDATE rooms SET updated=? WHERE code=?", (now, code))
     conn.execute("UPDATE room_players SET seen=? WHERE code=? AND pid=?", (now, code, uid))
+    _presence_touch(conn, uid, now)
     if r["status"] == "playing":
         conn.execute("UPDATE room_players SET rematch=0 WHERE code=? AND pid=? AND rematch=1", (code, uid))
     resp = _build_room_response(conn, code, uid, now)
@@ -1019,13 +1498,21 @@ def api_room_config(code):
         conn.rollback()
         conn.close()
         return err("방장만 설정을 바꿀 수 있습니다")
-    if r["status"] != "waiting":
+    # v1.9.4 — 공개/비공개 토글은 방장이면 언제든(게임 중에도) 바꿀 수 있다. 다른 설정은 대기방에서만
+    pub_patch = None
+    if "public" in d and d.get("public") is not None:
+        pub_patch = 1 if _as_bool(d.get("public")) else 0
+    other_keys = any(k in d and d.get(k) is not None for k in ("game", "timer", "botLevel", "settings"))
+    if r["status"] != "waiting" and (other_keys or pub_patch is None):
         conn.rollback()
         conn.close()
         return err("게임 시작 전에만 바꿀 수 있습니다")
     mod = GAME_MODS[r["game"]]
     fields = []
     vals = []
+    if pub_patch is not None:
+        fields.append("is_public=?")
+        vals.append(pub_patch)
     # v1.9.3 — 대기방에서 방장이 게임 종류를 바꿀 수 있다 (인원이 맞는 게임만)
     cur_base = {}
     if "game" in d and d.get("game") is not None:
@@ -1150,6 +1637,7 @@ def api_room_start(code):
     conn.execute("UPDATE room_players SET rematch=0 WHERE code=?", (code,))
     conn.execute("UPDATE rooms SET status='playing', state=?, updated=?, rev=rev+1 WHERE code=?",
                  (json.dumps(state, separators=(",", ":"), ensure_ascii=False), now, code))
+    _presence_touch(conn, uid, now)
     resp = _build_room_response(conn, code, uid, now)
     conn.commit()
     conn.close()
@@ -1250,6 +1738,7 @@ def api_room_leave(code):
         if st.get("phase") == "playing" and len(remaining) <= 1:
             winner = remaining[0] if remaining else None
             _force_finish(conn, code, st, winner, now, "opponent_left", left_seat=seat, left_name=mine["name"])
+            _presence_touch(conn, uid, now)
             conn.commit()
             conn.close()
             return jsonify({"ok": True, "finished": True, "reason": "opponent_left", "winner": winner})
@@ -1257,6 +1746,7 @@ def api_room_leave(code):
             st["auto"].append(seat)
             _save_state(conn, code, st, now)
         conn.execute("UPDATE rooms SET updated=? WHERE code=?", (now, code))
+        _presence_touch(conn, uid, now)
         conn.commit()
         conn.close()
         return jsonify({"ok": True, "auto": True})
@@ -1272,6 +1762,7 @@ def api_room_leave(code):
             conn.execute("UPDATE rooms SET host=? WHERE code=?", (humans[0]["pid"], code))
         _reindex(conn, code)
         conn.execute("UPDATE rooms SET updated=?, rev=rev+1 WHERE code=?", (now, code))
+    _presence_touch(conn, uid, now)
     conn.commit()
     conn.close()
     return jsonify({"ok": True})
@@ -1308,6 +1799,7 @@ def api_room_back_to_waiting(code):
             # 2인전 — 포기(forfeit): 상대 승리로 즉시 종료
             other = next((i for i in range(len(pls)) if i != seat), None)
             _force_finish(conn, code, st, other, now, "forfeit", by_seat=seat, by_name=mine["name"])
+            _presence_touch(conn, uid, now)
             resp = _build_room_response(conn, code, uid, now)
             conn.commit()
             conn.close()
@@ -1322,6 +1814,7 @@ def api_room_back_to_waiting(code):
             st["auto"].append(seat)
             _save_state(conn, code, st, now)
         conn.execute("UPDATE rooms SET updated=?, rev=rev+1 WHERE code=?", (now, code))
+        _presence_touch(conn, uid, now)
         resp = _build_room_response(conn, code, uid, now)
         conn.commit()
         conn.close()
@@ -1350,6 +1843,7 @@ def api_room_back_to_waiting(code):
                 _EMOTES.pop(code, None)
         except Exception:
             pass
+        _presence_touch(conn, uid, now)
         resp = _build_room_response(conn, code, uid, now)
         conn.commit()
         conn.close()

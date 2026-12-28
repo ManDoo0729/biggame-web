@@ -322,14 +322,15 @@
   function updateRoomsBadge(offline) {
     var b = $('rooms-count');
     var btn = $('btn-rooms');
-    var n = offline ? 0 : (NB.roomsCache || []).length;
+    var n = offline ? 0 : ((NB.publicRoomsCache && NB.publicRoomsCache.length) || 0);
     if (b) b.textContent = offline ? '—' : String(n);
-    /* v1.9.1 — 열린 방이 있을 때만 하단 원목 바 위에 작게 표시 */
+    /* v1.9.4 — 🌐 온라인 버튼: 공개 방이 없어도 접속 중인 친구를 볼 수 있게 로비에 항상 표시 */
     if (btn) {
-      btn.style.display = (offline || !n) ? 'none' : '';
-      btn.setAttribute('aria-label', '열린 방 ' + n + '개 보기');
+      btn.style.display = offline ? 'none' : '';
+      btn.setAttribute('aria-label', '온라인 · 공개 방 ' + n + '개 보기');
     }
   }
+  NB.updateRoomsBadge = updateRoomsBadge;
 
   function openRoomsModal() {
     NB.roomsOpen = true;
@@ -348,6 +349,8 @@
 
   function refreshRooms() {
     if (NB.screen !== 'lobby') return Promise.resolve();
+    /* v1.9.4 — 🌐 온라인(공개 방 + 접속 중인 친구)도 같이 갱신 */
+    if (NB.refreshOnline) NB.refreshOnline();
     return NB.api('api/rooms').then(function (res) {
       if (res && res.ok) {
         NB.offline = false;

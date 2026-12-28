@@ -79,6 +79,7 @@
   NB.gid = gid;
   NB.readSession = readSession; NB.writeSession = writeSession;
 
+
   /* ---------------- 웹 어댑터: 내 기기 고유 ID (X-Client-Id) ----------------
      독립 웹 배포판에서는 피클 앱의 X-User 헤더가 없다.
      localStorage 에 UUID 를 영구 저장해 새로고침·재방문에도 같은 사람으로 유지하고,
@@ -499,7 +500,7 @@
       if (ji && ji.focus) { try { ji.focus(); } catch (eF) {} }
     };
     var br = $('btn-rooms');
-    if (br) br.onclick = function () { NB.sfx.play('tap'); NB.openRoomsModal(); };
+    if (br) br.onclick = function () { NB.sfx.play('tap'); if (NB.openOnlineModal) NB.openOnlineModal(); else NB.openRoomsModal(); };
     var bn = $('btn-notice');
     if (bn) bn.onclick = function () { NB.sfx.play('tap'); NB.openNotice(false); };
     /* 친구 초대 · 공유 버튼 (로비 우상단 · 대기방 헤더 · 설정 시트) */
@@ -513,6 +514,10 @@
     NB.startLobbyPoll();
     NB.loadProfile();
     NB.refreshRooms();
+    /* v1.9.4 — 접속 감지(heartbeat) + 온라인 초대 폴링(3.5초) 시작 */
+    if (NB.startOnlineTimers) NB.startOnlineTimers();
+    if (NB.heartbeat) NB.heartbeat();
+    if (NB.checkInvites) NB.checkInvites();
 
     /* 웹 어댑터: 피클 앱은 initialData 를 주입하지만 독립 웹은 /api/load 에서 게임 카탈로그를 받아 온다 */
     NB.api('api/load').then(function (res) {
@@ -528,6 +533,8 @@
 
     document.addEventListener('visibilitychange', function () {
       if (document.hidden) return;
+      if (NB.heartbeat) NB.heartbeat();
+      if (NB.checkInvites) NB.checkInvites();
       if (NB.screen === 'lobby') NB.refreshRooms();
       else if (NB.pollRoomNow) NB.pollRoomNow();
     });
