@@ -121,12 +121,33 @@
 
   /* ---------------- api ---------------- */
 
+  /* ---------------- v1.9.9: 서버 시계 오프셋(ms) — 할리갈리 틱 동기화 ----------------
+     모든 API 응답의 정수 server_now_ms 로 RTT/2 보정 표본을 모아 최근 5개 중앙값을 clockOffset 으로 쓴다.
+     서버 시각(ms) = Date.now() + clockOffset → 양쪽 화면이 같은 reveal_at_ms 프레임에 카드를 연다. */
+  NB.clockOffset = 0;
+  NB.clockSamples = [];
+  NB.clockRtt = 0;
+  NB.syncClock = function (data, sentAt, recvAt) {
+    if (!data || typeof data.server_now_ms !== 'number' || !isFinite(data.server_now_ms)) return 0;
+    var rtt = Math.max(0, recvAt - sentAt);
+    var sample = data.server_now_ms + rtt / 2 - recvAt;
+    var arr = NB.clockSamples;
+    arr.push(sample);
+    while (arr.length > 5) arr.shift();
+    var s = arr.slice().sort(function (a, b) { return a - b; });
+    NB.clockOffset = s[Math.floor(s.length / 2)];
+    NB.clockRtt = rtt;
+    return rtt;
+  };
+  NB.serverNowMs = function () { return Date.now() + (NB.clockOffset || 0); };
+
   function api(path, opts) {
     opts = opts || {};
     var method = opts.method || 'GET';
     var clean = String(path || '').replace(/^\/+/, '');
     var url = clean + (clean.indexOf('?') >= 0 ? '&' : '?') + 'player_id=' + encodeURIComponent(NB.gid);
     var init = { method: method, headers: {} };
+    var sentAt = Date.now();
     /* 웹 어댑터: 이 브라우저의 고유 플레이어 ID — 서버 app.py ident() 가 'web:<uuid>' 로 식별 */
     init.headers['X-Client-Id'] = NB.ensureClientId();
     if (opts.body !== undefined) {
@@ -137,7 +158,10 @@
       init.body = JSON.stringify(b);
     }
     return fetch(url, init).then(function (res) {
-      return res.json().catch(function () { return { ok: false, error: NB.TEXT.common.noRead }; });
+      return res.json().catch(function () { return { ok: false, error: NB.TEXT.common.noRead }; }).then(function (data) {
+        try { NB.syncClock(data, sentAt, Date.now()); } catch (eClk) {}
+        return data;
+      });
     }).catch(function () {
       NB.offline = true;
       return { ok: false, offline: true, error: NB.TEXT.common.offline };
@@ -300,11 +324,11 @@
       { id: 'rummi', name: '루미큐브', tag: '타일 조합 두뇌전', desc: '세트와 런을 만들고 기존 멜드를 쪼개 붙이며 손을 비워라', icon: 'tiles', color: '#B45309', min: 2, max: 4, counts: [2, 3, 4], mins: 6, baseTimer: 45, rules: ["각자 14장 · 3장 이상 세트나 런으로 내요", "같은 숫자 다른 색 = 세트, 같은 색 연속 = 런", "첫 등록은 합계 30점 이상이어야 해요", "조커는 어떤 타일로도 쓸 수 있어요", "손을 먼저 다 내면 승리!"] },
       { id: 'onecard', name: '원카드', tag: '공격 폭탄 카드전', desc: '2·A·조커 공격을 쌓고, 7로 무늬를 바꾸고, 같은 숫자는 한 번에!', icon: 'cards', color: '#15803D', min: 2, max: 4, counts: [2, 3, 4], mins: 3, baseTimer: 25, rules: ["각자 7장 · 조커는 무늬 선택 · 무늬/숫자 같으면 내요", "공격 2(+2)<A(+3)<♠A·흑조커(+5)<컬러조커(+7)", "공격은 같은 급 이상 공격 카드로만 막을 수 있어요", "3은 공격을 막을 수 없어요 · 못 막으면 공격만큼 뽑아요", "7은 무늬 변경 · J는 다음 상대를 건너뛰어요", "K는 낸 사람이 한 번 더 · Q는 방향만 반전해요", "2인전 Q는 한 번 더 없음! 차례는 상대에게 가요", "같은 숫자 카드는 한 번에 내기 — 공격은 합산돼요", "1장 남으면 '원카드!' · 놓치면 상대가 잡아 +2장", "손을 먼저 비우면 승리 · 16장 넘으면 버스트!"] },
       { id: 'gomoku', name: '오목', tag: '15x15 5목 대결', desc: '흑과 백이 번갈아 두고, 가로·세로·대각선 5목을 먼저 완성!', icon: 'gomoku', color: '#334155', min: 2, max: 2, counts: [2], mins: 3, baseTimer: 30, rules: ["15×15 · 흑이 먼저 번갈아 한 점씩 둬요", "한 번 탭 = 미리보기, 다시 탭 = 착수", "가로·세로·대각 5개 이상 이으면 승리!", "판이 가득 차면 무승부"] },
-      { id: 'connect4', name: '4목', tag: '7x6 4연속 낙하', desc: '열을 탭해 공을 떨어뜨리고, 가로·세로·대각 4연속을 먼저 만들어라!', icon: 'connect4', color: '#C2410C', min: 2, max: 2, counts: [2], mins: 2, baseTimer: 25, rules: ["7×6 보드 · 빨강이 먼저 번갈아 떨어뜨려요", "열을 탭하면 가장 아래 빈 칸에 떨어져요", "가로·세로·대각 4개를 먼저 만들면 승리!", "보드가 가득 차면 무승부"] },
+      { id: 'connect4', name: '커넥트4', tag: '7x6 4연속 낙하', desc: '열을 탭해 공을 떨어뜨리고, 가로·세로·대각 4연속을 먼저 만들어라!', icon: 'connect4', color: '#C2410C', min: 2, max: 2, counts: [2], mins: 2, baseTimer: 25, rules: ["7×6 보드 · 빨강이 먼저 번갈아 떨어뜨려요", "열을 탭하면 가장 아래 빈 칸에 떨어져요", "가로·세로·대각 4개를 먼저 만들면 승리!", "보드가 가득 차면 무승부"] },
       { id: 'othello', name: '오델로', tag: '8x8 뒤집기 두뇌전', desc: '둘 수 있는 칸에 돌을 놓아 상대 돌을 뒤집어라 — 마지막에 돌이 많으면 승리!', icon: 'othello', color: '#166534', min: 2, max: 2, counts: [2], mins: 4, baseTimer: 30, rules: ["8×8 · 가운데 4돌에서 흑부터 시작해요", "점이 표시된 칸에 놓으면 상대 돌을 뒤집어요", "둘 곳이 없으면 자동으로 패스돼요", "둘 곳이 모두 없으면 종료 · 돌이 많은 사람 승리!"] },
-      { id: 'blackjack', name: '블랙잭', tag: '딜러와 21 승부', desc: '21에 가깝게! 히트·스탠드·더블다운으로 딜러를 이겨라', icon: 'blackjack', color: '#1F2937', min: 1, max: 4, counts: [1, 2, 3, 4], mins: 2, baseTimer: 25, rules: ["딜러와 21을 가깝게 맞히는 게임이에요", "히트 · 스탠드 · 더블다운(첫 2장만)을 골라요", "에이스는 1 또는 11, 21을 넘으면 버스트!", "딜러는 16 이하에서 뽑고 17 이상에서 멈춰요", "딜러보다 높으면 승리, 같으면 무승부"] },
+      { id: 'blackjack', name: '블랙잭', tag: '딜러와 21 승부', desc: '칩을 걸고 21에 가깝게! 히트·스탠드·더블로 딜러를 이겨라', icon: 'blackjack', color: '#1F2937', min: 1, max: 4, counts: [1, 2, 3, 4], mins: 2, baseTimer: 25, rules: ["칩을 베팅하고 전원 딜러와 21을 겨뤄요", "히트(한 장) · 스탠드(멈춤) · 더블(2배·1장)", "블랙잭(첫 2장 21) 1.5배 · 승 1배 · 무승부 반환", "21을 넘으면 버스트 즉시 패배예요", "딜러는 17 이상(소프트 17)에서 멈춰요"] },
       { id: 'yacht', name: '요트 다이스', tag: '주사위 8칸 점수전', desc: '주사위 5개를 3번까지 굴려 미니 8칸 점수표를 먼저 채워라!', icon: 'yacht', color: '#0F766E', min: 2, max: 4, counts: [2, 3, 4], mins: 4, baseTimer: 30, rules: ["주사위 5개를 최대 3번 굴려요", "주사위를 탭해 킵하면 다음 굴림에 남아요", "8칸 점수표: 1~6 합 · 풀하우스 · 요트", "총점이 가장 높은 사람이 우승!"] },
-      { id: 'alkkagi', name: '알까기', tag: '바둑돌 물리 대결', desc: '내 돌을 당겨 발사해 상대 돌을 보드 밖으로 밀어내라! 탄성 충돌과 마찰을 이용한 턴제 물리 대결', icon: 'alkkagi', color: '#0E7490', min: 2, max: 2, counts: [2], mins: 3, baseTimer: 22, rules: ["내 돌을 당겼다 놓아 반대 방향으로 발사해요", "많이 당길수록 세게 날아가요", "부딪힌 돌은 튕겨 나가고 보드 밖이면 탈락!", "상대 돌을 모두 밀어내면 승리!"] },
+      { id: 'alkkagi', name: '알까기', tag: '바둑돌 물리 대결', desc: '내 돌을 당겨 발사해 상대 돌을 보드 밖으로 밀어내라! 탄성 충돌과 마찰을 이용한 턴제 물리 대결', icon: 'alkkagi', color: '#0E7490', min: 2, max: 2, counts: [2], mins: 3, baseTimer: 22, rules: ["내 돌을 당겼다 놓아 반대 방향으로 발사해요", "돌 7·9·10개 · 많이 당길수록 세게 날아가요", "빨간 구간(과한 힘)은 반동으로 내 돌도 같이 아웃!", "부딪힌 돌은 보드 밖이면 탈락 · 상대 돌 다 밀면 승리!"] },
       { id: 'spot_diff', name: '틀린그림찾기', tag: '두 그림의 다른 곳 찾기', desc: '위·아래 두 그림에서 서로 다른 곳을 가장 먼저 찾아라! 동시에 겨루는 순발력 대결', icon: 'spot_diff', color: '#7C3AED', min: 2, max: 4, counts: [2, 3, 4], mins: 4, baseTimer: 35, rules: ["두 그림에서 다른 곳을 먼저 찾아요", "찾으면 +10점 · 틀리면 2초 쿨타임!", "힌트는 -4점, 설정한 횟수만큼 써요", "라운드가 끝나면 점수가 높은 사람이 우승!"] },
       { id: 'ox_quiz', name: 'OX 퀴즈', tag: 'O/X 순발력 상식 대결', desc: '재미있는 상식·과학·게임·넌센스 문제를 O와 X로! 빠를수록 점수가 높아진다', icon: 'ox_quiz', color: '#0891B2', min: 2, max: 4, counts: [2, 3, 4], mins: 3, baseTimer: 12, rules: ["OX 문제에 동시에 답해요 (한 문제 한 번)", "빠를수록 점수가 높아요 · 정답 10점+보너스", "오답은 0점, 연속 정답이 끊겨요", "총점이 가장 높은 사람이 우승!"] },
       { id: 'reaction', name: '반응속도 대결', tag: '초록불에 가장 먼저 탭!', desc: '빨간불에서는 참고, 초록불로 바뀌는 순간 가장 먼저 탭! 거짓 출발 파울에 주의하세요', icon: 'reaction', color: '#DC2626', min: 2, max: 4, counts: [2, 3, 4], mins: 2, baseTimer: 10, rules: ["빨간불엔 참고, 초록불에 가장 먼저 탭!", "신호 전에 누르면 거짓 출발 파울 (0점)", "1등 N점 · 2등 N-1점 · 3.5초 안에 눌러요", "총점이 가장 높은 사람이 우승!"] },    ],

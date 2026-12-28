@@ -190,7 +190,8 @@
       try { if (NB.emotes) NB.emotes.onRoom(res); } catch (eEm) {}
       /* 합계 5가 뜨는 할리갈리 순간에는 폴링을 빠르게 해서 바로 보고 누를 수 있게 한다 */
       var wantPoll = 1100;
-      if (res.game === 'halli' && st.fives && Object.keys(st.fives).length) wantPoll = 360;
+      /* v1.9.9 — 할리갈리 전용 고속 동기화: 진행 중 120ms 폴링으로 300ms 공개 버퍼 안에 상대 카드가 도착하게 */
+      if (res.game === 'halli' && st.phase === 'playing') wantPoll = 120;
       if (res.game === 'yacht' && st.turn !== NB.mySeat && st.phase === 'playing') wantPoll = 600;
       if (res.game === 'indian_poker' && st.handOver) wantPoll = st.interEnd ? 500 : 1100;
       if (res.game === 'indian_poker' && !st.handOver && (st.revealCountdown || st.pending)) wantPoll = 420;
@@ -268,6 +269,14 @@
     var cy = window.innerHeight * 0.48;
     switch (f.k) {
       case 'flip':
+        if (st.game === 'halli' && f.reveal_at_ms && NB.serverNowMs && NB.serverNowMs() < f.reveal_at_ms) {
+          /* v1.9.9 — 예약 공개 전: 소리·뒤집기 연출은 공개 순간 g_halli 의 rAF 게이트가 재생 */
+          if (NB.ui) {
+            NB.ui._flips = NB.ui._flips || {};
+            NB.ui._flips[f.seat] = { card: f.card, seq: st.seq || Date.now(), at: f.reveal_at_ms };
+          }
+          break;
+        }
         NB.sfx.play('flip');
         if (st.game === 'halli' && NB.ui) {
           NB.ui._flips = NB.ui._flips || {};
@@ -287,7 +296,8 @@
             var bc = NB.centerOf(bell);
             F.ripple(bc.x, bc.y, '#D97706');
             F.float('+' + f.got + '장', bc.x, bc.y - 70, '#B45309');
-            if (f.combo >= 2) F.float('x' + f.combo + ' 콤보!', bc.x, bc.y - 110, '#B45309', true);
+            if (typeof f.reactionMs === 'number') F.float((f.reactionMs / 1000).toFixed(2) + '초', bc.x, bc.y - 104, '#B45309', true);
+            if (f.combo >= 2) F.float('x' + f.combo + ' 콤보!', bc.x, bc.y - 138, '#B45309', true);
           } else {
             F.ripple(cx, cy, '#D97706');
             F.float('+' + f.got + '장', cx, cy - 60, '#B45309');
@@ -304,6 +314,14 @@
         NB.sfx.play('tap');
         F.float('판정 취소 · 벌칙 없음', cx, cy - 30, '#5B6472');
         NB.toast('방금 카드가 바뀌어 벨 판정이 취소됐어요 — 벌칙 없음', 'good');
+        break;
+      case 'bell_false':
+        /* v1.9.9 — 공개 예약 시각(reveal_at_ms) 전 벨: 선입력/부정 출발 (정답·오벨 판정 없음) */
+        NB.sfx.play('wrong');
+        F.shake(true);
+        F.flash('rgba(220,38,38,.16)');
+        F.float('부정 출발!', cx, cy - 30, '#DC2626');
+        NB.toast(T.halli.falseStart || '부정 출발!', 'bad');
         break;
       case 'out':
         NB.sfx.play('bust');

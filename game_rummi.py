@@ -92,7 +92,7 @@ def meld_info(tiles):
         if 3 <= total <= 4 and jok <= 4 - len(nat):
             num = nat[0][1]
             arr = [t for _, _, t in sorted(nat, key=lambda x: COLOR_ORDER[x[0]])] + joks
-            best = {"ok": True, "kind": "group", "pts": num * total, "arr": arr}
+            best = {"ok": True, "kind": "group", "pts": num * total, "jokerPts": num * jok, "arr": arr}
     # --- run: same color, consecutive, jokers fill gaps or extend ends
     if len(set(c for c, _, _ in nat)) == 1:
         ns = sorted(n for _, n, _ in nat)
@@ -129,14 +129,14 @@ def meld_info(tiles):
                     for _ in range(high_take):
                         arr.append(jl[ji])
                         ji += 1
-                    pts = (
-                        sum(ns)
-                        + gap_vals
+                    joker_pts = (
+                        gap_vals
                         + sum(low_vals)
                         + sum(range(mx + 1, mx + 1 + high_take))
                     )
+                    pts = sum(ns) + joker_pts
                     if best is None or pts > best["pts"]:
-                        best = {"ok": True, "kind": "run", "pts": pts, "arr": arr}
+                        best = {"ok": True, "kind": "run", "pts": pts, "jokerPts": joker_pts, "arr": arr}
     if best is None:
         # 왜 조합이 안 되는지 정확히 알려 준다
         nums = {n for _, n, _ in nat}
@@ -167,7 +167,22 @@ def meld_info(tiles):
 
 SETTINGS = [
     {"id": "firstMeld", "label": "첫 등록 점수", "type": "choice", "options": [{"v": 30, "label": "30점 (기본)"}, {"v": 20, "label": "20점 (쉬움)"}, {"v": 0, "label": "제한 없음"}], "default": 30},
+    {"id": "jokerFirst", "label": "조커 첫 등록 점수", "type": "choice", "options": [{"v": "value", "label": "대체 숫자 인정 (기본)"}, {"v": "zero", "label": "0점 (미인정)"}], "default": "value"},
 ]
+
+
+def joker_first_zero(st):
+    return str((st.get("settings") or {}).get("jokerFirst", "value")) == "zero"
+
+
+def meld_points(st, info):
+    """v1.9.9 — 첫 등록 점수에서 조커를 대체 숫자로 인정(기본)할지 0점(미인정)으로 볼지."""
+    if not info or not info.get("ok"):
+        return 0
+    pts = int(info.get("pts", 0))
+    if joker_first_zero(st):
+        pts -= int(info.get("jokerPts", 0) or 0)
+    return max(0, pts)
 
 
 def _need(st):
@@ -249,7 +264,7 @@ def _apply_commit(st, seat, draft_table, now, secs, rng):
     new_count = 0
     for m, info in zip(melds, infos):
         if frozenset(m) not in cur_sets:
-            new_pts += info["pts"]
+            new_pts += meld_points(st, info)
             new_count += 1
     if not p["melded"]:
         remaining = list(cur_sets)
@@ -329,7 +344,7 @@ def action(st, seat, data, now, secs, rng):
 
 
 # ---------------- bots ----------------
-def _gen_candidates(hand):
+def _gen_candidates(hand, joker_zero=False):
     jokers = [t for t in hand if t in JOKERS]
     J = len(jokers)
     out = {}
@@ -341,8 +356,9 @@ def _gen_candidates(hand):
         info = meld_info(list(tiles))
         if not info["ok"]:
             return
-        if fs not in out or info["pts"] > out[fs][1]:
-            out[fs] = (tuple(tiles), info["pts"], info["kind"])
+        pts = info["pts"] - (int(info.get("jokerPts", 0) or 0) if joker_zero else 0)
+        if fs not in out or pts > out[fs][1]:
+            out[fs] = (tuple(tiles), pts, info["kind"])
 
     by_color = {}
     for t in hand:
@@ -425,7 +441,7 @@ def _best_initial(cands, hand):
 def _bot_initial(st, seat, now, secs, rng):
     p = st["players"][seat]
     hand = list(p["hand"])
-    cands = _gen_candidates(hand)
+    cands = _gen_candidates(hand, joker_zero=joker_first_zero(st))
     pts, melds = _best_initial(cands, hand)
     if pts < _need(st):
         return False
@@ -455,7 +471,7 @@ def _bot_play_melded(st, seat, now, secs, rng):
                 break
         if progress:
             continue
-        cands = _gen_candidates(hand)
+        cands = _gen_candidates(hand, joker_zero=joker_first_zero(st))
         if cands:
             tiles, _pts, _kind = cands[0]
             table.append(list(tiles))
@@ -546,4 +562,6 @@ def view(st, seat):
         v["hand"] = []
         v["melded"] = False
         v["need"] = 0
+    v["jokerFirst"] = "zero" if joker_first_zero(st) else "value"
+    v["firstMeld"] = _need(st)
     return v

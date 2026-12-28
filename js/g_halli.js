@@ -64,6 +64,47 @@
     return { x: 0, y: -150 };
   }
 
+  /* v1.9.9 — 예약 공개 게이트 도우미: 공개된 top 카드만으로 합계 5를 다시 계산 */
+  function localFives(players) {
+    var tot = { S: 0, B: 0, L: 0, P: 0 };
+    for (var i = 0; i < players.length; i++) {
+      var p = players[i];
+      if (!p || p.out || !p.top) continue;
+      var f = p.top[0], n = p.top[1];
+      if (tot[f] !== undefined) tot[f] += n;
+    }
+    var out = {};
+    for (var k in tot) if (Object.prototype.hasOwnProperty.call(tot, k) && tot[k] === 5) out[k] = 5;
+    return out;
+  }
+  GAMES._halliLocalFives = localFives;
+
+  /* revealAtMs 순간 requestAnimationFrame 정밀 타이머로 양쪽이 같은 프레임에 카드를 연다 */
+  function scheduleGate(revealAtMs, ui, ctx) {
+    if (ui._gateUntil === revealAtMs) return;
+    ui._gateUntil = revealAtMs;
+    ui._gateCb = ctx && ctx.rerender ? ctx.rerender : null;
+    var fired = false;
+    function fire() {
+      if (fired) return;
+      fired = true;
+      ui._gateFiredAt = revealAtMs;
+      try { if (ctx && ctx.sfx) ctx.sfx('flip'); } catch (e0) {}
+      try { NB.haptic(8); } catch (e1) {}
+      if (ui._gateCb) { try { ui._gateCb(); } catch (e2) {} }
+      if (NB.pollRoomNow) { try { NB.pollRoomNow(); } catch (e3) {} }
+    }
+    function tick() {
+      var now = NB.serverNowMs ? NB.serverNowMs() : Date.now();
+      if (now >= revealAtMs) { fire(); return; }
+      if (typeof requestAnimationFrame === 'function') requestAnimationFrame(tick);
+      else if (typeof setTimeout === 'function') setTimeout(tick, Math.max(1, revealAtMs - now));
+    }
+    if (typeof requestAnimationFrame === 'function') requestAnimationFrame(tick);
+    else if (typeof setTimeout === 'function') setTimeout(tick, Math.max(1, revealAtMs - (NB.serverNowMs ? NB.serverNowMs() : Date.now())));
+  }
+  GAMES._halliScheduleGate = scheduleGate;
+
   GAMES.halli = {
     usesToyTable: true,
     faceSvg: faceSvg,
@@ -103,6 +144,12 @@
         NB.toy.say(ui, f.seat, key, T.common.out, 'fold');
         return;
       }
+      if (f.k === 'bell_false') {
+        /* v1.9.9 — 공개 전 벨: 부정 출발 (판정 없음) */
+        ui._bellFalse = { seat: f.seat, at: Date.now(), n: f.n, earlyMs: f.early_ms || 0 };
+        NB.toy.say(ui, f.seat, key, T.halli.falseStart || '부정 출발!', 'fold');
+        return;
+      }
       if (f.k !== 'bell') return;
       ui._bellResult = {
         ok: !!f.ok,
@@ -113,6 +160,7 @@
         fruitNames: f.fruit_names || [],
         takenFrom: f.taken_from || [],
         paidTo: f.paid_to || [],
+        reactionMs: (typeof f.reactionMs === 'number') ? f.reactionMs : null,
         at: Date.now(),
         n: f.n,
       };
@@ -137,7 +185,25 @@
       clear(controls);
       var ui = ctx.ui || {};
       var me = ctx.me;
+      /* v1.9.9 — 틱 동시 공개 게이트. 서버 pending 은 revealAtMs 전까지 뒷면(공개 중)으로만 보여 주고,
+         revealAtMs 순간 rAF 정밀 타이머로 양쪽이 같은 프레임에 앞면·합계를 연다. */
+      var gateNow = NB.serverNowMs ? NB.serverNowMs() : Date.now();
+      var pend = (view.phase === 'playing' && view.pending) ? view.pending : null;
+      var gateOpen = !pend || gateNow >= pend.revealAtMs;
+      var gateSeat = (pend && !gateOpen) ? pend.seat : -1;
       var players = view.players || [];
+      var gateFives = view.fives || {};
+      if (pend && gateOpen && pend.card) {
+        players = players.map(function (pp, i) {
+          if (i !== pend.seat) return pp;
+          var cp = {};
+          for (var k in pp) if (Object.prototype.hasOwnProperty.call(pp, k)) cp[k] = pp[k];
+          cp.top = pend.card; cp.pile = (pp.pile || 0) + 1; cp.pending = false;
+          return cp;
+        });
+        gateFives = localFives(players);
+      }
+      if (pend && !gateOpen) scheduleGate(pend.revealAtMs, ui, ctx);
       var myTurn = view.turn === me && view.phase === 'playing';
       var n = Math.max(1, players.length);
       var roundKey = 'r' + (view.round || 1);
@@ -151,6 +217,7 @@
       var prevDeck = ui._prevDeck || (ui._prevDeck = {});
       var deckFxMap = ui._deckFx || (ui._deckFx = {});
       var optFlip = ui._optFlip && (Date.now() - ui._optFlip.at) < 1600 ? ui._optFlip : null;
+      if (optFlip && ui._optFlip.rev !== undefined && ui._optFlip.rev !== view.tableRev) optFlip = null;
 
       /* 남은 장수(덱) 변화 감지 — 뒤집을 때마다 -1, 정벌/오벨 때는 +N / -N 을 살짝 띄운다 */
       function deckFxOf(seat, count) {
@@ -215,7 +282,12 @@
         var cardWrap = el('div', 'halli-ocard');
         var curSig = p.top ? (p.top[0] + p.top[1] + ':' + p.pile) : '';
         var freshFlip = !!(flips[seat]) || (!!curSig && !!prevTop['s' + seat] && prevTop['s' + seat] !== curSig);
-        if (p.top) {
+        if (gateSeat === seat) {
+          /* 공개 예정 카드 — 아직 앞면·합계는 보여 주지 않는다 */
+          var pendTop = el('div', 'halli-top pending-flip');
+          pendTop.appendChild(bellBackMark());
+          cardWrap.appendChild(pendTop);
+        } else if (p.top) {
           var tilt = ((p.pile * 7 + seat * 3) % 7) - 3;
           var top = el('div', 'halli-top' + (p.pile >= 2 ? ' pile-' + (p.pile >= 6 ? 2 : 1) : '') + (freshFlip ? ' flip3d' : ''));
           top.style.setProperty('--tilt', tilt + 'deg');
@@ -242,10 +314,11 @@
       scene.appendChild(oppsRow);
 
       /* ---- 정중앙: 세상에 하나뿐인 중앙 벨 ---- */
-      var hasFive = view.fives && Object.keys(view.fives).length > 0;
+      var hasFive = gateFives && Object.keys(gateFives).length > 0;
       var bellWrap = el('div', 'halli-bellwrap');
-      var bell = el('button', 'bell-btn' + (hasFive && view.phase === 'playing' ? ' hot' : '') +
-        (resFresh && bellRes.ok ? ' ringing' : '') + (resFresh && !bellRes.ok ? ' bell-bad' : ''), null);
+      var fsRes = ui._bellFalse && (Date.now() - ui._bellFalse.at) < 1600 ? ui._bellFalse : null;
+      var bell = el('button', 'bell-btn' + (hasFive && view.phase === 'playing' && gateSeat < 0 ? ' hot' : '') +
+        (resFresh && bellRes.ok ? ' ringing' : '') + (resFresh && !bellRes.ok ? ' bell-bad' : '') + (fsRes ? ' bell-bad' : ''), null);
       bell.type = 'button';
       bell.setAttribute('aria-label', T.halli.bellAria);
       var bico = el('span', 'bell-ico');
@@ -257,6 +330,8 @@
       NB.press(bell, function () {
         if (view.phase !== 'playing') return;
         if (me !== null && me !== undefined && players[me] && players[me].out) return;
+        /* v1.9.9 — 공개 전 벨은 무시(서버도 부정 출발 처리) */
+        if (pend && !gateOpen) return;
         if (ui._ringAt && (Date.now() - ui._ringAt) < 450) return;
         ui._ringAt = Date.now();
         /* Optimistic: 누르는 즉시 울림·눌림·진동을 먼저 보여 주고 요청은 뒤에서 보낸다 */
@@ -267,7 +342,7 @@
         try { NB.haptic(24); } catch (e1) {}
         var bc = ctx.centerOf(bell);
         if (NB.fx && NB.fx.ripple) { try { NB.fx.ripple(bc.x, bc.y, '#E8B04A'); } catch (e2) {} }
-        ctx.send({ type: 'ring', expected_rev: view.tableRev, round: view.round });
+        ctx.send({ type: 'ring', expected_rev: view.tableRev, round: view.round, reveal_ms: pend ? pend.revealAtMs : 0 });
       });
       bellWrap.appendChild(bell);
       /* 턴 타이머: 중앙 벨 바로 아래 (room.js tickTimer 가 매 120ms 갱신) */
@@ -279,13 +354,23 @@
         }
         bellWrap.appendChild(clock);
       }
-      if (view.phase === 'playing' && hasFive) bellWrap.appendChild(el('span', 'bell-hint hot', T.halli.now));
+      if (view.phase === 'playing' && hasFive && gateSeat < 0) bellWrap.appendChild(el('span', 'bell-hint hot', T.halli.now));
+      if (fsRes) {
+        bellWrap.appendChild(el('span', 'bell-hint bad halli-fs', T.halli.falseStart || '부정 출발!'));
+      }
       if (resFresh) {
         /* v1.8.2 — 긴 결과 문장 대신 짧게: 🔔 +N장 / ✗ 오벨 N장 (이름·말풍선은 좌석에 이미 표시) */
         var rline = el('div', 'bell-result ' + (bellRes.ok ? 'ok' : 'bad'));
-        rline.appendChild(el('span', 'br-main', bellRes.ok
+        var rtext = bellRes.ok
           ? (T.halli.gainPrefix + bellRes.got + T.halli.cardUnit + (bellRes.combo >= 2 ? ' x' + bellRes.combo : ''))
-          : (T.halli.obellPrefix + bellRes.paid + T.halli.cardUnit)));
+          : (T.halli.obellPrefix + bellRes.paid + T.halli.cardUnit);
+        /* v1.9.9 — 승자 이름 + 반응속도(ms) 표시 */
+        if (typeof bellRes.reactionMs === 'number') {
+          var wseat = bellRes.seat;
+          var wname = (wseat !== null && wseat !== undefined && players[wseat]) ? players[wseat].name : '';
+          rtext += ' · ' + (wname ? wname + ' ' : '') + (bellRes.reactionMs / 1000).toFixed(2) + '초';
+        }
+        rline.appendChild(el('span', 'br-main', rtext));
         bellWrap.appendChild(rline);
       }
       /* 상대 차례(AI 생각 중 / 상대 차례)면 중앙에 귀여운 진행 인디케이터 */
@@ -300,9 +385,10 @@
       function doFlip() {
         if (view.phase !== 'playing' || view.turn !== me) return;
         if (!meP || meP.out || meP.deck <= 0) return;
+        if (pend && !gateOpen) return;   /* v1.9.9 — 공개 중엔 다음 카드를 뒤집지 않는다 */
         if (ui._optFlip && (Date.now() - ui._optFlip.at) < 1500) return;
         /* Optimistic: 누르는 즉시 소리·진동 + 뒤집히는 카드 연출 */
-        ui._optFlip = { at: Date.now() };
+        ui._optFlip = { at: Date.now(), rev: view.tableRev };
         try { ctx.sfx('flip'); } catch (e0) {}
         try { NB.haptic(10); } catch (e1) {}
         ctx.send({ type: 'flip' });
@@ -337,7 +423,11 @@
         var mySlot = el('div', 'halli-pile-slot halli-my-top');
         var mySig = meP.top ? (meP.top[0] + meP.top[1] + ':' + meP.pile) : '';
         var myFresh = !!(flips[me]) || (!!mySig && !!prevTop.me && prevTop.me !== mySig);
-        if (optFlip) {
+        if (gateSeat === me) {
+          var myPendTop = el('div', 'halli-top pending-flip');
+          myPendTop.appendChild(bellBackMark());
+          mySlot.appendChild(myPendTop);
+        } else if (optFlip) {
           /* 서버 응답 전: 누르는 즉시 뒤집히는 카드(뒤집기 3D 0.28s) */
           var optCard = el('div', 'halli-top flip3d halli-opt');
           optCard.appendChild(bellBackMark());
@@ -371,7 +461,7 @@
         seatEls[me] = meSeat;
         scene.appendChild(meSeat);
       }
-      if (ui._flips) ui._flips = {};
+      if (ui._flips && gateSeat < 0) ui._flips = {};   /* v1.9.9 — 공개 대기 중엔 뒤집기 표시를 유지해 공개 순간 flip3d */
 
       /* ---- 정벨/오벨 카드 비행 연출 (카드가 덱으로 날아간다) ---- */
       if (ui._fly && !ui._fly.rendered && (Date.now() - ui._fly.at) < 1400) {

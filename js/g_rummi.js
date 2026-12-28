@@ -1,4 +1,9 @@
-/* 미니멀 테이블 — 루미큐브 (Rummikub) */
+/* 빅게임 — 루미큐브 (Rummikub) · v1.9.9
+   - 확정 시안 downloads/rk-draft-1-oak.png: 따뜻한 오크 원목 테이블 + 입체 크림 세라믹 타일(빨·파·주·검 1~13 + 귀여운 조커 SVG)
+     + 하단 허니 오크 원목 타일 받침대 + 상단 상대 남은 타일 수 알약 배지 + 타이머
+   - 하단 버튼: [777] 같은 숫자 정렬 · [789] 연속 숫자 정렬 · [되돌리기] · [턴 완료] / [타일 뽑기]
+   - 규칙: 30점 최초 등록 필수 · 방 설정 '조커 첫 등록 점수' 대체 숫자 인정(기본) / 0점(미인정)
+   - 조작: 탭 선택 · 드래그 배치(포인터) · 무효 시 작은 빨간 반투명 말풍선 · 긴 문장 0개 */
 (function () {
   'use strict';
   var NB = window.NB;
@@ -9,6 +14,15 @@
   function tileColor(t) { return t.charAt(0); }
   function tileNum(t) { return parseInt(t.slice(1, -1), 10); }
 
+  /* 777 — 같은 숫자 정렬(숫자 → 색) */
+  function handCmpNum(a, b) {
+    var ja = isJoker(a), jb = isJoker(b);
+    if (ja || jb) { if (ja && jb) return a < b ? -1 : 1; return ja ? 1 : -1; }
+    var na = tileNum(a), nb = tileNum(b);
+    if (na !== nb) return na - nb;
+    return CI[tileColor(a)] - CI[tileColor(b)];
+  }
+  /* 789 — 연속 숫자 정렬(색 → 숫자) */
   function handCmp(a, b) {
     var ja = isJoker(a), jb = isJoker(b);
     if (ja || jb) { if (ja && jb) return a < b ? -1 : 1; return ja ? 1 : -1; }
@@ -18,30 +32,35 @@
     if (na !== nb) return na - nb;
     return a < b ? -1 : 1;
   }
-  function handCmpNum(a, b) {
-    var ja = isJoker(a), jb = isJoker(b);
-    if (ja || jb) { if (ja && jb) return a < b ? -1 : 1; return ja ? 1 : -1; }
-    var na = tileNum(a), nb = tileNum(b);
-    if (na !== nb) return na - nb;
-    return CI[tileColor(a)] - CI[tileColor(b)];
+
+  /* 귀여운 조커 SVG — 웃는 노란 얼굴 (빨간 테두리) */
+  function jokerSvg() {
+    return '<svg class="rk-joker-svg" viewBox="0 0 40 40" aria-hidden="true" focusable="false">' +
+      '<circle cx="20" cy="20" r="16" fill="#F8D45A" stroke="#D8443C" stroke-width="2.4"/>' +
+      '<circle cx="14.2" cy="17" r="2.1" fill="#3A2A1E"/>' +
+      '<circle cx="25.8" cy="17" r="2.1" fill="#3A2A1E"/>' +
+      '<circle cx="10.8" cy="22" r="2.3" fill="#F29B8E" opacity=".85"/>' +
+      '<circle cx="29.2" cy="22" r="2.3" fill="#F29B8E" opacity=".85"/>' +
+      '<path d="M13 24.5 Q20 31 27 24.5" fill="none" stroke="#D8443C" stroke-width="2.2" stroke-linecap="round"/>' +
+      '</svg>';
   }
 
-  /* mirror of the server's meld validation (서버 meld_info 와 같은 이유 메시지) */
+  /* mirror of the server's meld validation (서버 meld_info 와 같은 이유 + 조커 점수) */
   function meldInfo(tiles) {
-    if (!tiles || tiles.length < 3) return { ok: false, err: '3장 이상 필요해요 (지금 ' + (tiles ? tiles.length : 0) + '장)' };
+    if (!tiles || tiles.length < 3) return { ok: false, code: 'need3', err: '3장 필요' };
     var seen = {}, nat = [], jok = [];
     for (var i = 0; i < tiles.length; i++) {
       var t = tiles[i];
-      if (seen[t]) return { ok: false, err: '같은 타일이 중복됐어요' };
+      if (seen[t]) return { ok: false, code: 'dup', err: '중복 타일' };
       seen[t] = 1;
       if (isJoker(t)) jok.push(t); else nat.push(t);
     }
-    if (!nat.length) return { ok: false, err: '조커만으로는 조합할 수 없어요' };
-    if (tiles.length > 14) return { ok: false, err: '멜드가 너무 길어요 (최대 13장)' };
+    if (!nat.length) return { ok: false, code: 'jokonly', err: '조커만 불가' };
+    if (tiles.length > 14) return { ok: false, code: 'long', err: '너무 길어요' };
     var nums = {}, cols = {}, dupCol = false;
     for (var k = 0; k < nat.length; k++) {
       var tn = nat[k], c = tileColor(tn), n = tileNum(tn);
-      if (CI[c] === undefined || !(n >= 1 && n <= 13)) return { ok: false, err: '알 수 없는 타일이에요' };
+      if (CI[c] === undefined || !(n >= 1 && n <= 13)) return { ok: false, code: 'bad', err: '알 수 없는 타일' };
       nums[n] = 1;
       if (cols[c]) dupCol = true;
       cols[c] = 1;
@@ -54,7 +73,7 @@
       if (total >= 3 && total <= 4 && jok.length <= 4 - nat.length) {
         var n0 = parseInt(numKeys[0], 10);
         var ordered = nat.slice().sort(function (a, b) { return CI[tileColor(a)] - CI[tileColor(b)]; });
-        best = { ok: true, kind: 'group', pts: n0 * total, arr: ordered.concat(jok) };
+        best = { ok: true, kind: 'group', pts: n0 * total, jokerPts: n0 * jok.length, arr: ordered.concat(jok) };
       }
     }
     if (colKeys.length === 1) {
@@ -83,34 +102,34 @@
             for (var i4 = 0; i4 < nat.length; i4++) nmap[tileNum(nat[i4])] = nat[i4];
             for (v = mn; v <= mx; v++) { if (nmap[v]) arr.push(nmap[v]); else arr.push(jl[ji++]); }
             for (var k2 = 0; k2 < highTake; k2++) arr.push(jl[ji++]);
-            var pts = gapVals;
+            var jokerPts = gapVals;
+            for (v = mn - lowTake; v < mn; v++) jokerPts += v;
+            for (v = mx + 1; v <= mx + highTake; v++) jokerPts += v;
+            var pts = jokerPts;
             for (var i5 = 0; i5 < ns.length; i5++) pts += ns[i5];
-            for (v = mn - lowTake; v < mn; v++) pts += v;
-            for (v = mx + 1; v <= mx + highTake; v++) pts += v;
-            if (!best || pts > best.pts) best = { ok: true, kind: 'run', pts: pts, arr: arr };
+            if (!best || pts > best.pts) best = { ok: true, kind: 'run', pts: pts, jokerPts: jokerPts, arr: arr };
           }
         }
       }
     }
     if (!best) {
-      /* 이유를 정확히 알려 준다 */
       if (numKeys.length === 1) {
-        if (dupCol) return { ok: false, err: '세트는 같은 숫자·다른 색이어야 해요 (같은 색이 겹쳤어요)' };
-        if (tiles.length > 4) return { ok: false, err: '세트는 최대 4장까지예요' };
-        if (jok.length > 4 - nat.length) return { ok: false, err: '세트에는 조커를 섞어 최대 4장까지만 가능해요' };
+        if (dupCol) return { ok: false, code: 'setcolor', err: '같은 색 겹침' };
+        if (tiles.length > 4) return { ok: false, code: 'set4', err: '세트 4장까지' };
+        if (jok.length > 4 - nat.length) return { ok: false, code: 'setjok', err: '조커 초과' };
       }
       if (colKeys.length === 1) {
         var ns2 = nat.map(tileNum).sort(function (a, b) { return a - b; });
         var dupN = false;
         for (var i6 = 1; i6 < ns2.length; i6++) if (ns2[i6] === ns2[i6 - 1]) dupN = true;
-        if (dupN) return { ok: false, err: '런은 같은 색 연속 숫자여야 해요 (같은 숫자가 겹쳤어요)' };
+        if (dupN) return { ok: false, code: 'rundup', err: '숫자 겹침' };
         var gp = 0;
         for (var i7 = 1; i7 < ns2.length; i7++) gp += ns2[i7] - ns2[i7 - 1] - 1;
-        if (gp > jok.length) return { ok: false, err: '연속 숫자가 끊겼어요 — 빈칸 ' + gp + '곳에 조커가 ' + (gp - jok.length) + '장 더 필요해요' };
-        if (tiles.length > 13) return { ok: false, err: '런은 13장까지예요' };
-        return { ok: false, err: '런은 1~13 안에서만 이어져요 (12-13-1 연결 불가)' };
+        if (gp > jok.length) return { ok: false, code: 'gap', err: '빈칸 부족' };
+        if (tiles.length > 13) return { ok: false, code: 'run13', err: '13장까지' };
+        return { ok: false, code: 'range', err: '1~13만' };
       }
-      return { ok: false, err: '세트(같은 숫자·다른 색) 또는 런(같은 색 연속 숫자)이어야 해요' };
+      return { ok: false, code: 'shape', err: '조합 아님' };
     }
     return best;
   }
@@ -118,6 +137,14 @@
   function serverSig(view) {
     var t = (view.table || []).map(function (m) { return m.tiles.join(','); }).join(';');
     return (view.round || 1) + '|' + (view.hand || []).join(',') + '|' + t;
+  }
+
+  /* 첫 등록 점수(조커 설정 반영) */
+  function meldPoints(view, info) {
+    if (!info || !info.ok) return 0;
+    var pts = info.pts;
+    if (view.jokerFirst === 'zero') pts -= (info.jokerPts || 0);
+    return Math.max(0, pts);
   }
 
   function draftTurnInfo(view, draft, infos) {
@@ -129,13 +156,14 @@
       var hit = -1;
       for (var c = 0; c < curKeys.length; c++) if (!used[c] && curKeys[c] === key) { hit = c; break; }
       if (hit >= 0) { used[hit] = true; continue; }
-      if (infos[j] && infos[j].ok) { pts += infos[j].pts; newCount++; }
+      if (infos[j] && infos[j].ok) { pts += meldPoints(view, infos[j]); newCount++; }
     }
     return { pts: pts, newCount: newCount };
   }
 
   function analyze(view, draft) {
-    var res = { ok: false, cls: 'bad', msg: '', infos: [], dirty: false, added: 0, newPts: 0 };
+    var need = Math.max(0, parseInt(view.need || 0, 10) || 0);
+    var res = { ok: false, cls: 'bad', code: '', msg: '', infos: [], dirty: false, added: 0, newPts: 0 };
     var infos = draft.table.map(function (m) { return meldInfo(m); });
     res.infos = infos;
 
@@ -154,17 +182,15 @@
 
     /* every tile that was on the table must still be on the table */
     var missing = Object.keys(curSet).filter(function (t) { return !draftSet[t]; });
-    if (missing.length) {
-      res.msg = '테이블 타일은 테이블에 남아 있어야 해요';
-      return res;
-    }
+    if (missing.length) { res.code = 'keep'; res.msg = '테이블 타일 유지'; return res; }
     for (var i = 0; i < infos.length; i++) {
       if (!infos[i].ok) {
-        res.msg = '멜드 ' + (i + 1) + ': ' + infos[i].err;
+        res.code = infos[i].code;
+        res.msg = infos[i].err;
+        res.badIdx = i;
         return res;
       }
     }
-    /* new melds = draft melds whose tile-set isn't an untouched original meld */
     var curKeys = (view.table || []).map(function (m) { return m.tiles.slice().sort().join(','); });
     var consumed = {};
     var newPts = 0, newCount = 0;
@@ -173,49 +199,74 @@
       var hit = -1;
       for (var c = 0; c < curKeys.length; c++) if (!consumed[c] && curKeys[c] === key) { hit = c; break; }
       if (hit >= 0) { consumed[hit] = true; }
-      else { newPts += infos[j].pts; newCount += 1; }
+      else { newPts += meldPoints(view, infos[j]); newCount += 1; }
     }
     res.newPts = newPts;
     if (!view.melded) {
       var allMatched = true;
       for (var c2 = 0; c2 < curKeys.length; c2++) if (!consumed[c2]) allMatched = false;
-      if (!allMatched) {
-        res.msg = '첫 등록 전에는 테이블 멜드를 바꿀 수 없어요 — 내 손 타일만으로 내려놓으세요';
-        return res;
-      }
+      if (!allMatched) { res.code = 'firstonly'; res.msg = '첫 등록은 내 손으로만'; return res; }
       if (newCount === 0 || added.length === 0) {
-        res.msg = '첫 등록은 손에서 3장 이상·합계 30점 이상이어야 해요 (현재 ' + newPts + '점)';
+        res.code = 'firstneed';
+        res.msg = need > 0 ? ('첫 등록 ' + newPts + '/' + need) : '첫 등록 필요';
         return res;
       }
-      if (newPts < 30) {
-        res.msg = '첫 등록 30점까지 ' + (30 - newPts) + '점 부족 (현재 ' + newPts + '점) — 조금 더 붙여 보세요';
+      if (newPts < need) {
+        res.code = 'short';
+        res.msg = (need - newPts) + '점 부족';
         return res;
       }
       res.ok = true; res.cls = 'good';
-      res.msg = '첫 등록 ' + newPts + '점 완성! [확정]을 누르세요';
+      res.msg = '첫 등록 ' + newPts + '점';
       return res;
     }
     if (added.length === 0) {
-      res.msg = res.dirty ? '손에서 타일을 최소 1장은 내야 해요' : '손 타일을 탭해 고르고, 새 멜드 만들기 또는 멜드에 합치세요';
+      res.code = res.dirty ? 'needone' : 'pick';
+      res.msg = res.dirty ? '1장 이상 내기' : '타일을 고르세요';
       return res;
     }
     res.ok = true; res.cls = 'good';
-    res.msg = '테이블 유효 · 손에서 ' + added.length + '장 냄 ([확정] 누르기)';
+    res.msg = '+' + newCount + ' 멜드 · ' + added.length + '장';
     return res;
   }
 
   function tileClass(t) { return isJoker(t) ? 'cJ' : 'c' + tileColor(t); }
+
+  function tileButton(el, t, cls) {
+    var b = el('button', 'rk-tile rm-tile ' + tileClass(t) + (cls ? ' ' + cls : ''));
+    b.type = 'button';
+    if (isJoker(t)) {
+      b.innerHTML = jokerSvg();
+      var jl = el('span', 'rk-joker-lbl', 'JOKER');
+      b.appendChild(jl);
+    } else {
+      b.appendChild(el('span', 'rk-num', String(tileNum(t))));
+    }
+    b.setAttribute('data-tile', t);
+    return b;
+  }
 
   GAMES.rummi = {
     init: function (ui) {
       ui.draft = null;
       ui.sel = [];
       ui.sig = '';
-      ui.sortMode = 'color';
+      ui.sortMode = 'num';     /* v1.9.9 — 기본은 [777] 같은 숫자 정렬 */
+      ui._bubble = null;
     },
 
     stripExtra: function (st, p) {
       return p.count + '장' + (p.melded ? ' ✓' : '');
+    },
+
+    /* 타이머 알약(mm:ss) — room.js tickTimer 가 120ms 마다 호출 */
+    live: function (st, room) {
+      var t = document.getElementById ? document.getElementById('rk-timer') : null;
+      if (!t) return;
+      if (st.phase !== 'playing' || !st.deadline) { t.textContent = '⏳ –'; return; }
+      var remain = Math.max(0, st.deadline - NB.estServerNow());
+      var m = Math.floor(remain / 60), s = Math.floor(remain % 60);
+      t.textContent = '⏳ ' + m + ':' + (s < 10 ? '0' + s : s);
     },
 
     render: function (view, ctx, board, controls) {
@@ -227,6 +278,7 @@
       var me = ctx.me;
       var myTurn = view.turn === me && view.phase === 'playing';
       var sig = serverSig(view);
+      var need = Math.max(0, parseInt(view.need || 0, 10) || 0);
 
       if (!myTurn) {
         ui.draft = null;
@@ -243,8 +295,11 @@
       var draft = ui.draft;
       var dispTable = myTurn ? draft.table : (view.table || []).map(function (m) { return m.tiles.slice(); });
       var dispHand = myTurn ? draft.hand : (view.hand || []);
-      var viewHand = dispHand.slice().sort(ui.sortMode === 'num' ? handCmpNum : handCmp);
+      var viewHand = dispHand.slice().sort(ui.sortMode === 'color' ? handCmp : handCmpNum);
 
+      function bubble(text, kind) {
+        ui._bubble = { text: text, kind: kind || 'bad', at: Date.now() };
+      }
       function inSel(t) { return ui.sel.indexOf(t) >= 0; }
       function toggle(t) {
         var i = ui.sel.indexOf(t);
@@ -263,18 +318,22 @@
         });
         draft.table = nt;
       }
-      function newMeld() {
-        if (!ui.sel.length) { ctx.toast('내려놓을 타일을 먼저 탭해 고르세요', 'bad'); return; }
-        var tiles = ui.sel.slice();
+      function newMeldFrom(tiles) {
+        if (!tiles.length) return;
         pullTiles(tiles);
-        draft.table.push(tiles);
+        draft.table.push(tiles.slice());
         ui.sel = [];
-        ctx.sfx('tap');
+      }
+      function newMeld() {
+        if (!ui.sel.length) { bubble('타일을 고르세요', 'warn'); ctx.rerender(); return; }
+        var tiles = ui.sel.slice();
+        newMeldFrom(tiles);
+        try { ctx.sfx('place'); } catch (e0) {}
         ctx.rerender();
       }
-      function mergeInto(targetIdx) {
-        if (!ui.sel.length) return;
-        var tiles = ui.sel.slice();
+      function mergeInto(targetIdx, onlyTiles) {
+        var tiles = onlyTiles && onlyTiles.length ? onlyTiles.slice() : ui.sel.slice();
+        if (!tiles.length) return;
         var selSet = {};
         tiles.forEach(function (t) { selSet[t] = 1; });
         var target = draft.table[targetIdx].slice();
@@ -289,7 +348,7 @@
         nt.push(target.concat(adding));
         draft.table = nt;
         ui.sel = [];
-        ctx.sfx('place');
+        try { ctx.sfx('place'); } catch (e1) {}
         ctx.rerender();
       }
       function resetDraft() {
@@ -298,12 +357,14 @@
           hand: (view.hand || []).slice(),
         };
         ui.sel = [];
-        ctx.sfx('tap');
+        ui._bubble = null;
+        try { ctx.sfx('tap'); } catch (e2) {}
         ctx.rerender();
       }
-      function toggleSort() {
-        ui.sortMode = ui.sortMode === 'num' ? 'color' : 'num';
-        ctx.sfx('tap');
+      function setSort(mode) {
+        if (ui.sortMode === mode) return;
+        ui.sortMode = mode;
+        try { ctx.sfx('tap'); } catch (e3) {}
         ctx.rerender();
       }
 
@@ -321,87 +382,68 @@
 
       function commit() {
         if (!myTurn || !an) return;
-        if (!an.ok) { ctx.toast(an.msg, 'bad'); ctx.sfx('wrong'); return; }
+        if (!an.ok) { bubble(an.msg || '조합 아님', 'bad'); try { ctx.sfx('wrong'); } catch (e4) {} ctx.rerender(); return; }
         ctx.send({ type: 'commit', table: draft.table.map(function (m) { return m.slice(); }) });
       }
       function draw() {
         if (!myTurn) return;
-        if (an && an.dirty) {
-          ctx.modal(function (card, close) {
-            NB.modalHead(card, '타일 뽑기', close);
-            var body = el('div', 'modal-body');
-            body.appendChild(el('p', '', '테이블에 올려 둔 변경사항을 버리고 카드를 1장 뽑을까요?'));
-            card.appendChild(body);
-            var acts = el('div', 'modal-actions');
-            var cancel = el('button', 'btn ghost', '계속 편집');
-            cancel.type = 'button';
-            cancel.onclick = close;
-            var ok = el('button', 'btn primary', '뽑기');
-            ok.type = 'button';
-            ok.onclick = function () { ok.disabled = true; close(); ctx.send({ type: 'draw' }); };
-            acts.appendChild(cancel);
-            acts.appendChild(ok);
-            card.appendChild(acts);
-          });
-        } else {
-          ctx.send({ type: 'draw' });
-        }
+        if (an && an.dirty) { bubble('변경 버리고 뽑기', 'warn'); ctx.rerender(); ctx.send({ type: 'draw' }); return; }
+        ctx.send({ type: 'draw' });
       }
 
-      /* --- render --- */
-      var wrap = el('div', 'rm-wrap');
+      /* --- 최상위: 원목 테이블 판 --- */
+      var wrap = el('div', 'rk-wrap ru-wrap');
       board.appendChild(wrap);
 
-      function statChip(label, num, unit) {
-        var c = el('span', 'rm-chip');
-        c.appendChild(document.createTextNode(label + ' '));
-        c.appendChild(el('b', '', String(num)));
-        c.appendChild(document.createTextNode(unit));
-        return c;
-      }
-      var topline = el('div', 'rm-topline');
-      topline.appendChild(statChip('남은 더미', view.poolCount || 0, '장'));
-      topline.appendChild(statChip('내 손', dispHand.length, '장'));
-      topline.appendChild(statChip('테이블', dispTable.length, '멜드'));
-      wrap.appendChild(topline);
-
-      var others = el('div', 'rm-others');
+      /* 상단: 상대 알약 배지 + 타이머 */
+      var others = el('div', 'rm-others rk-others');
       (view.players || []).forEach(function (p, i) {
         if (i === me) return;
-        var chip = el('span', 'rm-other' + (p.isTurn ? ' turn' : ''));
-        var av = el('span', 'pavatar', (p.name || '?').slice(0, 1));
-        av.style.cssText = 'width:20px;height:20px;font-size:11px;background:' + NB.PLAYER_GRADS[i % 4] + ';';
+        var chip = el('span', 'rm-other rk-opp' + (p.isTurn ? ' turn' : '') + (p.melded ? ' melded' : ''));
+        var av = el('span', 'rk-av', (p.name || '?').slice(0, 1));
+        av.style.background = NB.PLAYER_GRADS[i % 4];
         chip.appendChild(av);
-        chip.appendChild(document.createTextNode(p.name + (p.bot ? ' AI ' : ' ')));
-        chip.appendChild(el('b', '', String(p.count)));
-        chip.appendChild(document.createTextNode('장'));
-        if (p.melded) chip.appendChild(el('span', 'melded', '등록 ✓'));
+        chip.appendChild(el('span', 'rk-oname', p.name + (p.bot ? ' AI' : '')));
+        var cnt = el('b', 'rk-ocnt', '(' + p.count + ')');
+        chip.appendChild(cnt);
+        if (p.melded) chip.appendChild(el('i', 'rk-ocheck', '✓'));
         others.appendChild(chip);
       });
-      if (others.childNodes.length) wrap.appendChild(others);
+      wrap.appendChild(others);
 
-      var tableEl = el('div', 'rm-table');
+      var topBar = el('div', 'rk-topbar');
+      var tPill = el('span', 'rk-chip rk-timer');
+      tPill.id = 'rk-timer';
+      var remain0 = (view.phase === 'playing' && view.deadline) ? Math.max(0, view.deadline - NB.estServerNow()) : 0;
+      tPill.textContent = '⏳ ' + Math.floor(remain0 / 60) + ':' + (Math.floor(remain0 % 60) < 10 ? '0' : '') + Math.floor(remain0 % 60);
+      topBar.appendChild(tPill);
+      var poolPill = el('span', 'rk-chip', '더미 ' + (view.poolCount || 0));
+      topBar.appendChild(poolPill);
+      if (!view.melded) {
+        var regPill = el('span', 'rk-chip rk-reg' + (turnInfo && need > 0 && turnInfo.pts >= need ? ' done' : ''), '첫 등록 ' + (turnInfo ? turnInfo.pts : 0) + '/' + need);
+        regPill.id = 'rk-reg';
+        topBar.appendChild(regPill);
+      }
+      if (view.jokerFirst === 'zero') {
+        var jfPill = el('span', 'rk-chip rk-jf', '조커 0점');
+        topBar.appendChild(jfPill);
+      }
+      wrap.appendChild(topBar);
+
+      /* 테이블 (멜드들) */
+      var tableEl = el('div', 'rm-table rk-table');
       tableEl.setAttribute('data-skey', 'table');
       if (!dispTable.length) {
-        tableEl.appendChild(el('div', 'rm-empty-table', '테이블이 비어 있어요 — 첫 멜드를 만들어 보세요!'));
+        tableEl.appendChild(el('div', 'rm-empty-table rk-empty', '첫 멜드를 내려놓으세요'));
       }
       dispTable.forEach(function (m, mi) {
         var info = infos[mi];
         var arr = info.ok ? info.arr : m.slice();
-        var tray = el('div', 'rm-meld' + (info.ok ? ' valid' : ' invalid') + (myTurn && ui.sel.length ? ' can-drop' : ''));
+        var tray = el('div', 'rm-meld rk-meld' + (info.ok ? ' valid' : ' invalid') + (myTurn && ui.sel.length ? ' can-drop' : ''));
+        tray.setAttribute('data-meld', String(mi));
         arr.forEach(function (t) {
           var isFresh = !!freshSet[t];
-          var b = el('button', 'rm-tile ' + tileClass(t) + (myTurn && inSel(t) ? ' sel' : '') + (isFresh ? ' rm-new' + (freshSeat === me ? ' mine' : ' theirs') : ''));
-          b.type = 'button';
-          if (isJoker(t)) {
-            b.appendChild(el('span', 'rj-star', '★'));
-            b.appendChild(el('span', 'rj-lbl', 'JOKER'));
-          } else {
-            b.textContent = String(tileNum(t));
-          }
-          if (isFresh) {
-            b.appendChild(el('span', 'rm-new-badge', freshSeat === me ? 'NEW' : 'NEW'));
-          }
+          var b = tileButton(el, t, (myTurn && inSel(t) ? 'sel' : '') + (isFresh ? ' rm-new' + (freshSeat === me ? ' mine' : ' theirs') : ''));
           b.onclick = function (ev) {
             ev.stopPropagation();
             if (!myTurn) return;
@@ -410,106 +452,137 @@
           tray.appendChild(b);
         });
         if (myTurn && ui.sel.length) {
-          var addBtn = el('button', 'rm-tile cJ rm-add', '＋');
+          var addBtn = el('button', 'rk-tile rk-add', '＋');
           addBtn.type = 'button';
           addBtn.setAttribute('aria-label', '선택한 타일을 이 멜드에 합치기');
           addBtn.onclick = function (ev) { ev.stopPropagation(); mergeInto(mi); };
           tray.appendChild(addBtn);
         }
-        tray.onclick = function () { if (myTurn) mergeInto(mi); };
-        var cell = el('div', 'rm-meld-cell');
-        var kindTxt = info.ok ? (info.kind === 'group' ? '세트' : '런') + ' · ' + info.pts + '점' : '✗ ' + info.err;
-        cell.appendChild(el('span', 'rm-meld-tag' + (info.ok ? '' : ' bad'), kindTxt));
+        tray.onclick = function () { if (myTurn && ui.sel.length) mergeInto(mi); };
+        tray.setAttribute('data-mi', String(mi));
+        var cell = el('div', 'rm-meld-cell rk-meld-cell');
+        var kindTxt = info.ok
+          ? ((info.kind === 'group' ? '세트' : '런') + ' ' + (view.melded || true ? meldPoints(view, info) || info.pts : info.pts))
+          : '✗ ' + (info.err || '');
+        cell.appendChild(el('span', 'rm-meld-tag rk-meld-tag' + (info.ok ? '' : ' bad'), kindTxt));
         cell.appendChild(tray);
         tableEl.appendChild(cell);
       });
       wrap.appendChild(tableEl);
 
-      var handZone = el('div', 'rm-hand-zone');
-      var hh = el('div', 'rm-hand-head');
-      hh.appendChild(el('span', '', '내 손 ' + dispHand.length + '장' + (myTurn ? ' · 탭해서 선택' : '')));
-      hh.appendChild(el('span', '', view.melded ? '등록 완료 ✓' : '첫 멜드 30점 필요'));
-      handZone.appendChild(hh);
+      /* 무효 말풍선 (작은 빨간 반투명) */
+      var showBub = null;
+      if (myTurn && ui._bubble && (Date.now() - ui._bubble.at) < 2200) showBub = ui._bubble;
+      else if (myTurn && an && an.dirty && !an.ok) showBub = { text: an.msg || '조합 아님', kind: 'bad' };
+      var bubEl = el('div', 'rk-bubble ' + (showBub ? (showBub.kind === 'warn' ? 'warn on' : 'bad on') : 'off'), showBub ? showBub.text : '');
+      bubEl.id = 'rk-bubble';
+      tableEl.appendChild(bubEl);
 
-      /* 30-point registration gauge / this turn's score */
-      if (myTurn) {
-        if (!view.melded) {
-          var need = 30;
-          var gauge = el('div', 'rm-gauge' + (an && an.ok ? ' done' : ''));
-          var gh = el('div', 'rm-gauge-head');
-          gh.appendChild(el('span', '', '첫 멜드 등록 점수'));
-          gh.appendChild(el('b', '', (turnInfo ? turnInfo.pts : 0) + ' / ' + need + '점'));
-          gauge.appendChild(gh);
-          var bar = el('div', 'rm-gauge-bar');
-          var fillBar = el('i', '');
-          fillBar.style.width = NB.clamp(Math.round((turnInfo ? turnInfo.pts : 0) / need * 100), 0, 100) + '%';
-          bar.appendChild(fillBar);
-          gauge.appendChild(bar);
-          handZone.appendChild(gauge);
-        } else {
-          var ts = el('div', 'rm-turnscore');
-          ts.appendChild(document.createTextNode('이번 턴 새 점수 '));
-          ts.appendChild(el('b', '', '+' + (turnInfo ? turnInfo.pts : 0) + '점'));
-          ts.appendChild(document.createTextNode(' · 낸 타일 '));
-          ts.appendChild(el('b', '', (an ? an.added : 0) + '장'));
-          ts.appendChild(document.createTextNode(' · 정렬 ' + (ui.sortMode === 'num' ? '숫자별' : '색상별')));
-          handZone.appendChild(ts);
-        }
-      }
-
-      var handEl = el('div', 'rm-hand');
+      /* 하단: 허니 오크 원목 타일 받침대 */
+      var rackZone = el('div', 'rm-hand-zone rk-rack');
+      var rackWood = el('div', 'rk-rack-wood');
+      var handEl = el('div', 'rm-hand rk-hand');
       handEl.setAttribute('data-skey', 'hand');
-      viewHand.forEach(function (t) {
-        var b = el('button', 'rm-tile mine ' + tileClass(t) + (myTurn && inSel(t) ? ' sel' : ''));
-        b.type = 'button';
-        if (isJoker(t)) {
-          b.appendChild(el('span', 'rj-star', '★'));
-          b.appendChild(el('span', 'rj-lbl', 'JOKER'));
-        } else {
-          b.textContent = String(tileNum(t));
-        }
+      viewHand.forEach(function (t, hi) {
+        var b = tileButton(el, t, 'mine' + (myTurn && inSel(t) ? ' sel' : ''));
         b.onclick = null;
         NB.press(b, function () {
           if (!myTurn) return;
           toggle(t);
         });
+        /* 드래그 배치: 내 타일을 멜드 위로 끌어다 놓으면 합치기 / 빈 테이블 위면 새 멜드 */
+        if (b.addEventListener) {
+          b.addEventListener('pointerdown', function (ev) { startDrag(ev, t, b); });
+        }
         handEl.appendChild(b);
       });
-      handZone.appendChild(handEl);
-      wrap.appendChild(handZone);
+      rackWood.appendChild(handEl);
+      rackZone.appendChild(rackWood);
+      if (myTurn) {
+        rackZone.appendChild(el('div', 'rk-handhint', ui.sortMode === 'color' ? '789 연속 정렬' : '777 숫자 정렬'));
+      }
+      wrap.appendChild(rackZone);
       board.appendChild(wrap);
 
-      /* controls */
-      var stat = el('div', 'rm-status' + (myTurn && an ? ' ' + an.cls : ''));
-      if (myTurn && an) stat.textContent = an.msg;
-      else {
-        var tp = view.turn !== null && view.turn !== undefined ? view.players[view.turn] : null;
-        stat.textContent = view.phase === 'playing' ? ((tp ? tp.name : '') + ' 차례를 기다리는 중…') : '';
+      /* ---- 드래그 배치 (포인터) ---- */
+      function startDrag(ev, t, node) {
+        if (!myTurn) return;
+        if (!ev || ev.isPrimary === false) return;
+        ui._dragTile = t;
+        ui._dragNode = node;
+        ui._dragStart = { x: ev.clientX, y: ev.clientY, moved: false };
+        if (window.__rkDragBound) return;
+        window.__rkDragBound = true;
+        window.addEventListener('pointermove', function (e2) {
+          var u = NB.ui;
+          if (!u || !u._dragTile) return;
+          var dx = e2.clientX - u._dragStart.x, dy = e2.clientY - u._dragStart.y;
+          if (!u._dragStart.moved && Math.hypot(dx, dy) < 8) return;
+          u._dragStart.moved = true;
+          var g = document.getElementById ? document.getElementById('rk-ghost') : null;
+          if (!g) {
+            g = NB.el('div', 'rk-ghost');
+            g.id = 'rk-ghost';
+            document.body.appendChild(g);
+            if (u._dragNode && u._dragNode.classList) u._dragNode.classList.add('dragging');
+          }
+          g.textContent = isJoker(u._dragTile) ? '★' : String(tileNum(u._dragTile));
+          g.className = 'rk-ghost ' + tileClass(u._dragTile);
+          g.style.left = (e2.clientX - 20) + 'px';
+          g.style.top = (e2.clientY - 26) + 'px';
+          if (e2.preventDefault) e2.preventDefault();
+        }, { passive: false });
+        window.addEventListener('pointerup', function (e3) {
+          var u = NB.ui;
+          if (!u || !u._dragTile) return;
+          var tile = u._dragTile;
+          var moved = u._dragStart && u._dragStart.moved;
+          var g = document.getElementById ? document.getElementById('rk-ghost') : null;
+          if (g && g.parentNode) g.parentNode.removeChild(g);
+          if (u._dragNode && u._dragNode.classList) u._dragNode.classList.remove('dragging');
+          u._dragTile = null;
+          if (!moved) return;   /* 탭은 NB.press 가 처리 */
+          var target = document.elementFromPoint ? document.elementFromPoint(e3.clientX, e3.clientY) : null;
+          var trayNode = target && target.closest ? target.closest('.rk-meld') : null;
+          if (trayNode) {
+            var mi = parseInt(trayNode.getAttribute('data-meld'), 10);
+            if (!isNaN(mi) && u.draft) { mergeInto(mi, [tile]); return; }
+          }
+          var tableNode = target && target.closest ? target.closest('.rk-table') : null;
+          if (tableNode && u.draft) { newMeldFrom([tile]); u.sel = []; NB.ui && NB.ui._ctxRerender && NB.ui._ctxRerender(); }
+        }, { passive: true });
       }
-      controls.appendChild(stat);
+      ui._ctxRerender = ctx.rerender;
 
-      var btns = el('div', 'rm-btns');
-      var bNew = el('button', 'btn ghost', '새 멜드');
-      bNew.type = 'button';
-      bNew.disabled = !myTurn || !ui.sel.length;
-      NB.press(bNew, newMeld);
-      var bReset = el('button', 'btn ghost', '초기화');
-      bReset.type = 'button';
-      bReset.disabled = !myTurn || !an || !an.dirty;
-      NB.press(bReset, resetDraft);
-      var bSort = el('button', 'btn ghost', '정렬 · ' + (ui.sortMode === 'num' ? '숫자별' : '색상별'));
-      bSort.type = 'button';
-      NB.press(bSort, toggleSort);
-      var bDraw = el('button', 'btn ghost', '뽑기');
-      bDraw.type = 'button';
-      bDraw.disabled = !myTurn;
-      NB.press(bDraw, draw);
-      var bOk = el('button', 'btn ' + (myTurn && an && an.ok ? 'primary' : 'ghost'), '확정');
-      bOk.type = 'button';
-      bOk.disabled = !myTurn;
-      NB.press(bOk, commit);
-      [bNew, bSort, bDraw, bReset, bOk].forEach(function (b) { btns.appendChild(b); });
-      controls.appendChild(btns);
+      /* ---- 컨트롤 버튼 ---- */
+      var statRow = el('div', 'rk-ctrl-row');
+      function btn(text, cls, disabled, fn, aria) {
+        var b = el('button', 'rk-btn ' + cls + (disabled ? ' off' : ''), text);
+        b.type = 'button';
+        if (aria) b.setAttribute('aria-label', aria);
+        b.disabled = !!disabled;
+        if (!disabled) NB.press(b, fn);
+        return b;
+      }
+      var b777 = btn('777', 'rk-sort rk-777' + (ui.sortMode === 'num' ? ' on' : ''), !myTurn, function () { setSort('num'); }, '같은 숫자 정렬');
+      var b789 = btn('789', 'rk-sort rk-789' + (ui.sortMode === 'color' ? ' on' : ''), !myTurn, function () { setSort('color'); }, '연속 숫자 정렬');
+      var bReset = btn('되돌리기', 'rk-reset', !myTurn || !an || !an.dirty, resetDraft);
+      statRow.appendChild(b777);
+      statRow.appendChild(b789);
+      statRow.appendChild(bReset);
+      controls.appendChild(statRow);
+
+      var actRow = el('div', 'rk-ctrl-row rk-ctrl-main');
+      var bDraw = btn('타일 뽑기', 'rk-draw', !myTurn, draw);
+      var bOk = btn(myTurn && an && an.ok ? '턴 완료' : '턴 완료', 'rk-done ' + (myTurn && an && an.ok ? 'primary' : 'off'), !myTurn || !an || !an.ok, commit);
+      actRow.appendChild(bDraw);
+      actRow.appendChild(bOk);
+      controls.appendChild(actRow);
+
+      if (!myTurn && view.phase === 'playing') {
+        var tp = view.turn !== null && view.turn !== undefined ? view.players[view.turn] : null;
+        controls.appendChild(el('div', 'rk-waitpill', (tp ? tp.name : '') + ' 차례…'));
+      }
     },
   };
 })();

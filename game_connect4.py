@@ -1,7 +1,7 @@
-"""4목 (커넥트 포) — 7×6 수직 보드, 열에 공을 떨어뜨려 4연속을 먼저 만들면 승리."""
+"""커넥트4 (구 4목 · Connect 4) — 7×6 수직 보드, 열에 공을 떨어뜨려 4연속을 먼저 만들면 승리 (v1.9.9)."""
 from game_common import new_state, fx, log, is_auto, set_turn, finish, base_view
 
-NAME = "4목"
+NAME = "커넥트4"
 TAG = "7x6 4연속 낙하"
 DESC = "열을 탭해 공을 떨어뜨리고, 가로·세로·대각 4연속을 먼저 만들어라!"
 ICON = "connect4"

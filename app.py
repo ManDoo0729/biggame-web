@@ -38,7 +38,7 @@ import game_spot_diff  # noqa: E402
 import game_ox_quiz  # noqa: E402
 import game_reaction  # noqa: E402
 
-APP_VERSION = "1.9.8"
+APP_VERSION = "1.9.9"
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 DATA_DIR = os.environ.get("DATA_DIR", BASE_DIR)
 DB_PATH = os.path.join(DATA_DIR, "neon_board.db")
@@ -787,6 +787,14 @@ def _maintain_room(conn, code, now):
     return False
 
 
+def _mod_view(mod, state, seat, now):
+    """v1.9.9 — 게임 모듈 view(). VIEW_TAKES_NOW=True 인 모듈(할리갈리)은 서버 시각을 함께 받아
+    예약 공개(reveal_at_ms) 전에는 카드 앞면·합계를 내려주지 않는다."""
+    if getattr(mod, "VIEW_TAKES_NOW", False):
+        return mod.view(state, seat, now)
+    return mod.view(state, seat)
+
+
 def _build_room_response(conn, code, uid, now=None):
     now = time.time() if now is None else now
     r = conn.execute("SELECT * FROM rooms WHERE code=?", (code,)).fetchone()
@@ -863,7 +871,7 @@ def _build_room_response(conn, code, uid, now=None):
     else:
         resp["playingCount"] = 0
     if state.get("phase"):
-        resp["state"] = mod.view(state, seat)
+        resp["state"] = _mod_view(mod, state, seat, now)
     else:
         resp["state"] = None
     return resp
@@ -2107,6 +2115,24 @@ def api_room_emote(code):
     finally:
         conn.close()
     return jsonify({"ok": True, "emote": ent, "emotes": _emotes_feed(code, now)})
+
+
+# ---------------------------------------------------------------- v1.9.9: 서버 시계(ms) 동기화
+# 모든 JSON API 응답에 정수 ms "server_now_ms" 를 넣는다 — 클라이언트가 RTT/2 보정 이동평균으로
+# clockOffset 을 계산해 할리갈리 예약 공개(reveal_at_ms)를 양쪽 화면이 같은 프레임에 연다.
+
+@app.after_request
+def _inject_server_clock(resp):
+    try:
+        if resp.is_json and resp.status_code < 500:
+            data = resp.get_json(silent=True)
+            if isinstance(data, dict) and "server_now_ms" not in data:
+                data["server_now_ms"] = int(round(time.time() * 1000))
+                resp.set_data(json.dumps(data, ensure_ascii=False))
+                resp.headers["Content-Type"] = "application/json; charset=utf-8"
+    except Exception:
+        pass
+    return resp
 
 
 # ---------------------------------------------------------------- web adapter: static + CORS (work/biggame-web)
