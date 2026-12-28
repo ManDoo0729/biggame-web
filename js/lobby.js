@@ -104,21 +104,22 @@
   NB.openProfileModal = openProfileModal;
 
   /* ---------------- lobby ---------------- */
-  function tileMeta(g) {
-    var players;
+  function playerCountLabel(g) {
     var counts = g.counts && g.counts.length ? g.counts : null;
     if (!counts) {
       if (g.id === 'quoridor') counts = [2, 4];
       else if (g.min === g.max) counts = [g.min];
       else counts = [g.min, g.max];
     }
-    if (counts.length === 1) players = counts[0] + '인';
-    else {
-      var contiguous = true;
-      for (var i = 1; i < counts.length; i++) if (counts[i] !== counts[i - 1] + 1) contiguous = false;
-      players = contiguous ? (counts[0] + '~' + counts[counts.length - 1] + '인') : (counts.join('·') + '인');
-    }
-    return players + ' · ' + (g.mins || 3) + '분';
+    if (counts.length === 1) return counts[0] + '인';
+    var contiguous = true;
+    for (var i = 1; i < counts.length; i++) if (counts[i] !== counts[i - 1] + 1) contiguous = false;
+    return contiguous ? (counts[0] + '~' + counts[counts.length - 1] + '인') : (counts.join('·') + '인');
+  }
+  NB.playerCountLabel = playerCountLabel;
+
+  function tileMeta(g) {
+    return playerCountLabel(g) + ' · ' + (g.mins || 3) + '분';
   }
   NB.tileMeta = tileMeta;
 
@@ -164,7 +165,11 @@
       btn.appendChild(art);
       var txt = el('span', 'gt-text');
       txt.appendChild(el('span', 'gt-name', g.name));
-      txt.appendChild(el('span', 'gt-meta', tileMeta(g)));
+      /* v1.9.7 — 인원수와 소요 시간을 나눠 둔다: 키티 테마는 인원수만 알약 배지로, 곰 테마는 .gt-meta 전체를 숨긴다 */
+      var meta = el('span', 'gt-meta');
+      meta.appendChild(el('span', 'gt-meta-players', playerCountLabel(g)));
+      meta.appendChild(el('span', 'gt-meta-time', ' · ' + (g.mins || 3) + '분'));
+      txt.appendChild(meta);
       btn.appendChild(txt);
       btn.onclick = function () { NB.sfx.play('tap'); enterWaitingRoom(g); };
       grid.appendChild(btn);

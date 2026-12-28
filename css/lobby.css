@@ -812,11 +812,13 @@ html[data-mood="night"] .invite-toast-art { background: rgba(255,255,255,.1); bo
 }
 #screen-lobby #btn-theme .tt-opt.on { opacity: 1; background: #FFFFFF; box-shadow: 0 1px 2px rgba(120, 80, 40, .28); transform: scale(1.05); }
 #screen-lobby #btn-theme .tt-sep { flex: none; font-style: normal; font-size: 10px; font-weight: 700; line-height: 1; color: var(--muted); opacity: .55; }
+#screen-lobby #btn-theme .tt-cat-svg { width: 18px; height: 18px; display: block; }
 @media (max-width: 380px) {
   #screen-lobby .bg-top { padding-left: 11px; padding-right: 11px; }
   #screen-lobby .bg-top-right { gap: 4px; }
   #screen-lobby #btn-theme { min-width: 50px; padding: 0 2px; }
   #screen-lobby #btn-theme .tt-opt { width: 18px; font-size: 13px; }
+  #screen-lobby #btn-theme .tt-cat-svg { width: 16px; height: 16px; }
 }
 
 /* 중간 재접속 복귀 배너 (로비 상단) */
