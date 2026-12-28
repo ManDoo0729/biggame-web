@@ -32,12 +32,13 @@ import game_othello  # noqa: E402
 import game_blackjack  # noqa: E402
 import game_yacht  # noqa: E402
 import game_indian_poker  # noqa: E402
+import game_black_white  # noqa: E402
 import game_alkkagi  # noqa: E402
 import game_spot_diff  # noqa: E402
 import game_ox_quiz  # noqa: E402
 import game_reaction  # noqa: E402
 
-APP_VERSION = "1.9.4"
+APP_VERSION = "1.9.5"
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 DATA_DIR = os.environ.get("DATA_DIR", BASE_DIR)
 DB_PATH = os.path.join(DATA_DIR, "neon_board.db")
@@ -46,7 +47,7 @@ os.makedirs(DATA_DIR, exist_ok=True)
 app = Flask(__name__, static_folder=None)
 
 GAME_ORDER = [
-    "quoridor", "indian_poker", "halli", "davinci", "onecard", "gomoku",
+    "quoridor", "indian_poker", "halli", "davinci", "black_white", "onecard", "gomoku",
     "rummi", "connect4", "othello", "blackjack",
     "yacht", "alkkagi", "spot_diff", "ox_quiz", "reaction",
 ]
@@ -62,6 +63,7 @@ GAME_MODS = {
     "blackjack": game_blackjack,
     "yacht": game_yacht,
     "indian_poker": game_indian_poker,
+    "black_white": game_black_white,
     "alkkagi": game_alkkagi,
     "spot_diff": game_spot_diff,
     "ox_quiz": game_ox_quiz,
@@ -79,6 +81,7 @@ GAME_MINS = {
     "blackjack": 2,
     "yacht": 4,
     "indian_poker": 4,
+    "black_white": 4,
     "alkkagi": 2,
     "spot_diff": 3,
     "ox_quiz": 3,

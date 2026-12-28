@@ -184,6 +184,8 @@
       if (res.game === 'davinci' && (st.pendingNext || (st.setup && st.turn !== NB.mySeat))) wantPoll = 400;
       if (res.game === 'alkkagi' && (st.turn === null || st.turn !== NB.mySeat)) wantPoll = 700;
       if (res.game === 'spot_diff' || res.game === 'ox_quiz' || res.game === 'reaction') wantPoll = 800;
+      /* v1.9.5 — 흑과 백: 라운드 결과 연출(1.7초)이 끝나는 순간 다음 라운드로 바로 넘어가게 */
+      if (res.game === 'black_white' && st.stage === 'reveal') wantPoll = 450;
       if (NB.pollKind !== 'game') setPoll('game', wantPoll);
       else if (NB.pollMs !== wantPoll) setPoll('game', wantPoll);
     }
@@ -675,6 +677,7 @@
       scrEl.classList.toggle('dv-min', st.game === 'davinci');
       scrEl.classList.toggle('oc-min', st.game === 'onecard');
       scrEl.classList.toggle('gk-min', st.game === 'gomoku');
+      scrEl.classList.toggle('bw-min', st.game === 'black_white');
     }
     renderTurnBanner(st);
     var rc = $('game-round');

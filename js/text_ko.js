@@ -9,7 +9,7 @@
   'use strict';
   var NB = (window.NB = window.NB || {});
 
-  NB.APP_VERSION = '1.9.4';
+  NB.APP_VERSION = '1.9.5';
 
   var NB_TEXT = {
     common: {
@@ -355,6 +355,32 @@
       occupied: '이미 돌이 있는 자리예요',
       placeTail: '] 착수',
       place: '착수'
+    },
+    black_white: {
+      round: '라운드',
+      overtime: '연장',
+      me: '나',
+      opp: '상대',
+      black: '흑',
+      white: '백',
+      vs: 'VS',
+      win: '승! +1',
+      lose: '패',
+      draw: '무승부',
+      myLead: '내 선',
+      oppLead: '상대 선',
+      leadTag: '선',
+      myTiles: '내 타일',
+      play: '내기',
+      histWin: '승',
+      histLose: '패',
+      histDraw: '무',
+      roundAria: '내 타일 고르기',
+      confirmAria: '고른 타일 내기',
+      boardAria: '흑과 백 대결 트레이',
+      emptyOpp: '상대 타일',
+      emptyMine: '내 타일 자리',
+      notTurn: '내 차례가 아니에요'
     }
   };
   NB.TEXT = NB_TEXT;
@@ -370,6 +396,18 @@
 
   /* ---------------- 업데이트 공지 게시판 (패치노트) ---------------- */
   var CHANGELOG = [
+    {
+      version: "1.9.5", date: "2026.12.29", title: "《빅게임》 신규 《흑과 백》 추가",
+      items: [
+        "🃏 신규 2인 전용 《흑과 백》 추가",
+        "🎨 색만 보고 겨루는 두뇌 심리전",
+        "🎯 9라운드 · 5점 선취 · 동점 연장전",
+        "🤖 추리형 AI 봇 쉬움·보통·어려움",
+        "📜 지난 라운드 기록 켜기/끄기",
+        "🔢 상대 숫자는 끝까지 비밀!",
+        "🏠 홈 핵심 라인업에 《흑과 백》",
+      ],
+    },
     {
       version: "1.9.4", date: "2026.12.29", title: "《빅게임》 온라인 초대 · 공개/비공개 방 · 게임 바꾸기",
       items: [
