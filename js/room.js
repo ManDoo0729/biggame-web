@@ -437,7 +437,8 @@
       var posName = SEAT_POS[i] || 'bottom';
       if (p) {
         var tp = NB.toy.toyOf(i);
-        var card = el('div', 'seat room-seat room-seat-' + posName + (p.isMe ? ' me' : '') + (p.isHost ? ' host' : '') + (p.bot ? ' bot' : '') + (prevByPid[p.pid] ? '' : ' seat-new'));
+        var seatedDc = !p.bot && p.connected === false;
+        var card = el('div', 'seat room-seat room-seat-' + posName + (p.isMe ? ' me' : '') + (p.isHost ? ' host' : '') + (p.bot ? ' bot' : '') + (seatedDc ? ' disconnected' : '') + (prevByPid[p.pid] ? '' : ' seat-new'));
         card.setAttribute('data-seat', String(i));
         card.setAttribute('data-pos', posName);
         card.style.setProperty('--pc', tp.main);
@@ -451,13 +452,19 @@
         var toyBox = el('div', 'seat-toy');
         toyBox.innerHTML = NB.toy.toySvg('rm' + i + 's' + res.code, tp);
         card.appendChild(toyBox);
+        /* v1.9.6 — 10초 넘게 응답이 없거나 away 신호를 보낸 참가자: 이름표에 '⚠️ 연결 끊김' 배지 */
+        if (seatedDc) {
+          var dcBadge = el('span', 'seat-dc-badge', T.shell.disconnected);
+          dcBadge.setAttribute('role', 'status');
+          card.appendChild(dcBadge);
+        }
         var info = el('div', 'seat-info');
         info.appendChild(el('div', 'seat-name', p.name || '플레이어'));
         var tags = el('div', 'seat-tags');
         if (p.isHost) tags.appendChild(el('span', 'tagchip host', '방장'));
         if (p.isMe) tags.appendChild(el('span', 'tagchip me', '나'));
         if (p.bot) tags.appendChild(el('span', 'tagchip bot', 'AI'));
-        if (!p.bot && !p.isMe && !p.online) tags.appendChild(el('span', 'tagchip off', '오프라인'));
+        if (seatedDc) tags.appendChild(el('span', 'tagchip off off-dc', T.shell.disconnected));
         info.appendChild(tags);
         card.appendChild(info);
         if (p.bot) {

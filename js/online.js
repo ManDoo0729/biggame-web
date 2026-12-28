@@ -32,6 +32,35 @@
     return NB.post('api/heartbeat', {});
   };
 
+  /* ---------------- v1.9.6: 탭 닫기·숨김 순간 이탈 신호 (away) ----------------
+     pagehide / visibilitychange(hidden) 에서 sendBeacon 또는 fetch(keepalive) 로
+     POST api/room/<code>/away 를 즉시 보내 상대 화면에 '⚠️ 연결 끊김' 이 뜨게 한다.
+     (sendBeacon 은 헤더를 못 넣으므로 웹은 client_id·player_id 를 주소/본문에 함께 넣는다) */
+  NB.sendAway = function () {
+    var code = NB.code;
+    if (!code) return false;
+    var cid = NB.clientId || '';
+    var url = 'api/room/' + encodeURIComponent(code) + '/away';
+    var q = [];
+    if (cid) q.push('client_id=' + encodeURIComponent(cid));
+    if (NB.gid) q.push('player_id=' + encodeURIComponent(NB.gid));
+    if (q.length) url += '?' + q.join('&');
+    var payload = JSON.stringify({ client_id: cid, player_id: NB.gid });
+    try {
+      if (typeof navigator !== 'undefined' && navigator && typeof navigator.sendBeacon === 'function') {
+        var blob = new Blob([payload], { type: 'application/json' });
+        return navigator.sendBeacon(url, blob) !== false;
+      }
+    } catch (e) {}
+    try {
+      var headers = { 'Content-Type': 'application/json' };
+      if (cid) headers['X-Client-Id'] = cid;
+      fetch(url, { method: 'POST', keepalive: true, headers: headers, body: payload });
+      return true;
+    } catch (e2) {}
+    return false;
+  };
+
   /* ---------------- 온라인 초대: 내가 받은 pending 초대 폴링 ---------------- */
   NB.checkInvites = function () {
     if (NB._invitePollBusy) return Promise.resolve();

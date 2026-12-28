@@ -339,8 +339,13 @@
       });
       top.appendChild(exitBtn);
       var roundPill = el('div', 'ip-round-pill');
-      roundPill.appendChild(el('b', '', String(view.handNo || 1)));
-      roundPill.appendChild(el('span', '', '/' + (view.rounds || 5)));
+      /* v1.9.6 — 끝까지 모드는 '1R', 5판/7판은 '1/5' '1/7' */
+      if (view.survival) {
+        roundPill.appendChild(el('b', '', (view.handNo || 1) + 'R'));
+      } else {
+        roundPill.appendChild(el('b', '', String(view.handNo || 1)));
+        roundPill.appendChild(el('span', '', '/' + (view.rounds || 5)));
+      }
       top.appendChild(roundPill);
       var clockPill = el('div', 'ip-clock-pill');
       clockPill.setAttribute('aria-label', '남은 시간');
@@ -767,7 +772,7 @@
         numRow.appendChild(plus);
         /* v1.9.1 — [+30] 제거: 맨 오른쪽에 [올인] 하나만 */
         var qAll = NB.btn.make(T.common.allin, 'btn chip ip-raise-chip ip-adj-allin allin', {
-          aria: T.common.allin + ' — 남은 칩 전부 베팅',
+          aria: T.indian_poker.allinAria,
           disabled: amt >= maxAmt,
           onClick: function () { if (qAll.disabled) return; setAmt(maxAmt); },
         });
@@ -844,7 +849,7 @@
           var rcAdj = el('div', 'ip-ctrl ip-ctrl-adjust');
           buildAdjustPanel(rcAdj, {
             min: view.reopenMin || unit,
-            max: myP.chips || 0,
+            max: (view.reopenMax !== undefined && view.reopenMax !== null) ? Math.max(0, view.reopenMax) : (myP.chips || 0),
             onConfirm: function (amt, isAllin) { reopenNow(amt, isAllin); },
           });
           cdBox.appendChild(rcAdj);
@@ -862,7 +867,8 @@
             if (openBtn.disabled) return;
             adjSfx('tap');
             ui._raiseOpen = true;
-            ui._raiseAmt = NB.clamp(Math.max(1, view.reopenMin || unit), 1, Math.max(1, myP.chips || 0));
+            var rmax = (view.reopenMax !== undefined && view.reopenMax !== null) ? view.reopenMax : (myP.chips || 0);
+            ui._raiseAmt = NB.clamp(Math.max(1, view.reopenMin || unit), 1, Math.max(1, rmax));
             ctx.rerender();
           },
         });
@@ -880,7 +886,10 @@
       var toCall = view.toCall || 0;
       var canRaise = !!view.canRaise;
       var mr = view.minRaise || view.ante || 10;
-      var maxRaise = Math.max(0, (myP.chips || 0) - toCall); /* 이번 턴에 올릴 수 있는 최대 추가 금액(=올인) */
+      /* v1.9.6 — 올인 상한은 백엔드가 계산한 maxRaiseBy(활성 플레이어 중 가장 적은 총 스택 기준)와 100% 일치 */
+      var maxRaise = (view.maxRaiseBy !== undefined && view.maxRaiseBy !== null)
+        ? Math.max(0, view.maxRaiseBy)
+        : Math.max(0, (myP.chips || 0) - toCall);
 
       /* 2단: 레이즈 조절 바 */
       if (ui._raiseOpen && canRaise && maxRaise > 0) {
@@ -893,7 +902,7 @@
             ui._lockAt = Date.now();
             ui._raiseOpen = false;
             ui._raiseAmt = null;
-            var txt = isAllin ? (T.indian_poker.allinPrefix + ((myP.bet || 0) + amt)) : (T.indian_poker.raisePrefix + amt);
+            var txt = isAllin ? (T.indian_poker.allinPrefix + ((myP.bet || 0) + toCall + amt)) : (T.indian_poker.raisePrefix + amt);
             optimistic(txt, isAllin ? 'allin' : 'raise');
             ctx.send({ type: 'raise', by: amt });
           },

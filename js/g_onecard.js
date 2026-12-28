@@ -132,6 +132,7 @@
       var cs = (f.cards && f.cards.length) ? f.cards : [f.card];
       var t = cs.map(cardText).join(' + ') + (cs.length > 1 ? ' ×' + cs.length : '');
       if (f.drawCount > 0 && isAttack(f.card)) t += ' · 공격 +' + f.drawCount + '!';
+      if (isJoker(f.card) && f.suit) t += ' · ' + suitKo(f.suit) + ' 문양';
       return t;
     }
     if (f.k === 'draw') return f.attack ? ('공격 +' + (f.n || 0) + '장 받음') : '카드 1장 뽑기';
@@ -246,7 +247,8 @@
             var bt = cs.map(cardText).join(' ') + (cs.length > 1 ? ' ' + cs.length + '장!' : '');
             var bk = 'play';
             if (f.drawCount > 0 && isAttack(f.card)) { bt += ' +' + f.drawCount + ' 공격!'; bk = 'allin'; }
-            else if (f.seven) { bt += ' · ' + suitKo(f.suit) + ' 변경'; }
+            if (f.seven) { bt += ' · ' + suitKo(f.suit) + ' 변경'; }
+            else if (isJoker(f.card) && f.suit) { bt += ' · ' + suitKo(f.suit) + ' 문양'; }
             NB.toy.say(uiFx, f.seat, 'oc', bt, bk);
           } else if (f.k === 'draw' && f.seat !== undefined && f.seat !== null) {
             NB.toy.say(uiFx, f.seat, 'oc', f.attack ? ('공격 +' + (f.n || 0) + '장 받음!') : '카드 1장 뽑기', f.attack ? 'fold' : 'say');
@@ -697,7 +699,9 @@
           if (D.submitLock) { D.submitLock = false; if (D.refreshControls) D.refreshControls(); }
         }, 1200);
         ctx.sfx('tap');
-        if (cardRank(cards[0]) === '7') { openSuitPicker(cards.slice()); return; }
+        var rank0 = cardRank(cards[0]);
+        /* v1.9.6 — 조커도 7처럼 문양 선택 시트를 연다 (공격 +5/+7 과 동시에 적용) */
+        if (rank0 === '7' || rank0 === 'JOKER') { openSuitPicker(cards.slice(), rank0 === 'JOKER'); return; }
         optimistic(cards.map(cardText).join(' + '), 'play');
         ctx.send({ type: 'play', cards: cards.slice() });
       }
@@ -708,9 +712,9 @@
       D.submitSelection = submitSelection;
       D.openSuitPicker = openSuitPicker;
 
-      function openSuitPicker(cards) {
+      function openSuitPicker(cards, isJokerPick) {
         NB.openModal(function (cardEl, close) {
-          NB.modalHead(cardEl, T.onecard.suitPickTitle, close, '', '#15803D');
+          NB.modalHead(cardEl, isJokerPick ? T.onecard.jokerSuitPickTitle : T.onecard.suitPickTitle, close, '', '#15803D');
           cardEl.style.setProperty('--ac', '#15803D');
           var body = el('div', 'modal-body');
           cardEl.appendChild(body);
@@ -925,15 +929,17 @@
       }
 
       var topSuit = cardSuit(view.top);
-      var suitChanged = !!(view.suit && topSuit && view.suit !== topSuit && !isJoker(view.top));
+      var topIsJoker = isJoker(view.top);
+      /* v1.9.6 — 조커도 선택한 문양을 알약으로 보여 준다 ('문양: ♥') */
+      var suitChanged = !!(view.suit && (topIsJoker || (topSuit && view.suit !== topSuit)));
       if (suitChanged) {
-        var skey = view.suit + '|' + suitKo(view.suit);
+        var skey = (topIsJoker ? 'j|' : 'c|') + view.suit + '|' + suitKo(view.suit);
         if (D._suitKey !== skey) {
           D._suitKey = skey;
           D.suitPill.className = 'oc-suit-pill ' + view.suit;
           D.suitPill.innerHTML = '';
           D.suitPill.appendChild(suitSvg(doc, view.suit));
-          D.suitPill.appendChild(el('b', 'osp-txt', '변경: ' + SUIT_SYM_TXT[view.suit]));
+          D.suitPill.appendChild(el('b', 'osp-txt', (topIsJoker ? '문양: ' : '변경: ') + SUIT_SYM_TXT[view.suit]));
         }
         D.suitPill.style.display = '';
       } else {

@@ -293,12 +293,12 @@
     botLevels: [{ id: 'easy', label: '쉬움' }, { id: 'normal', label: '보통' }, { id: 'hard', label: '어려움' }],
     games: [
       { id: 'quoridor', name: '쿼리도', tag: '9x9 벽 미로 대전', desc: '벽을 세워 길을 막고, 반대편 골에 먼저 도착하라', icon: 'wall', color: '#D9822B', min: 2, max: 4, counts: [2, 4], mins: 5, baseTimer: 25, rules: ["2인은 벽 10개, 4인은 5개로 시작해요", "한 턴에 1칸 이동하거나 벽 1개를 놓아요", "막히면 상대 말을 뛰어넘거나 옆으로 돌아가요", "벽은 2칸을 막고, 길을 완전히 막을 수 없어요", "상대편 골 라인에 먼저 닿으면 승리!"] },
-      { id: 'indian_poker', name: '인디언 포커', tag: '내 카드만 가린 심리전', desc: '상대 카드만 보이며 칩을 걸고 폴드·콜·레이즈로 심리전! 가장 높은 카드가 판돈을 가져간다', icon: 'indian_poker', color: '#B45309', min: 2, max: 4, counts: [2, 3, 4], mins: 4, baseTimer: 25, rules: ["각자 카드 1장 — 내 카드만 보이지 않아요", "A·K·Q·J 순 · A가 가장 높아요 (무늬 무관)", "설정에서 조커 2장(가장 센 카드)을 넣어요", "폴드(포기) · 체크 · 콜 +N · 레이즈로 베팅해요", "베팅이 같아지면 3·5·10초 뒤 카드를 공개해요", "예고 중 '추가 베팅'으로 다시 걸 수 있어요", "폴드하면 건 칩만 잃어요 (추가 벌칙 없음)", "높은 카드가 판돈을 가져가요 · 칩 많이 남으면 우승!"] },
+      { id: 'indian_poker', name: '인디언 포커', tag: '내 카드만 가린 심리전', desc: '상대 카드만 보이며 칩을 걸고 폴드·콜·레이즈로 심리전! 가장 높은 카드가 판돈을 가져간다', icon: 'indian_poker', color: '#B45309', min: 2, max: 4, counts: [2, 3, 4], mins: 4, baseTimer: 25, rules: ["각자 카드 1장 — 내 카드만 보이지 않아요", "A·K·Q·J 순 · A가 가장 높아요 (무늬 무관)", "설정에서 조커 2장(가장 센 카드)을 넣어요", "폴드(포기) · 체크 · 콜 +N · 레이즈로 베팅해요", "베팅이 같아지면 3·5·10초 뒤 카드를 공개해요", "예고 중 '추가 베팅'으로 다시 걸 수 있어요", "폴드하면 건 칩만 잃어요 (추가 벌칙 없음)", "높은 카드가 판돈 독식 · 끝까지 남거나 칩 최다 우승!"] },
       { id: 'halli', name: '할리갈리', tag: '순발력 벨 배틀', desc: '과일 합이 딱 5! 누구보다 빨리 중앙 벨을 울려라', icon: 'bell', color: '#E0695A', min: 2, max: 4, counts: [2, 3, 4], mins: 3, baseTimer: 6, rules: ["제한 시간 안에 차례마다 카드 1장 뒤집기", "과일 합이 5가 되면 중앙 벨을 눌러요!", "정답 벨 → 테이블 카드를 전부 가져가요", "오벨 → 다른 사람에게 1장씩 줘요", "카드를 다 잃으면 탈락 · 마지막 1명 승리!", "기본 시작 카드 장수는 공식 56장 전체예요"] },
       { id: 'davinci', name: '다빈치 코드', tag: '타일 추리 두뇌전', desc: '정렬된 상대 타일 사이를 읽고, 숨은 숫자·조커를 맞혀라', icon: 'code', color: '#8C7AE6', min: 2, max: 4, counts: [2, 3, 4], mins: 5, baseTimer: 30, rules: ["검정·흰색 0~11 + 조커 2장, 총 26장이에요", "숫자는 오름차순 · 색은 보이고 숫자만 숨겨요", "처음 손에 조커가 있으면 시작 전에 놓을 자리를 정해요", "뽑은 조커는 원하는 자리에 끼워 넣을 수 있어요", "조커 자리를 정하기 전엔 상대에게 ?로 보여요", "내 차례: 타일 1장 뽑아 줄에 끼우고 추리!", "맞히면 계속 · 틀리면 뽑은 타일 공개 후 턴 넘김", "숨은 타일이 모두 공개되면 탈락! 마지막 생존자 승리"] },
       { id: 'black_white', name: '흑과 백', tag: '색만 보고 겨루는 두뇌전', desc: '상대 타일은 색(흑·백)만 보여요. 높은 숫자로 승점을 쌓아 9라운드·5점 선취를 노려라!', icon: 'black_white', color: '#3E3A37', min: 2, max: 2, counts: [2], mins: 4, baseTimer: 25, rules: ["각자 0~8 타일 9장 · 짝수=흑, 홀수=백", "선이 1장 내면 후는 색만 보고 1장을 내요", "높은 숫자가 승점 +1 · 같으면 무승부", "라운드 승자가 다음 선 · 무승부면 선 유지", "9라운드 끝 승점 높으면 승리 · 동점은 연장전", "5점 선취 모드 · 상대 숫자는 끝까지 비밀"] },
       { id: 'rummi', name: '루미큐브', tag: '타일 조합 두뇌전', desc: '세트와 런을 만들고 기존 멜드를 쪼개 붙이며 손을 비워라', icon: 'tiles', color: '#B45309', min: 2, max: 4, counts: [2, 3, 4], mins: 6, baseTimer: 45, rules: ["각자 14장 · 3장 이상 세트나 런으로 내요", "같은 숫자 다른 색 = 세트, 같은 색 연속 = 런", "첫 등록은 합계 30점 이상이어야 해요", "조커는 어떤 타일로도 쓸 수 있어요", "손을 먼저 다 내면 승리!"] },
-      { id: 'onecard', name: '원카드', tag: '공격 폭탄 카드전', desc: '2·A·조커 공격을 쌓고, 7로 무늬를 바꾸고, 같은 숫자는 한 번에!', icon: 'cards', color: '#15803D', min: 2, max: 4, counts: [2, 3, 4], mins: 3, baseTimer: 25, rules: ["각자 7장 · 무늬나 숫자가 같으면 내요", "공격 2(+2)<A(+3)<♠A·흑조커(+5)<컬러조커(+7)", "공격은 같은 급 이상 공격 카드로만 막을 수 있어요", "3은 공격을 막을 수 없어요 · 못 막으면 공격만큼 뽑아요", "7은 무늬 변경 · J는 다음 상대를 건너뛰어요", "K는 낸 사람이 한 번 더 · Q는 방향만 반전해요", "2인전 Q는 한 번 더 없음! 차례는 상대에게 가요", "같은 숫자 카드는 한 번에 내기 — 공격은 합산돼요", "1장 남으면 '원카드!' · 놓치면 상대가 잡아 +2장", "손을 먼저 비우면 승리 · 16장 넘으면 버스트!"] },
+      { id: 'onecard', name: '원카드', tag: '공격 폭탄 카드전', desc: '2·A·조커 공격을 쌓고, 7로 무늬를 바꾸고, 같은 숫자는 한 번에!', icon: 'cards', color: '#15803D', min: 2, max: 4, counts: [2, 3, 4], mins: 3, baseTimer: 25, rules: ["각자 7장 · 조커는 무늬 선택 · 무늬/숫자 같으면 내요", "공격 2(+2)<A(+3)<♠A·흑조커(+5)<컬러조커(+7)", "공격은 같은 급 이상 공격 카드로만 막을 수 있어요", "3은 공격을 막을 수 없어요 · 못 막으면 공격만큼 뽑아요", "7은 무늬 변경 · J는 다음 상대를 건너뛰어요", "K는 낸 사람이 한 번 더 · Q는 방향만 반전해요", "2인전 Q는 한 번 더 없음! 차례는 상대에게 가요", "같은 숫자 카드는 한 번에 내기 — 공격은 합산돼요", "1장 남으면 '원카드!' · 놓치면 상대가 잡아 +2장", "손을 먼저 비우면 승리 · 16장 넘으면 버스트!"] },
       { id: 'gomoku', name: '오목', tag: '15x15 5목 대결', desc: '흑과 백이 번갈아 두고, 가로·세로·대각선 5목을 먼저 완성!', icon: 'gomoku', color: '#334155', min: 2, max: 2, counts: [2], mins: 3, baseTimer: 30, rules: ["15×15 · 흑이 먼저 번갈아 한 점씩 둬요", "한 번 탭 = 미리보기, 다시 탭 = 착수", "가로·세로·대각 5개 이상 이으면 승리!", "판이 가득 차면 무승부"] },
       { id: 'connect4', name: '4목', tag: '7x6 4연속 낙하', desc: '열을 탭해 공을 떨어뜨리고, 가로·세로·대각 4연속을 먼저 만들어라!', icon: 'connect4', color: '#C2410C', min: 2, max: 2, counts: [2], mins: 2, baseTimer: 25, rules: ["7×6 보드 · 빨강이 먼저 번갈아 떨어뜨려요", "열을 탭하면 가장 아래 빈 칸에 떨어져요", "가로·세로·대각 4개를 먼저 만들면 승리!", "보드가 가득 차면 무승부"] },
       { id: 'othello', name: '오델로', tag: '8x8 뒤집기 두뇌전', desc: '둘 수 있는 칸에 돌을 놓아 상대 돌을 뒤집어라 — 마지막에 돌이 많으면 승리!', icon: 'othello', color: '#166534', min: 2, max: 2, counts: [2], mins: 4, baseTimer: 30, rules: ["8×8 · 가운데 4돌에서 흑부터 시작해요", "점이 표시된 칸에 놓으면 상대 돌을 뒤집어요", "둘 곳이 없으면 자동으로 패스돼요", "둘 곳이 모두 없으면 종료 · 돌이 많은 사람 승리!"] },
@@ -381,6 +381,23 @@
 
   NB.readLocal = readLocal; NB.writeLocal = writeLocal; NB.setRootAttr = setRootAttr;
 
+  /* v1.9.6 — 재접속 복귀용 마지막 방 코드 (로비 배너 · 새로고침해도 남아 있으면 원탭 복귀) */
+  NB.saveLastRoom = function (code) {
+    if (!code) return;
+    var c = String(code).toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 4);
+    if (!c) return;
+    try { if (readLocal('nb_last_room') !== c) writeLocal('nb_last_room', c); } catch (e) {}
+  };
+  NB.clearLastRoom = function () {
+    try { if (readLocal('nb_last_room')) writeLocal('nb_last_room', ''); } catch (e) {}
+    NB.lastRoom = null;
+  };
+  NB.lastRoomCode = function () {
+    var v = '';
+    try { v = readLocal('nb_last_room') || ''; } catch (e) {}
+    return String(v).toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 4);
+  };
+
 
   /* ---------------- polling stop (로비·방 폴링 공용) ---------------- */
 
@@ -447,6 +464,8 @@
   /* ---------------- boot ---------------- */
   NB.boot = function () {
     NB.initLumen();
+    /* v1.9.6 — 저장된 테마(곰/고양이)를 부팅 직후 적용 */
+    if (NB.initTheme) NB.initTheme();
     NB.data = (window.initialData && window.initialData.games) ? window.initialData : FALLBACK_LOAD;
     NB.syncSoundButtons();
     NB.renderProfileChip();
@@ -515,6 +534,8 @@
     NB.startLobbyPoll();
     NB.loadProfile();
     NB.refreshRooms();
+    /* v1.9.6 — 새로고침/재실행 후 아직 살아 있는 내 방이 있으면 로비 상단에 복귀 배너 */
+    if (NB.checkLastRoom) NB.checkLastRoom();
     /* v1.9.4 — 접속 감지(heartbeat) + 온라인 초대 폴링(3.5초) 시작 */
     if (NB.startOnlineTimers) NB.startOnlineTimers();
     if (NB.heartbeat) NB.heartbeat();
@@ -533,12 +554,20 @@
     NB.applyInviteFromUrl();
 
     document.addEventListener('visibilitychange', function () {
-      if (document.hidden) return;
+      if (document.hidden) {
+        /* v1.9.6 — 탭을 떠나는 순간 이탈 신호(away)를 보내 상대 화면에 '연결 끊김' 배지가 뜨게 한다 */
+        if (NB.sendAway) NB.sendAway();
+        return;
+      }
       if (NB.heartbeat) NB.heartbeat();
       if (NB.checkInvites) NB.checkInvites();
-      if (NB.screen === 'lobby') NB.refreshRooms();
+      if (NB.screen === 'lobby') { NB.refreshRooms(); if (NB.checkLastRoom) NB.checkLastRoom(); }
       else if (NB.pollRoomNow) NB.pollRoomNow();
     });
+    /* v1.9.6 — 탭 닫기 · 앱 강제 종료 순간에도 sendBeacon/keepalive 로 즉시 away */
+    if (typeof window !== 'undefined' && window.addEventListener) {
+      window.addEventListener('pagehide', function () { if (NB.sendAway) NB.sendAway(); });
+    }
     window.addEventListener('pointerdown', function () {
       // first gesture unlocks AudioContext on mobile
       try { if (window.AudioContext || window.webkitAudioContext) NB.sfx.play('tap'); } catch (e) {}

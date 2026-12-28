@@ -45,6 +45,12 @@
       if (gen !== NB.roomGen || code !== NB.code) return;
       NB.pollBusy = false;
       if (res && res.ok) {
+        /* v1.9.6 — 30초 넘게 끊겨 자동 정리되거나 내보내진 뒤 돌아온 화면이면 로비로 */
+        if (res.you && res.you.inRoom === false && NB.screen !== 'lobby') {
+          NB.toast(T.shell.leftRoom, 'bad');
+          goLobby();
+          return;
+        }
         applyRoom(res);
       } else if (res && (res.left || (res.error && res.error.indexOf('찾을 수 없') >= 0))) {
         NB.toast(res.left ? T.shell.leftRoom : T.shell.roomClosed, 'bad');
@@ -85,12 +91,15 @@
     try { NB.closeRoomSheet(); } catch (e1) {}
     hideOver();
     if (NB.closeModal) NB.closeModal();
+    /* v1.9.6 — 명시적으로 나갔거나 방이 닫혔으면 재접속 배너용 마지막 방 코드도 지운다 */
     /* 웹 어댑터: 방에서 나오면 주소창의 ?room=... 를 지워 새로고침해도 다시 들어가지 않게 한다 */
     try { if (NB.clearInviteParam) NB.clearInviteParam(); } catch (e2) {}
+    if (NB.clearLastRoom) NB.clearLastRoom();
     NB.showScreen('lobby');
     NB.startLobbyPoll();
     NB.loadProfile();
     NB.refreshRooms();
+    if (NB.checkLastRoom) NB.checkLastRoom();
   }
   NB.goLobby = goLobby;
 
@@ -132,6 +141,10 @@
     NB.gameId = res.game;
     NB.mySeat = res.you && res.you.seat !== null && res.you.seat !== undefined ? res.you.seat : null;
     NB.recvAt = performance.now();
+    /* v1.9.6 — 아직 살아 있는 내 방(waiting/playing)을 기억해 새로고침·재실행 뒤 로비 배너로 원탭 복귀 */
+    if ((res.status === 'waiting' || res.status === 'playing') && !(res.you && res.you.inRoom === false)) {
+      if (NB.saveLastRoom) NB.saveLastRoom(res.code);
+    }
 
     if (res.status === 'waiting') {
       hideOver();
@@ -518,8 +531,10 @@
       }
       return v;
     });
+    /* v1.9.6 — 참가자 연결 상태(connected)가 바뀌면 상태가 그대로여도 참가자 줄 배지를 다시 그린다 */
+    var conn = (res.players || []).map(function (q) { return q.seat + ':' + (q.connected === false ? 0 : 1); }).join(',');
     return res.code + '|' + res.game + '|' + (NB.mySeat === null || NB.mySeat === undefined ? 'x' : NB.mySeat) +
-      '|' + (NB.mood || '') + '|' + body;
+      '|' + (NB.mood || '') + '|v1.9.6c:' + conn + '|' + body;
   }
 
   /* 조명 변경 등으로 서버 응답 없이도 즉시 다시 그리고 싶을 때 (시그니처를 비워 다음 폴링에서도 다시 그림) */
@@ -603,7 +618,9 @@
   function renderPlayerStrip(st) {
     var strip = $('player-strip');
     if (!strip) return;
-    var psig = JSON.stringify([NB.code, st.round, st.turn, st.players]);
+    var rps = (NB.room && NB.room.players) || [];
+    var connSig = rps.map(function (q) { return q.seat + ':' + (q.connected === false ? 0 : 1); }).join(',');
+    var psig = JSON.stringify([NB.code, st.round, st.turn, st.players]) + '|' + connSig;
     if (strip.__sig === psig && strip.childNodes.length) return;
     strip.__sig = psig;
     var stripLeft = strip.scrollLeft || 0;
@@ -611,12 +628,16 @@
     var mod = GAMES[st.game];
     (st.players || []).forEach(function (p, i) {
       var isTurn = st.turn === i;
-      var chip = el('div', 'pchip' + (isTurn ? ' turn' : '') + (i === NB.mySeat ? ' me' : '') + ((p.out) ? ' out' : ''));
+      var rp = null;
+      for (var ri = 0; ri < rps.length; ri++) if (rps[ri].seat === i) { rp = rps[ri]; break; }
+      var dc = !!(rp && !rp.bot && rp.connected === false);
+      var chip = el('div', 'pchip' + (isTurn ? ' turn' : '') + (i === NB.mySeat ? ' me' : '') + ((p.out) ? ' out' : '') + (dc ? ' dc' : ''));
       var av = el('span', 'pavatar', (p.name || '?').slice(0, 1));
       av.style.background = PLAYER_GRADS[i % 4];
       chip.appendChild(av);
       chip.appendChild(el('span', 'pname', p.name + (i === NB.mySeat ? ' (나)' : '')));
       if (p.bot) chip.appendChild(el('span', 'pextra', 'AI'));
+      if (dc) chip.appendChild(el('span', 'pextra pchip-dc', T.shell.disconnected));
       if (mod && mod.stripExtra) {
         var extra = '';
         try { extra = mod.stripExtra(st, p, i); } catch (e) { extra = ''; }
@@ -843,6 +864,17 @@
         iWon = false;
       } else {
         overTitle = lname + T.shell.leftSuffix;   /* {이름}님이 나갔어요 · 게임 종료 */
+        crown = '🏆';
+        iWon = true;
+      }
+    } else if (reason === 'disconnected') {
+      /* v1.9.6 — 2인전 상대가 유예(30초)를 넘겨 끊김 → 남은 사람에게 '연결 끊김으로 승리' */
+      if (st.leftSeat === NB.mySeat) {
+        overTitle = T.shell.disconnectLoseTitle;
+        crown = '🚪';
+        iWon = false;
+      } else {
+        overTitle = T.shell.disconnectWinTitle;
         crown = '🏆';
         iWon = true;
       }

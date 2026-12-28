@@ -17,7 +17,7 @@ SETTINGS = [
     {"id": "stackSame", "label": "같은 숫자 한 번에 내기", "type": "toggle", "default": True},
 ]
 RULES = [
-    "각자 7장 · 무늬나 숫자가 같으면 내요",
+    "각자 7장 · 조커는 무늬 선택 · 무늬/숫자 같으면 내요",
     "공격 2(+2)<A(+3)<♠A·흑조커(+5)<컬러조커(+7)",
     "공격은 같은 급 이상 공격 카드로만 막을 수 있어요",
     "3은 공격을 막을 수 없어요 · 못 막으면 공격만큼 뽑아요",
@@ -280,7 +280,8 @@ def _play(st, seat, cards, suit_choice, now, secs, rng):
     elif r == "JOKER":
         total_atk = attack_n(last)
         st["drawCount"] = st.get("drawCount", 0) + total_atk
-        st["suit"] = None
+        # v1.9.6 — 조커도 7처럼 문양을 정한다: 선택한 문양이 다음 턴 기준(공격 +5/+7과 동시 적용)
+        st["suit"] = suit_choice if suit_choice in SUITS else _best_suit(p["hand"])
         st["last_attack"] = total_atk
     elif r == "7":
         st["suit"] = suit_choice if suit_choice in SUITS else card_suit(last)
@@ -294,7 +295,7 @@ def _play(st, seat, cards, suit_choice, now, secs, rng):
         st["last_attack"] = 0
 
     fx(st, "play", seat=seat, card=last, cards=list(cards), count=len(cards),
-       drawCount=st["drawCount"], suit=st["suit"], attack=total_atk)
+       drawCount=st["drawCount"], suit=st["suit"], attack=total_atk, joker=r == "JOKER")
     alive_n = sum(1 for q in st["players"] if not q["out"])
     act = {
         "seat": seat,
@@ -310,6 +311,7 @@ def _play(st, seat, cards, suit_choice, now, secs, rng):
         "extra": (r == "K") or (r == "J" and alive_n <= 2),
         "reverse": r == "Q",
         "seven": r == "7",
+        "joker": r == "JOKER",
         "seq": st.get("seq", 0),
     }
     label = " + ".join(cards)
@@ -368,6 +370,8 @@ def action(st, seat, data, now, secs, rng):
         suit_choice = data.get("suit")
         if card_rank(cards[0]) == "7" and suit_choice not in SUITS:
             return False, "7을 낼 때는 바꿀 무늬를 선택하세요"
+        if card_rank(cards[0]) == "JOKER" and suit_choice not in SUITS:
+            return False, "조커를 낼 때는 바꿀 무늬를 선택하세요"
         _play(st, seat, cards, suit_choice, now, secs, rng)
         return True, None
     if t == "draw":
@@ -425,12 +429,20 @@ def action(st, seat, data, now, secs, rng):
     return False, "알 수 없는 동작"
 
 
+def _best_suit(hand):
+    """손패에서 가장 많은 문양 — 같으면 스페이드>하트>다이아>클럽 순으로 고른다."""
+    cnt = Counter(card_suit(x) for x in hand if card_suit(x))
+    if not cnt:
+        return "S"
+    return sorted(cnt.items(), key=lambda kv: (-kv[1], SUIT_ORDER[kv[0]]))[0][0]
+
+
 def _cards_payload(cards, hand):
     payload = {"type": "play", "cards": list(cards)}
-    if card_rank(cards[0]) == "7":
+    if card_rank(cards[0]) in ("7", "JOKER"):
+        # v1.9.6 — AI 는 7·조커를 낼 때 자기 손패에서 가장 많은 문양을 자동 선택한다
         rest = [x for x in hand if x not in cards]
-        cnt = Counter(card_suit(x) for x in rest if card_suit(x))
-        payload["suit"] = cnt.most_common(1)[0][0] if cnt else "S"
+        payload["suit"] = _best_suit(rest)
     return payload
 
 

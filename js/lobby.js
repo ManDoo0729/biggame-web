@@ -347,10 +347,91 @@
     NB.afterModalClose = function () { NB.roomsOpen = false; };
   }
 
+  /* ---------------- v1.9.6: 재접속 복귀 배너 ---------------- */
+  function hideRejoinBanner() {
+    var box = $('lobby-rejoin');
+    if (!box) return;
+    clear(box);
+    box.style.display = 'none';
+  }
+
+  function renderRejoinBanner(info) {
+    var box = $('lobby-rejoin');
+    if (!box) return;
+    clear(box);
+    if (!info) { box.style.display = 'none'; return; }
+    box.style.display = '';
+    var meta = NB.gameMeta(info.game) || { name: info.game };
+    var playing = info.status === 'playing' && !(info.you && info.you.inWaiting);
+    var main = el('button', 'btn primary lobby-rejoin-main');
+    main.type = 'button';
+    main.id = 'btn-rejoin-room';
+    if (playing) {
+      main.appendChild(el('span', 'lr-main-txt', T.lobby.rejoinPlaying));
+      main.appendChild(el('span', 'lr-sub-txt', meta.name + ' · ' + T.lobby.rejoinPlayingSub));
+    } else {
+      main.appendChild(el('span', 'lr-main-txt', T.lobby.rejoinWaitingPrefix + info.code + T.lobby.rejoinWaitingSuffix));
+      main.appendChild(el('span', 'lr-sub-txt', meta.name + ' · ' + T.lobby.rejoinWaitingSub));
+    }
+    main.onclick = function () {
+      if (main.disabled) return;
+      main.disabled = true;
+      try { NB.sfx.play('tap'); } catch (e0) {}
+      NB.post('api/room/' + info.code + '/join', {}).then(function (res) {
+        main.disabled = false;
+        if (res && res.ok) {
+          NB.lastRoom = null;
+          NB.code = res.code;
+          NB.applyRoom(res);
+        } else {
+          if (res && res.error) NB.toast(res.error, 'bad');
+          NB.checkLastRoom();
+        }
+      });
+    };
+    var leave = el('button', 'btn ghost lobby-rejoin-leave', T.lobby.rejoinLeave);
+    leave.type = 'button';
+    leave.id = 'btn-rejoin-leave';
+    leave.setAttribute('aria-label', T.lobby.rejoinLeaveAria);
+    leave.onclick = function () {
+      if (leave.disabled) return;
+      leave.disabled = true;
+      try { NB.sfx.play('tap'); } catch (e1) {}
+      var code = info.code;
+      if (NB.clearLastRoom) NB.clearLastRoom();
+      hideRejoinBanner();
+      NB.post('api/room/' + code + '/leave', {}).then(function () {});
+    };
+    box.appendChild(main);
+    box.appendChild(leave);
+  }
+
+  /* 마지막으로 있던 방이 아직 살아 있으면(waiting/playing) 로비 상단에 복귀 배너를 띄우고,
+     닫힌 방 · 이미 나간 방이면 저장된 코드를 자동 정리한다. */
+  NB.checkLastRoom = function () {
+    if (NB.screen !== 'lobby') return Promise.resolve();
+    var code = NB.lastRoomCode ? NB.lastRoomCode() : '';
+    if (!code) { NB.lastRoom = null; hideRejoinBanner(); return Promise.resolve(); }
+    return NB.api('api/room/' + code + '?peek=1').then(function (res) {
+      if (res && res.ok && res.peek && res.you && res.you.inRoom &&
+          (res.status === 'waiting' || res.status === 'playing')) {
+        NB.lastRoom = res;
+        renderRejoinBanner(res);
+      } else {
+        NB.lastRoom = null;
+        if (NB.clearLastRoom) NB.clearLastRoom();
+        else { try { NB.writeLocal('nb_last_room', ''); } catch (e) {} }
+        hideRejoinBanner();
+      }
+    });
+  };
+
   function refreshRooms() {
     if (NB.screen !== 'lobby') return Promise.resolve();
     /* v1.9.4 — 🌐 온라인(공개 방 + 접속 중인 친구)도 같이 갱신 */
     if (NB.refreshOnline) NB.refreshOnline();
+    /* v1.9.6 — 아직 살아 있는 내 방 복귀 배너 갱신 */
+    if (NB.checkLastRoom) NB.checkLastRoom();
     return NB.api('api/rooms').then(function (res) {
       if (res && res.ok) {
         NB.offline = false;

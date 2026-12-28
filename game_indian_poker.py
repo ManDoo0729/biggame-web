@@ -40,21 +40,23 @@ RULES = [
     "베팅이 같아지면 3·5·10초 뒤 카드를 공개해요",
     "예고 중 '추가 베팅'으로 다시 걸 수 있어요",
     "폴드하면 건 칩만 잃어요 (추가 벌칙 없음)",
-    "높은 카드가 판돈을 가져가요 · 칩 많이 남으면 우승!",
+    "높은 카드가 판돈 독식 · 끝까지 남거나 칩 최다 우승!",
 ]
 SETTINGS = [
-    {"id": "rounds", "label": "판 수", "type": "choice", "options": [{"v": 3, "label": "3판"}, {"v": 5, "label": "5판 (기본)"}, {"v": 7, "label": "7판"}], "default": 5},
+    # v1.9.6 — 기본은 '1등 빼고 다 탈락할 때까지'(survival) · 5판/7판은 그 판 수 뒤 칩 최다 승리
+    {"id": "rounds", "label": "게임 길이", "type": "choice", "options": [{"v": "survival", "label": "끝까지 (기본)"}, {"v": 5, "label": "5판"}, {"v": 7, "label": "7판"}], "default": "survival"},
     {"id": "ante", "label": "기본 칩(앤티)", "type": "choice", "options": [{"v": 5, "label": "5칩"}, {"v": 10, "label": "10칩 (기본)"}, {"v": 20, "label": "20칩"}], "default": 10},
     {"id": "startChips", "label": "시작 칩", "type": "choice", "options": [{"v": 100, "label": "100칩"}, {"v": 200, "label": "200칩 (기본)"}, {"v": 300, "label": "300칩"}], "default": 200},
     {"id": "joker", "label": "조커 포함", "type": "toggle", "default": JOKER_DEFAULT},
-    {"id": "revealSecs", "label": "카드 공개 대기 시간", "type": "choice", "options": [{"v": 3, "label": "3초"}, {"v": 5, "label": "5초 (기본)"}, {"v": 10, "label": "10초"}], "default": 5},
+    # v1.9.6 — 카드 공개 전 대기 기본 10초 (3 / 5 / 10)
+    {"id": "revealSecs", "label": "카드 공개 대기 시간", "type": "choice", "options": [{"v": 3, "label": "3초"}, {"v": 5, "label": "5초"}, {"v": 10, "label": "10초 (기본)"}], "default": 10},
     {"id": "resultTime", "label": "결과 확인 시간", "type": "choice", "options": [{"v": 5, "label": "5초"}, {"v": 3, "label": "3초 (기본)"}, {"v": 0, "label": "수동 (다음 판 버튼)"}], "default": 3},
 ]
 MAX_RAISES = 4
 SHOW_DELAY = 0.9      # 마지막 베팅 → 쇼다운/판돈 정산까지의 호흡(초)
 BOT_MIN_DELAY = 0.9   # AI 행동 하나당 최소 읽기 시간(초)
 RESULT_DEFAULT = 3    # 결과 확인 시간 기본(초) — 0 이면 수동(다음 판 버튼)
-REVEAL_DEFAULT = 5    # 카드 공개 대기 시간 기본(초) — 3 / 5 / 10
+REVEAL_DEFAULT = 10   # v1.9.6 — 카드 공개 대기 시간 기본(초) 10 (3 / 5 / 10)
 # v1.8.2 — 공개 카운트다운 중 '추가 베팅'으로 베팅 재개 (사람 + AI 모두 가능)
 AI_REOPEN_MAX = 2      # 한 판(핸드)당 AI 가 추가 베팅으로 재개하는 최대 횟수
 AI_REOPEN_BASE = 0.22  # AI 추가 베팅 기본 확률 (~20~25%, 상대 이마 카드가 약할수록↑)
@@ -109,12 +111,59 @@ def _result_secs(st):
 
 
 def _reveal_secs(st):
-    """쇼다운 전 카드 공개 대기 시간(초) — 3 / 5(기본) / 10."""
+    """쇼다운 전 카드 공개 대기 시간(초) — 3 / 5 / 10(기본)."""
     try:
         v = int(_cfg(st).get("revealSecs", REVEAL_DEFAULT))
     except Exception:
         v = REVEAL_DEFAULT
     return v if v in (3, 5, 10) else REVEAL_DEFAULT
+
+
+# ---------------- v1.9.6: 올인 기준 통일 (2·3·4인 활성 플레이어 기준) ----------------
+# 살아있는(폴드하지 않고 칩 > 0) 참여 플레이어 중 가장 적게 가진 사람의 '총 스택(남은 칩 + 이번 판에 건 베팅)'을
+# 올인 상한으로 삼는다. 예) 2인전 나 100 / 상대 30 → 내 [올인] 은 총 30 베팅(남은 70 은 내 칩에 안전하게 남음).
+# 칩이 0 이 된 올인 플레이어는 이 기준에서 빠지므로, 남은 사람끼리 사이드 팟이 생길 수 있다.
+
+def _stack_total(st, i):
+    return int(st["chips"][i]) + int(st["bets"][i])
+
+
+def _live_contestants(st):
+    """폴드·탈락하지 않았고 아직 칩이 남아 있는(칩 > 0) 플레이어."""
+    n = len(st["players"])
+    return [i for i in range(n) if not st["out"][i] and not st["folded"][i] and int(st["chips"][i]) > 0]
+
+
+def _cap_total(st, seat):
+    """이 좌석의 올인 상한(이번 판 최대 총 베팅액) — 나와 다른 활성 플레이어들의 총 스택 중 최솟값."""
+    if seat is None or seat < 0 or seat >= len(st["players"]):
+        return 0
+    mine = _stack_total(st, seat)
+    others = [_stack_total(st, i) for i in _live_contestants(st) if i != seat]
+    if not others:
+        return mine
+    return min(mine, min(others))
+
+
+def _max_add(st, seat):
+    """이번 행동에서 더 넣을 수 있는 최대 칩 = 올인 상한 − 이미 건 베팅 (남은 칩 이내)."""
+    if seat is None or seat < 0 or seat >= len(st["players"]):
+        return 0
+    cap = _cap_total(st, seat)
+    room = cap - int(st["bets"][seat])
+    return max(0, min(int(st["chips"][seat]), room))
+
+
+def _round_limit(st):
+    """5/7판이면 그 판 수, 끝까지(survival)면 0."""
+    rmode = _cfg(st).get("rounds", "survival")
+    if isinstance(rmode, bool):
+        return 0
+    try:
+        n = int(rmode)
+    except Exception:
+        n = 0
+    return n if n > 0 else 0
 
 
 def _make_deck(rng, with_joker=False):
@@ -385,13 +434,15 @@ def _finish_match(st, now):
 
 
 def _advance_hand(st, now, secs, rng):
-    """판이 끝난 뒤 다음 판 시작(또는 경기 종료)."""
+    """판이 끝난 뒤 다음 판 시작(또는 경기 종료).
+    v1.9.6 — 끝까지(survival)면 1명만 남을 때까지 계속, 5판/7판은 그 판 수 뒤 칩 최다 승리."""
     if st.get("phase") != "playing" or not st.get("hand_over"):
         return False
-    if st["hand_no"] >= int(_cfg(st).get("rounds", 5)):
+    if len(_active_seats(st)) <= 1:
         _finish_match(st, now)
         return True
-    if len(_active_seats(st)) <= 1:
+    limit = _round_limit(st)
+    if limit > 0 and st["hand_no"] >= limit:
         _finish_match(st, now)
         return True
     _start_hand(st, now, secs, rng)
@@ -465,6 +516,8 @@ def _reopen_ok(st, seat):
         return False
     if st["chips"][seat] <= 0:
         return False
+    if _max_add(st, seat) <= 0:
+        return False
     if st["raises"] >= MAX_RAISES:
         return False
     if not _has_other_actable(st, seat):
@@ -477,23 +530,27 @@ def _do_reopen(st, seat, inc, now, secs, rng, allin=False):
     상대 acted/acts 리셋 뒤 상대 차례로 정상 베팅 라운드 재개."""
     p = st["players"][seat]
     ante = int(_cfg(st).get("ante", 10))
+    cap_add = _max_add(st, seat)   # v1.9.6 — 올인 상한(가장 적은 활성 스택)까지
     if allin:
-        inc = int(st["chips"][seat])
+        inc = cap_add
     try:
         inc = int(inc)
     except Exception:
         inc = 0
     if inc <= 0:
         return False, "추가 베팅 금액이 올바르지 않습니다"
-    inc = min(inc, int(st["chips"][seat]))
+    if cap_add <= 0:
+        return False, "올인 상한에 도달해 추가 베팅할 수 없어요"
+    inc = min(inc, cap_add)
+    at_cap = inc >= cap_add
     st["reveal_cd"] = None
     st["ai_reopen_at"] = 0.0
     pay = _pay(st, seat, inc)
     new_bet = int(st["bets"][seat])
     raise_by = new_bet - int(st["currentBet"])
     st["currentBet"] = new_bet
-    was_allin = bool(st["allin"][seat])
-    if was_allin:
+    real_allin = bool(st["allin"][seat])
+    if real_allin:
         st["lastRaise"] = max(int(st["lastRaise"]), ante)
     else:
         st["lastRaise"] = max(raise_by, ante)
@@ -503,9 +560,9 @@ def _do_reopen(st, seat, inc, now, secs, rng, allin=False):
             st["acted"][i] = False
             st["acts"][i] = None   # 이전 콜·체크 말풍선은 무효 — 새 응답을 기다린다
     st["acted"][seat] = True
-    kind = "allin" if was_allin else "add"
+    kind = "allin" if at_cap else "add"
     _record_act(st, seat, kind, put=pay, inc=raise_by, bet=new_bet)
-    fx(st, "add", seat=seat, amount=new_bet, inc=raise_by, put=pay, allin=was_allin)
+    fx(st, "add", seat=seat, amount=new_bet, inc=raise_by, put=pay, allin=at_cap)
     log(st, f"{p['name']} 추가 베팅 +{raise_by} → {new_bet}칩 (공개 취소)")
     _after_action(st, seat, now, secs, rng)
     return True, None
@@ -522,7 +579,7 @@ def _reopen_action(st, seat, data, t, now, secs, rng):
     if not _has_other_actable(st, seat):
         return False, "상대가 올인이라 추가 베팅할 수 없어요"
     if t == "allin":
-        inc = int(st["chips"][seat])
+        inc = _max_add(st, seat)   # v1.9.6 — 올인 상한까지
     else:
         d = data if isinstance(data, dict) else {}
         try:
@@ -667,6 +724,11 @@ def action(st, seat, data, now, secs, rng):
             return False, "이번 판 레이즈 한도에 도달했습니다 — 콜 또는 폴드하세요"
         if st["chips"][seat] <= to_call:
             return False, "남은 칩이 없어 레이즈할 수 없습니다 — 올인 콜 또는 폴드"
+        # v1.9.6 — 올인 상한: 나와 살아있는(폴드 X · 칩 > 0) 플레이어 중 가장 적은 총 스택
+        max_add = _max_add(st, seat)
+        max_by = max(0, max_add - to_call)
+        if max_by <= 0:
+            return False, "올인 상한에 도달했습니다 — 콜 또는 폴드하세요"
         try:
             by = int(data.get("by") or data.get("amount") or 0)
         except Exception:
@@ -674,31 +736,34 @@ def action(st, seat, data, now, secs, rng):
         min_by = max(st["lastRaise"], ante)
         if by <= 0:
             by = min_by
-        if by < min_by:
+        if by > max_by:
+            by = max_by   # 상한을 넘는 요청은 상한(올인)으로 맞춘다
+        if by < min_by and by < max_by:
             return False, f"레이즈는 최소 {min_by}칩 이상이어야 합니다"
-        # 콜 금액 + by 만큼 내되, 가진 칩을 넘으면 올인
+        # 콜 금액 + by 만큼 내되, 올인 상한(또는 남은 칩)을 넘지 않는다
         total_put = to_call + by
-        was_allin = False
-        if total_put >= st["chips"][seat]:
-            total_put = st["chips"][seat]
-            was_allin = True
-            if total_put <= to_call:
-                return False, "레이즈할 칩이 부족합니다"
+        if total_put > max_add:
+            total_put = max_add
+            by = max(0, total_put - to_call)
+        if total_put <= to_call:
+            return False, "레이즈할 칩이 부족합니다"
+        at_cap = total_put >= max_add
         pay = _pay(st, seat, total_put)
         new_bet = st["bets"][seat]
         if new_bet > st["currentBet"]:
             raise_by = new_bet - st["currentBet"]
             st["currentBet"] = new_bet
-            st["lastRaise"] = max(raise_by, ante) if not was_allin else max(st["lastRaise"], ante)
+            real_allin = bool(st["allin"][seat])
+            st["lastRaise"] = max(raise_by, ante) if not real_allin else max(st["lastRaise"], ante)
             st["raises"] += 1
             for i in range(len(st["players"])):
                 if i != seat and _can_act(st, i):
                     st["acted"][i] = False
                     st["acts"][i] = None   # 레이즈 전의 예전 체크·콜 말풍선은 이제 무효 — 새 응답을 기다린다
             st["acted"][seat] = True
-            _record_act(st, seat, "allin" if st["allin"][seat] else "raise", put=pay, inc=raise_by, bet=new_bet)
-            fx(st, "raise", seat=seat, amount=new_bet, inc=raise_by, put=pay, allin=bool(st["allin"][seat]))
-            log(st, f"{p['name']} " + (f"올인 +{new_bet}칩!" if st["allin"][seat] else f"레이즈 +{raise_by} → {new_bet}칩"))
+            _record_act(st, seat, "allin" if at_cap else "raise", put=pay, inc=raise_by, bet=new_bet)
+            fx(st, "raise", seat=seat, amount=new_bet, inc=raise_by, put=pay, allin=at_cap)
+            log(st, f"{p['name']} " + (f"올인 +{new_bet}칩!" if at_cap else f"레이즈 +{raise_by} → {new_bet}칩"))
         else:
             # 올인 금액이 현재 베팅을 넘지 못하면 그냥 콜 처리
             st["acted"][seat] = True
@@ -725,7 +790,7 @@ def bot_move(st, seat, now, secs, rng):
     ante = int(_cfg(st).get("ante", 10))
     pot = max(1, st["pot"])
     pot_odds = to_call / float(pot + to_call) if to_call > 0 else 0.0
-    can_raise = st["raises"] < MAX_RAISES and st["chips"][seat] > to_call
+    can_raise = st["raises"] < MAX_RAISES and st["chips"][seat] > to_call and _max_add(st, seat) > to_call
     min_by = max(st["lastRaise"], ante)
 
     if bot_mistake(st, rng, 0.05) and to_call > 0:
@@ -834,7 +899,11 @@ def view(st, seat):
     v["minRaise"] = max(st["lastRaise"], ante)
     v["ante"] = ante
     v["handNo"] = st["hand_no"]
-    v["rounds"] = int(_cfg(st).get("rounds", 5))
+    # v1.9.6 — 끝까지(survival)면 rounds=0 · survival=True · 헤더 표기 '1R' / 5·7판은 '1/5' '1/7'
+    _rlim = _round_limit(st)
+    v["rounds"] = _rlim
+    v["survival"] = _rlim <= 0
+    v["roundLabel"] = (f"{st['hand_no']}R" if _rlim <= 0 else f"{st['hand_no']}/{_rlim}")
     v["dealer"] = st["dealer"]
     v["handOver"] = bool(st["hand_over"])
     v["reveal"] = bool(st["reveal"])
@@ -860,17 +929,28 @@ def view(st, seat):
     my_card = None
     my_to_call = 0
     my_can_raise = False
+    my_cap_add = 0
+    my_cap_total = 0
     if seat is not None and 0 <= seat < len(st["players"]):
         my_card = st["cards"][seat] if reveal else None
         my_to_call = max(0, st["currentBet"] - st["bets"][seat])
+        # v1.9.6 — 프론트 [올인]·[-10/+10] 최대값도 백엔드와 같은 올인 상한으로 계산한다
+        my_cap_add = _max_add(st, seat)
+        my_cap_total = _cap_total(st, seat)
         my_can_raise = (
             st["phase"] == "playing" and not st["hand_over"] and st.get("turn") == seat
             and not st["out"][seat] and not st["folded"][seat] and not st["allin"][seat]
             and st["raises"] < MAX_RAISES and st["chips"][seat] > my_to_call
+            and my_cap_add > my_to_call
         )
     v["myCard"] = my_card
     v["toCall"] = my_to_call
     v["canRaise"] = my_can_raise
+    # v1.9.6 — 올인 상한 파생값: maxRaiseBy = 레이즈로 더 올릴 수 있는 최대(콜 위 추가분), reopenMax = 공개 중 추가 베팅 최대
+    v["allinCap"] = int(my_cap_total)
+    v["myStack"] = int(_stack_total(st, seat)) if (seat is not None and 0 <= seat < len(st["players"])) else 0
+    v["maxRaiseBy"] = int(max(0, my_cap_add - my_to_call))
+    v["reopenMax"] = int(my_cap_add)
     if seat is not None and 0 <= seat < len(st["players"]):
         v["myBet"] = int(st["bets"][seat])
         v["myChips"] = int(st["chips"][seat])

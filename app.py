@@ -38,7 +38,7 @@ import game_spot_diff  # noqa: E402
 import game_ox_quiz  # noqa: E402
 import game_reaction  # noqa: E402
 
-APP_VERSION = "1.9.5"
+APP_VERSION = "1.9.6"
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 DATA_DIR = os.environ.get("DATA_DIR", BASE_DIR)
 DB_PATH = os.path.join(DATA_DIR, "neon_board.db")
@@ -104,6 +104,9 @@ CODE_CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
 # v1.9.4 — 온라인 접속 감지 · 온라인 초대
 PRESENCE_TTL = 50.0        # 최근 50초 안에 접속(heartbeat/poll)한 사람만 온라인
 INVITE_TTL = 120.0         # 초대 유효 시간 2분
+# v1.9.6 — 방 안 연결 끊김 감지 · 자동 정리
+DISCONNECT_BADGE_SECS = 10.0   # 10초 넘게 응답이 없거나 away 신호가 오면 '연결 끊김' 배지
+DISCONNECT_KICK_SECS = 30.0    # 유예 30초를 넘기면 자동 퇴장 · 2인전은 '연결 끊김으로 승리'
 PRESENCE_COLORS = ["#C2703D", "#3E7CB1", "#7C5CBF", "#2F8F6B"]
 
 
@@ -245,6 +248,8 @@ def init_db():
             joined REAL NOT NULL DEFAULT 0,
             rematch INTEGER NOT NULL DEFAULT 0,
             seen REAL NOT NULL DEFAULT 0,
+            away INTEGER NOT NULL DEFAULT 0,
+            away_at REAL NOT NULL DEFAULT 0,
             left INTEGER NOT NULL DEFAULT 0,
             in_waiting INTEGER NOT NULL DEFAULT 0,
             PRIMARY KEY (code, pid)
@@ -282,6 +287,16 @@ def init_db():
     if "in_waiting" not in pcols:
         try:
             conn.execute("ALTER TABLE room_players ADD COLUMN in_waiting INTEGER NOT NULL DEFAULT 0")
+        except Exception:
+            pass
+    if "away" not in pcols:
+        try:
+            conn.execute("ALTER TABLE room_players ADD COLUMN away INTEGER NOT NULL DEFAULT 0")
+        except Exception:
+            pass
+    if "away_at" not in pcols:
+        try:
+            conn.execute("ALTER TABLE room_players ADD COLUMN away_at REAL NOT NULL DEFAULT 0")
         except Exception:
             pass
     conn.close()
@@ -678,6 +693,8 @@ def _force_finish(conn, code, st, winner, now, reason, by_seat=None, by_name=Non
         st["over_label"] = "%s님이 포기했습니다!" % (by_name or "상대")
     elif reason == "opponent_left":
         st["over_label"] = "%s님이 나갔어요 · 게임 종료" % (left_name or "상대")
+    elif reason == "disconnected":
+        st["over_label"] = "연결 끊김으로 승리!"
     gc.fx(st, "win", seat=winner)
     gc.log(st, st.get("over_label") or "게임 종료")
     _award(conn, st)
@@ -685,6 +702,89 @@ def _force_finish(conn, code, st, winner, now, reason, by_seat=None, by_name=Non
         "UPDATE rooms SET status='over', state=?, updated=?, rev=rev+1 WHERE code=?",
         (json.dumps(st, separators=(",", ":"), ensure_ascii=False), now, code),
     )
+
+
+# ---------------------------------------------------------------- v1.9.6: 연결 끊김 · 자동 정리 · 재접속 복귀
+
+def _player_alive_at(p):
+    return max(float(p["seen"] or 0), float(p["away_at"] or 0))
+
+
+def _player_connected(p, now):
+    """대기방·게임 화면의 '연결됨' 여부 — away 신호가 있거나 10초 넘게 응답이 없으면 False."""
+    if p["bot"]:
+        return True
+    if p["away"]:
+        return False
+    return (now - float(p["seen"] or 0)) < DISCONNECT_BADGE_SECS
+
+
+def _player_expired(p, now):
+    """유예(30초)를 넘겨 자동 정리 대상이 된 사람인지 (봇 · 이미 나감 · 대기방 대기 제외)."""
+    if p["bot"] or p["left"] or p["in_waiting"]:
+        return False
+    return (now - _player_alive_at(p)) >= DISCONNECT_KICK_SECS
+
+
+def _maintain_room(conn, code, now):
+    """유령 유저 정리 — 대기방 자동 퇴장·방장 승계·빈 방 정리, 게임 중 2인전 연결 끊김 승리, 3~4인전 계속 진행."""
+    r = conn.execute("SELECT * FROM rooms WHERE code=?", (code,)).fetchone()
+    if r is None:
+        return False
+    expired = [p for p in _players(conn, code) if _player_expired(p, now)]
+    if not expired:
+        return False
+    if r["status"] == "waiting":
+        for p in expired:
+            conn.execute("DELETE FROM room_players WHERE code=? AND pid=?", (code, p["pid"]))
+        rest = _players(conn, code)
+        humans = [p for p in rest if not p["bot"]]
+        if not humans:
+            # 사람이 아무도 안 남은 빈 방은 정리한다
+            conn.execute("DELETE FROM room_players WHERE code=?", (code,))
+            conn.execute("DELETE FROM rooms WHERE code=?", (code,))
+            return True
+        if not any(p["pid"] == r["host"] for p in rest):
+            # 방장이 끊겨 나가면 남은 사람 중 다음 사람에게 방장 자동 승계
+            conn.execute("UPDATE rooms SET host=? WHERE code=?", (humans[0]["pid"], code))
+        _reindex(conn, code)
+        conn.execute("UPDATE rooms SET updated=?, rev=rev+1 WHERE code=?", (now, code))
+        return True
+    if r["status"] == "playing":
+        try:
+            st = json.loads(r["state"]) if r["state"] else {}
+        except Exception:
+            st = {}
+        if st.get("phase") != "playing":
+            for p in expired:
+                conn.execute("DELETE FROM room_players WHERE code=? AND pid=?", (code, p["pid"]))
+            return True
+        seats = []
+        for p in expired:
+            seats.append(gc.seat_of(st, p["pid"]))
+            conn.execute("UPDATE room_players SET left=1, in_waiting=0, rematch=1 WHERE code=? AND pid=?", (code, p["pid"]))
+            if r["host"] == p["pid"]:
+                others = [q for q in _players(conn, code) if q["pid"] != p["pid"] and not q["bot"] and not q["left"]]
+                if not others:
+                    others = [q for q in _players(conn, code) if q["pid"] != p["pid"] and not q["left"]]
+                if others:
+                    conn.execute("UPDATE rooms SET host=? WHERE code=?", (others[0]["pid"], code))
+        remaining = _remaining_seats(conn, code, st)
+        if len(remaining) <= 1:
+            # 2인전(또는 3~4인전에서 한 명만 남았을 때) — 연결 끊김으로 승리 처리 (무한 대기 방지)
+            winner = remaining[0] if remaining else None
+            p0 = expired[0]
+            _force_finish(conn, code, st, winner, now, "disconnected",
+                          left_seat=seats[0] if seats else None, left_name=p0["name"])
+        else:
+            # 3~4인전 — 남은 2명 이상 계속 진행 (끊긴 자리는 AI 대행)
+            auto = st.setdefault("auto", [])
+            for seat in seats:
+                if seat is not None and seat not in auto:
+                    auto.append(seat)
+            _save_state(conn, code, st, now)
+        return True
+    return False
 
 
 def _build_room_response(conn, code, uid, now=None):
@@ -740,6 +840,8 @@ def _build_room_response(conn, code, uid, now=None):
                 "name": p["name"],
                 "bot": bool(p["bot"]),
                 "online": bool(p["bot"]) or (now - (p["seen"] or 0) < 12),
+                "connected": _player_connected(p, now),
+                "away": bool(p["away"]),
                 "rematch": bool(p["rematch"]),
                 "left": bool(p["left"]),
                 "inWaiting": bool(p["in_waiting"]),
@@ -1099,7 +1201,7 @@ def api_invite_accept(inv_id):
         )
         conn.execute("UPDATE rooms SET updated=?, rev=rev+1 WHERE code=?", (now, code))
     else:
-        conn.execute("UPDATE room_players SET seen=?, left=0, in_waiting=0 WHERE code=? AND pid=?", (now, code, uid))
+        conn.execute("UPDATE room_players SET seen=?, away=0, away_at=0, left=0, in_waiting=0 WHERE code=? AND pid=?", (now, code, uid))
         if r["status"] == "playing":
             st = json.loads(r["state"]) if r["state"] else {}
             seat = gc.seat_of(st, uid)
@@ -1286,7 +1388,7 @@ def api_room_join(code):
         conn.execute("UPDATE rooms SET updated=?, rev=rev+1 WHERE code=?", (now, code))
     else:
         # 다시 들어온 플레이어는 '나감' 표시를 지우고(auto-pilot 이었다면) 조종권을 되찾는다
-        conn.execute("UPDATE room_players SET seen=?, left=0, in_waiting=0 WHERE code=? AND pid=?", (now, code, uid))
+        conn.execute("UPDATE room_players SET seen=?, away=0, away_at=0, left=0, in_waiting=0 WHERE code=? AND pid=?", (now, code, uid))
         if r["status"] == "playing":
             st = json.loads(r["state"])
             seat = gc.seat_of(st, uid)
@@ -1301,6 +1403,28 @@ def api_room_join(code):
     return jsonify(resp)
 
 
+@app.post("/api/room/<code>/away")
+def api_room_away(code):
+    """v1.9.6 — 탭 닫기 · 앱 숨김(pagehide/visibilitychange) 순간 sendBeacon 으로 보내는 이탈 신호.
+    seen 은 그대로 두고 away=1, away_at 만 찍는다 — 돌아와서 폴링하면 즉시 정상 복귀한다."""
+    uid, role, guest = ident()
+    now = time.time()
+    code = code.upper()
+    conn = db()
+    try:
+        conn.execute("BEGIN IMMEDIATE")
+        r = conn.execute("SELECT code FROM rooms WHERE code=?", (code,)).fetchone()
+        if r is not None:
+            conn.execute(
+                "UPDATE room_players SET away=1, away_at=? WHERE code=? AND pid=? AND bot=0 AND left=0",
+                (now, code, uid),
+            )
+        conn.commit()
+    finally:
+        conn.close()
+    return jsonify({"ok": True, "away": True, "serverNow": now})
+
+
 @app.get("/api/room/<code>")
 def api_room_get(code):
     uid, role, guest = ident()
@@ -1313,12 +1437,43 @@ def api_room_get(code):
         conn.rollback()
         conn.close()
         return err("방을 찾을 수 없습니다", 404)
+    # v1.9.6 — 로비 '돌아가기 배너' 확인용 peek: seen/away/게임 상태를 전혀 건드리지 않고 방 존재만 알려 준다
+    if request.args.get("peek"):
+        mine = conn.execute("SELECT seat, left, in_waiting FROM room_players WHERE code=? AND pid=?", (code, uid)).fetchone()
+        in_room = mine is not None and not mine["left"]
+        pl = _players(conn, code)
+        mod = GAME_MODS[r["game"]]
+        resp = {
+            "ok": True, "peek": True, "code": r["code"], "game": r["game"], "status": r["status"],
+            "you": {
+                "inRoom": in_room,
+                "seat": mine["seat"] if in_room else None,
+                "host": r["host"] == uid,
+                "inWaiting": bool(mine["in_waiting"]) if in_room else False,
+            },
+            "count": len(pl),
+            "minPlayers": mod.MIN_PLAYERS, "maxPlayers": mod.MAX_PLAYERS,
+            "serverNow": now,
+        }
+        conn.rollback()
+        conn.close()
+        return jsonify(resp)
     # 이미 나간 플레이어(게임 중 자리 비우기)의 뒤늦은 폴링 — 방으로 되돌리지 않는다
     gone = conn.execute("SELECT left, in_waiting FROM room_players WHERE code=? AND pid=?", (code, uid)).fetchone()
     if r["status"] in ("playing", "over") and gone is not None and gone["left"]:
         conn.rollback()
         conn.close()
         return jsonify({"ok": False, "left": True, "error": "방에서 나갔습니다"})
+    # v1.9.6 — 이 요청을 보낸 사람은 살아 있음으로 먼저 찍고(즉시 정상 복귀), 그다음 유령 유저를 정리한다
+    conn.execute("UPDATE room_players SET seen=?, away=0, away_at=0 WHERE code=? AND pid=?", (now, code, uid))
+    _maintain_room(conn, code, now)
+    r = conn.execute("SELECT * FROM rooms WHERE code=?", (code,)).fetchone()
+    if r is None:
+        # 유령 정리로 빈 방이 삭제된 경우 — 삭제를 확정(commit)하고 404
+        conn.commit()
+        conn.close()
+        return err("방을 찾을 수 없습니다", 404)
+    gone = conn.execute("SELECT left, in_waiting FROM room_players WHERE code=? AND pid=?", (code, uid)).fetchone()
     in_waiting = bool(gone is not None and gone["in_waiting"])
     if r["status"] in ("playing", "over") and r["state"]:
         try:
@@ -1400,7 +1555,7 @@ def api_room_action(code):
     _save_state(conn, code, state, now)
     if state.get("phase") == "over":
         conn.execute("UPDATE rooms SET status='over' WHERE code=?", (code,))
-    conn.execute("UPDATE room_players SET seen=? WHERE code=? AND pid=?", (now, code, uid))
+    conn.execute("UPDATE room_players SET seen=?, away=0, away_at=0 WHERE code=? AND pid=?", (now, code, uid))
     resp = _build_room_response(conn, code, uid, now)
     conn.commit()
     conn.close()
@@ -1794,6 +1949,7 @@ def api_room_back_to_waiting(code):
         conn.rollback()
         conn.close()
         return err("플레이어가 아닙니다")
+    conn.execute("UPDATE room_players SET seen=?, away=0, away_at=0 WHERE code=? AND pid=?", (now, code, uid))
     if r["status"] == "playing":
         st = json.loads(r["state"]) if r["state"] else {}
         pls = st.get("players") or []

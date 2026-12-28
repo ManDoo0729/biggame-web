@@ -9,7 +9,7 @@
   'use strict';
   var NB = (window.NB = window.NB || {});
 
-  NB.APP_VERSION = '1.9.5';
+  NB.APP_VERSION = '1.9.6';
 
   var NB_TEXT = {
     common: {
@@ -57,7 +57,15 @@
       sheetInvite: '친구와 방 만들기',
       sheetSolo: 'AI 대전',
       ruleView: '규칙 보기',
-      timerLabel: '턴 제한'
+      timerLabel: '턴 제한',
+      /* v1.9.6 — 재접속 복귀 배너 */
+      rejoinWaitingPrefix: '방 ',
+      rejoinWaitingSuffix: ' · 대기방으로 돌아가기',
+      rejoinPlaying: '진행 중인 게임 이어하기',
+      rejoinLeave: '나가기',
+      rejoinLeaveAria: '이 방에서 나가기',
+      rejoinWaitingSub: '대기방에 아직 있어요',
+      rejoinPlayingSub: '하던 판이 이어지고 있어요'
     },
     room: {
       tabs: { invite: '🎚 AI 난이도 · 봇', settings: '⏱ 설정 · 타이머', rules: '📖 게임 룰' },
@@ -182,7 +190,12 @@
       seatInWaiting: '대기방',
       changeGame: '🎮 게임 바꾸기',
       changeGameTitle: '게임 바꾸기',
-      changeGameHostOnly: '방장만 게임을 바꿀 수 있어요'
+      changeGameHostOnly: '방장만 게임을 바꿀 수 있어요',
+      /* v1.9.6 — 연결 끊김 배지 · 자동 정리 */
+      disconnected: '⚠️ 연결 끊김',
+      disconnectWinTitle: '연결 끊김으로 승리!',
+      disconnectLoseTitle: '연결이 끊겨 게임이 종료됐어요',
+      disconnectSuffix: '님 연결 끊김'
     },
     halli: {
       flip: '카드 뒤집기',
@@ -261,7 +274,7 @@
       raiseAria: '레이즈 — 추가 베팅 금액 고르기',
       callAllin: '올인 콜',
       allin: '올인',
-      allinAria: '올인 — 남은 칩 전부 베팅',
+      allinAria: '올인 — 올인 상한까지 베팅',
       allinBet: '올인 베팅',
       confirmBetPrefix: '',
       betSuffix: ' 베팅',
@@ -323,6 +336,7 @@
       colorJoker: '컬러 조커',
       monoJoker: '흑백 조커',
       suitPickTitle: '7 — 바꿀 무늬 선택',
+      jokerSuitPickTitle: '조커 — 바꿀 무늬 선택',
       errSuitRank: '문양·숫자 안 맞음',
       errSameNum: '같은 숫자만!',
       errAttackOnly: '공격 카드만!',
@@ -382,6 +396,15 @@
       emptyMine: '내 타일 자리',
       notTurn: '내 차례가 아니에요'
     }
+    ,
+    theme: {
+      title: '테마',
+      bear: '곰 테마',
+      kitty: '고양이 테마',
+      toKitty: '고양이 테마로 바꾸기',
+      toBear: '곰 테마로 바꾸기',
+      toggleAria: '테마 바꾸기 (곰 · 고양이)'
+    }
   };
   NB.TEXT = NB_TEXT;
   /* 점 표기로 안전하게 읽기: NB.t('halli.flip') — 없으면 fallback */
@@ -396,6 +419,19 @@
 
   /* ---------------- 업데이트 공지 게시판 (패치노트) ---------------- */
   var CHANGELOG = [
+    {
+      version: "1.9.6", date: "2026.12.29", title: "《빅게임》 연결 끊김·복귀 · 고양이 테마 · 규칙 개선",
+      items: [
+        "🐱🐻 원터치 고양이 테마 전환",
+        "🃏 원카드 조커도 무늬 선택",
+        "🎲 인디언 포커 끝까지·5판·7판",
+        "⏱ 카드 공개 대기 기본 10초",
+        "💰 올인은 가장 적은 칩 기준",
+        "⚠️ 연결 끊김 배지·자동 정리",
+        "🔙 로비에서 방으로 원탭 복귀",
+        "🤖 AI 조커 문양 자동 선택",
+      ],
+    },
     {
       version: "1.9.5", date: "2026.12.29", title: "《빅게임》 신규 《흑과 백》 추가",
       items: [

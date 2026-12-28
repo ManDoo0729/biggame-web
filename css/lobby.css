@@ -790,3 +790,65 @@ html[data-mood="night"] .room-privacy-badge.on { background: linear-gradient(180
 html[data-mood="night"] .invite-toast { background: linear-gradient(180deg, #4A4568, #35324C); border-color: #6A5C86; color: #F6EAD6; box-shadow: 0 4px 0 #232036, 0 12px 22px rgba(0,0,0,.4); }
 html[data-mood="night"] .invite-toast-sub { color: #C9BFD8; }
 html[data-mood="night"] .invite-toast-art { background: rgba(255,255,255,.1); border-color: rgba(255,255,255,.16); }
+
+/* ============================================================
+   v1.9.6 — 🐻|🐱 테마 토글 · 재접속 복귀 배너 · 연결 끊김 배지
+   ============================================================ */
+#screen-lobby .bg-top { padding-left: 14px; padding-right: 14px; gap: 6px; }
+#screen-lobby .bg-top-right { gap: 6px; }
+#screen-lobby #btn-theme {
+  position: relative; flex: none; width: auto; min-width: 54px; height: 36px; margin-top: 4px; padding: 0 3px;
+  display: inline-flex; flex-wrap: nowrap; align-items: center; justify-content: center; gap: 1px;
+  border-radius: 999px; border: 1.5px solid var(--bgpill-bd);
+  background: linear-gradient(180deg, var(--bgpill1), var(--bgpill2));
+  box-shadow: 0 2px 0 var(--bgpill-sh), 0 4px 8px rgba(130, 90, 45, .16), inset 0 1px 0 rgba(255, 255, 255, .85);
+  filter: none; transition: transform .12s ease;
+}
+#screen-lobby #btn-theme:active { transform: scale(.94); }
+#screen-lobby #btn-theme .tt-opt {
+  flex: none; display: inline-grid; place-items: center; width: 19px; height: 24px; border-radius: 999px;
+  font-size: 14px; line-height: 1; opacity: .42;
+  transition: opacity .15s ease, transform .15s ease, background .15s ease;
+}
+#screen-lobby #btn-theme .tt-opt.on { opacity: 1; background: #FFFFFF; box-shadow: 0 1px 2px rgba(120, 80, 40, .28); transform: scale(1.05); }
+#screen-lobby #btn-theme .tt-sep { flex: none; font-style: normal; font-size: 10px; font-weight: 700; line-height: 1; color: var(--muted); opacity: .55; }
+@media (max-width: 380px) {
+  #screen-lobby .bg-top { padding-left: 11px; padding-right: 11px; }
+  #screen-lobby .bg-top-right { gap: 4px; }
+  #screen-lobby #btn-theme { min-width: 50px; padding: 0 2px; }
+  #screen-lobby #btn-theme .tt-opt { width: 18px; font-size: 13px; }
+}
+
+/* 중간 재접속 복귀 배너 (로비 상단) */
+.lobby-rejoin {
+  position: relative; z-index: 4; flex: 0 0 auto;
+  display: flex; align-items: center; gap: 7px;
+  width: min(100% - 28px, 420px); margin: 8px auto 0; padding: 7px 7px 7px 8px;
+  border-radius: 18px; border: 2px solid #6FC08F;
+  background: linear-gradient(180deg, #F3FFF7, #DCF5E5);
+  box-shadow: 0 3px 0 #4FA673, 0 8px 16px rgba(40, 100, 60, .18);
+}
+.lobby-rejoin-main {
+  flex: 1 1 auto; min-width: 0; min-height: 46px; padding: 5px 12px;
+  display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: 1px;
+  border-radius: 13px; border: 0; background: linear-gradient(180deg, #3AAE73, #2C8E5C);
+  box-shadow: 0 2px 0 #1D6A43, inset 0 1px 0 rgba(255, 255, 255, .35);
+  white-space: normal; text-align: left;
+}
+.lobby-rejoin-main .lr-main-txt { font-family: var(--font-head); font-weight: 800; font-size: 13.5px; line-height: 1.25; color: #FFFFFF; letter-spacing: -.2px; }
+.lobby-rejoin-main .lr-sub-txt { font-size: 10.5px; font-weight: 700; line-height: 1.3; color: #D7F5E4; }
+.lobby-rejoin-leave { flex: none; min-height: 44px; padding: 0 11px; border-radius: 12px; font-size: 12.5px; font-weight: 700; white-space: nowrap; }
+
+/* 대기방 · 게임 참가자 줄: ⚠️ 연결 끊김 배지 */
+#screen-room .room-seat .seat-dc-badge {
+  position: absolute; top: -8px; left: 50%; transform: translateX(-50%); z-index: 7;
+  display: inline-flex; align-items: center; white-space: nowrap;
+  padding: 1px 7px; border-radius: 999px; border: 1.5px solid #D9534F;
+  background: linear-gradient(180deg, #FFE9E7, #FFD2CE); color: #8E2320;
+  font-family: var(--font-head); font-weight: 800; font-size: 8.5px; line-height: 1.55;
+  box-shadow: 0 2px 0 rgba(150, 45, 40, .28);
+}
+#screen-room .room-seat.disconnected .seat-toy { filter: grayscale(.55) opacity(.72); }
+#screen-room .room-seat .tagchip.off-dc { background: #FFE4E1; border-color: #E39A95; color: #8E2320; }
+.pchip.dc { border-color: #E39A95; background: #FFF0EE; }
+.pchip .pchip-dc { color: #A3322D; font-size: 10px; font-weight: 800; letter-spacing: -.2px; }
