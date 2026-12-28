@@ -1276,7 +1276,7 @@ def api_rooms_list():
     out = []
     for r in rows:
         pl = _players(conn, r["code"])
-        humans = [p for p in pl if not p["bot"] and not p.get("left")]
+        humans = [p for p in pl if not p["bot"] and not p["left"]]
         if not humans:
             continue  # 사람 없이 봇만 남은 방은 공개 목록에서 뺀다
         mod = GAME_MODS[r["game"]]
