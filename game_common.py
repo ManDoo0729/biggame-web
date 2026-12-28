@@ -102,6 +102,12 @@ def base_view(state, seat):
         "auto": state.get("auto", []),
         "settings": state.get("settings", {}),
         "botLevel": state.get("bot_level", "normal"),
+        # v1.9.3 — 게임이 끝난 이유(opponent_left · forfeit) / 나간·포기한 사람 표시
+        "reason": state.get("reason"),
+        "forfeitBy": state.get("forfeit_by"),
+        "forfeitName": state.get("forfeit_name"),
+        "leftSeat": state.get("left_seat"),
+        "leftName": state.get("left_name"),
     }
 
 

@@ -86,6 +86,54 @@
   }
   function has(setObj, v) { return !!setObj[v]; }
 
+  /* ---------- v1.9.3 — 1인칭 뷰 회전: 내 진영(출발선)이 항상 화면 아래, 목표선이 위로 ----------
+     rot: 0 = 그대로 · 180 = 위아래·좌우 반전 · 270 = 반시계 90°(좌→하) · 90 = 시계 90°(우→하) */
+  function quorRotOf(view, me) {
+    if (me === null || me === undefined || !view || !view.players || !view.players[me]) return 0;
+    var g = view.players[me].goal;
+    if (g === 'row8') return 180;
+    if (g === 'col8') return 270;
+    if (g === 'col0') return 90;
+    return 0;
+  }
+  /* 서버 칸(0..8) → 화면 칸 */
+  function rotCell(rot, r, c) {
+    if (rot === 180) return [8 - r, 8 - c];
+    if (rot === 270) return [8 - c, r];
+    if (rot === 90) return [c, 8 - r];
+    return [r, c];
+  }
+  /* 화면 칸 → 서버 칸 (rotCell 의 역변환) */
+  function invCell(rot, vr, vc) {
+    if (rot === 180) return [8 - vr, 8 - vc];
+    if (rot === 270) return [vc, 8 - vr];
+    if (rot === 90) return [8 - vc, vr];
+    return [vr, vc];
+  }
+  /* 서버 벽 슬롯(0..7 모서리) → 화면 벽 { o, r, c } — 90°/270° 회전에서는 가로↔세로가 바뀐다 */
+  function rotWall(rot, o, r, c) {
+    if (rot === 180) return { o: o, r: 7 - r, c: 7 - c };
+    if (rot === 270) return { o: o === 'h' ? 'v' : 'h', r: 7 - c, c: r };
+    if (rot === 90) return { o: o === 'h' ? 'v' : 'h', r: c, c: 7 - r };
+    return { o: o, r: r, c: c };
+  }
+  /* 화면 벽 슬롯 → 서버 벽 슬롯 = 반대 방향 회전 */
+  function invRotWall(rot, o, r, c) { return rotWall((360 - rot) % 360, o, r, c); }
+  /* 화면 교차점 슬롯(0..7) → 서버 벽 슬롯 (H·V 가 같은 중심을 쓰므로 방향 무관) */
+  function invSlot(rot, vh, vw) {
+    if (rot === 180) return [7 - vh, 7 - vw];
+    if (rot === 270) return [vw, 7 - vh];
+    if (rot === 90) return [7 - vw, vh];
+    return [vh, vw];
+  }
+  /* 서버 목표선(goal) → 화면 기준 목표선 */
+  function rotGoal(rot, goal) {
+    if (rot === 180) return { row0: 'row8', row8: 'row0', col0: 'col8', col8: 'col0' }[goal] || goal;
+    if (rot === 270) return { row0: 'row8', row8: 'row0', col0: 'col0', col8: 'col8' }[goal] || goal;
+    if (rot === 90) return { row0: 'col8', row8: 'col0', col0: 'row0', col8: 'row8' }[goal] || goal;
+    return goal;
+  }
+
   /* 벽을 놓을 수 없는 이유 — null 이면 합법. 서버 game_quoridor.wall_legal 과 완전히 같은 규칙
      (범위 · 겹침 · 십자 교차 · 어떤 플레이어의 길도 완전히 막을 수 없음). */
   function wallLegalWhy(view, o, r, c) {
@@ -282,6 +330,7 @@
 
   function buildSvg(view, ctx, ui, mePos) {
     var me = ctx.me;
+    var rot = quorRotOf(view, me);
     var myTurn = view.turn === me && view.phase === 'playing';
     var meP = me !== null && me !== undefined ? view.players[me] : null;
     var W = WOOD[NB.mood] || WOOD.day;
@@ -318,35 +367,39 @@
     }
 
     /* 골 라인 (플레이어 색 나무 트림) */
-    view.players.forEach(function (p, i) { s.push(goalBand(p.goal, i)); });
+    view.players.forEach(function (p, i) { s.push(goalBand(rotGoal(rot, p.goal), i)); });
 
     /* 직전 이동 표시: 부드러운 발자국 점선 (글 없음) */
     if (ui.lastMove) {
       var lm = ui.lastMove;
+      var lf = rotCell(rot, lm.fr, lm.fc), lt = rotCell(rot, lm.tr, lm.tc);
       var lcol = PAWNS[lm.seat % 4].main;
-      s.push('<line x1="' + (lm.fc * 100 + 50) + '" y1="' + (lm.fr * 100 + 50) + '" x2="' + (lm.tc * 100 + 50) + '" y2="' + (lm.tr * 100 + 50) + '" stroke="' + lcol + '" stroke-width="16" stroke-linecap="round" opacity=".18"/>');
-      s.push('<circle cx="' + (lm.fc * 100 + 50) + '" cy="' + (lm.fr * 100 + 50) + '" r="15" fill="none" stroke="' + lcol + '" stroke-width="5" opacity=".45"/>');
+      s.push('<line x1="' + (lf[1] * 100 + 50) + '" y1="' + (lf[0] * 100 + 50) + '" x2="' + (lt[1] * 100 + 50) + '" y2="' + (lt[0] * 100 + 50) + '" stroke="' + lcol + '" stroke-width="16" stroke-linecap="round" opacity=".18"/>');
+      s.push('<circle cx="' + (lf[1] * 100 + 50) + '" cy="' + (lf[0] * 100 + 50) + '" r="15" fill="none" stroke="' + lcol + '" stroke-width="5" opacity=".45"/>');
     }
 
     /* 설치된 파스텔 나무 블록 벽 */
     (view.wh || []).forEach(function (v) {
       var r = Math.floor(v / 8), c = v % 8;
+      var rw = rotWall(rot, 'h', r, c);
       var last = ui.lastWall && ui.lastWall.o === 'h' && ui.lastWall.r === r && ui.lastWall.c === c;
       var seat = (ws.h && ws.h[String(v)]) || 0;
-      s.push(wall3D('h', r, c, last ? 'last' : '', seat));
+      s.push(wall3D(rw.o, rw.r, rw.c, last ? 'last' : '', seat));
     });
     (view.wv || []).forEach(function (v) {
       var r = Math.floor(v / 8), c = v % 8;
+      var rw = rotWall(rot, 'v', r, c);
       var last = ui.lastWall && ui.lastWall.o === 'v' && ui.lastWall.r === r && ui.lastWall.c === c;
       var seat = (ws.v && ws.v[String(v)]) || 1;
-      s.push(wall3D('v', r, c, last ? 'last' : '', seat));
+      s.push(wall3D(rw.o, rw.r, rw.c, last ? 'last' : '', seat));
     });
 
     /* 이동 가능한 칸: 나무 구슬 마커 (한 칸=원, 점프=링, 대각=마름모) */
     if (myTurn && ui.mode === 'move' && meP) {
       var mcol = PAWNS[me % 4].main;
       (view.legal || []).forEach(function (cell) {
-        var cx = cell[1] * 100 + 50, cy = cell[0] * 100 + 50;
+        var vc2 = rotCell(rot, cell[0], cell[1]);
+        var cx = vc2[1] * 100 + 50, cy = vc2[0] * 100 + 50;
         var dr = cell[0] - meP.r, dc = cell[1] - meP.c;
         var adr = Math.abs(dr), adc = Math.abs(dc);
         var kind = (adr + adc === 1) ? 'step' : ((dr === 0 || dc === 0) ? 'jump' : 'diag');
@@ -367,14 +420,16 @@
     /* v1.6 벽 놓기: 보드에 점·슬롯을 늘어놓지 않는다 — 반투명 나무 벽 미리보기 딱 1개만 보여 준다.
        (탭 영역은 말을 다 그린 뒤 맨 위에 깔아 둔다: 아래 '보드 탭 영역' 블록) */
     if (myTurn && ui.preview) {
-      s.push(wall3D(ui.preview.o, ui.preview.r, ui.preview.c, 'ghost', me));
+      var gpv = rotWall(rot, ui.preview.o, ui.preview.r, ui.preview.c);
+      s.push(wall3D(gpv.o, gpv.r, gpv.c, 'ghost', me));
     }
 
     /* 토이 동물 피규어 말 */
     view.players.forEach(function (p, i) {
       var pr = p.r, pc = p.c;
       if (i === me && mePos) { pr = mePos.r; pc = mePos.c; }
-      var cx = pc * 100 + 50, cy = pr * 100 + 50;
+      var vp = rotCell(rot, pr, pc);
+      var cx = vp[1] * 100 + 50, cy = vp[0] * 100 + 50;
       var mv = ui._moves && ui._moves[i] ? ui._moves[i] : null;
       s.push(pawnGroup(i, cx, cy, p.isTurn && view.phase === 'playing', mv));
     });
@@ -388,8 +443,10 @@
           var hy0 = hr === 0 ? 0 : hr * 100 + 50;
           var hw = (hc === 7 ? 900 : hc * 100 + 150) - hx0;
           var hh = (hr === 7 ? 900 : hr * 100 + 150) - hy0;
+          /* 화면 교차점(hr,hc)을 서버 벽 슬롯으로 역변환해 data-r/data-c 에 싣는다 */
+          var sv = invSlot(rot, hr, hc);
           s.push('<rect x="' + hx0 + '" y="' + hy0 + '" width="' + hw + '" height="' + hh +
-            '" fill="rgba(0,0,0,0.001)" class="q-hit" data-act="gh" data-r="' + hr + '" data-c="' + hc + '"/>');
+            '" fill="rgba(0,0,0,0.001)" class="q-hit" data-act="gh" data-r="' + sv[0] + '" data-c="' + sv[1] + '"/>');
         }
       }
     }
@@ -404,6 +461,15 @@
     if (!t || t === box) return null;
     return t;
   }
+
+  /* v1.9.3 — 회전 변환 테스트/검증용 노출 */
+  GAMES._quorRotOf = quorRotOf;
+  GAMES._quorRotCell = rotCell;
+  GAMES._quorInvCell = invCell;
+  GAMES._quorRotWall = rotWall;
+  GAMES._quorInvRotWall = invRotWall;
+  GAMES._quorInvSlot = invSlot;
+  GAMES._quorRotGoal = rotGoal;
 
   GAMES.quoridor = {
     /* 말 이동은 말풍선/피드 글을 띄우지 않는다 */
@@ -434,6 +500,7 @@
       clear(controls);
       var ui = ctx.ui;
       var me = ctx.me;
+      var rot = quorRotOf(view, me);
       var myTurn = view.turn === me && view.phase === 'playing';
       var meP = me !== null && me !== undefined ? view.players[me] : null;
       if (ui.turnSeat !== view.turn) {
@@ -480,7 +547,9 @@
           var tr = p.r, tc = p.c;
           if (i === me && mePos) { tr = mePos.r; tc = mePos.c; }
           if (pr && (pr.r !== tr || pr.c !== tc)) {
-            ui._moves[i] = { mx: (pr.c - tc) * 100, my: (pr.r - tr) * 100 };
+            /* 트윈 이동량도 화면 좌표 기준으로 (회전해도 말이 화면에서 올바른 방향으로 미끄러진다) */
+            var v0 = rotCell(rot, pr.r, pr.c), v1 = rotCell(rot, tr, tc);
+            ui._moves[i] = { mx: (v0[1] - v1[1]) * 100, my: (v0[0] - v1[0]) * 100 };
           }
         });
       }
@@ -539,11 +608,13 @@
         if (!rect || !rect.width || !rect.height) return null;
         var x = (ev.clientX - rect.left) / rect.width * 900;
         var y = (ev.clientY - rect.top) / rect.height * 900;
-        var c = Math.round(x / 100) - 1;
-        var r = Math.round(y / 100) - 1;
-        if (c < 0) c = 0; else if (c > 7) c = 7;
-        if (r < 0) r = 0; else if (r > 7) r = 7;
-        return { r: r, c: c };
+        var vc = Math.round(x / 100) - 1;
+        var vr = Math.round(y / 100) - 1;
+        if (vc < 0) vc = 0; else if (vc > 7) vc = 7;
+        if (vr < 0) vr = 0; else if (vr > 7) vr = 7;
+        /* 화면에서 탭한 교차점 → 서버 벽 슬롯 (회전 역변환) */
+        var sv = invSlot(rot, vr, vc);
+        return { r: sv[0], c: sv[1] };
       }
 
       /* 탭한 교차점에 고른 방향(가로/세로)의 벽 미리보기를 '정확히 그 자리'에 놓는다.

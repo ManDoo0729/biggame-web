@@ -29,6 +29,13 @@
     return { pullX: pullX, pullY: pullY, launchX: -pullX / len, launchY: -pullY / len, power: pw, pullLen: len };
   };
 
+  /* v1.9.3 — 1인칭 뷰 회전: seat 0 = 아래 진영(그대로) · seat 1 = 위 진영 → 보드를 180° 돌려 내 돌이 항상 아래에 온다 */
+  function viewRotFor(me) { return me === 1 ? 180 : 0; }
+  /* 화면에서 당긴 벡터(화면 좌표) → 서버로 보낼 당김 벡터(서버 좌표). 180° 회전이면 부호를 뒤집는다 */
+  function toServerVec(rot, dx, dy) { return rot === 180 ? [-dx, -dy] : [dx, dy]; }
+  GAMES._alkkagiViewRot = viewRotFor;
+  GAMES._alkkagiToServerVec = toServerVec;
+
   GAMES.alkkagi = {
     init: function (ui) {
       ui._anim = null;
@@ -61,6 +68,20 @@
       clear(controls);
       var ui = ctx.ui || {};
       var me = ctx.me;
+      var rot = viewRotFor(me);
+      function tx(x) { return rot ? (BOARD - x) : x; }
+      function ty(y) { return rot ? (BOARD - y) : y; }
+      /* 서버 좌표의 돌 배열 → 화면 좌표(내 돌이 항상 아래)로 변환한 새 배열 */
+      function dispStones(arr) {
+        if (!rot || !arr) return arr;
+        var out = [];
+        for (var di = 0; di < arr.length; di++) {
+          var ds = arr[di];
+          if (!ds || ds.x < -900) { out.push(ds); continue; }
+          out.push({ x: BOARD - ds.x, y: BOARD - ds.y, alive: ds.alive });
+        }
+        return out;
+      }
       var players = view.players || [];
       var shots = view.lastShot || null;
       var animSeqKey = (view.shotCount || 0) + ':' + (shots ? shots.seq : 0);
@@ -161,7 +182,7 @@
           if (el2 >= total + 0.12) {
             ui._animDone = true;
             ui._anim = null;
-            return { stones: ui._lastView ? ui._lastView.stones : view.stones, anim: null };
+            return { stones: dispStones(ui._lastView ? ui._lastView.stones : view.stones), anim: null };
           }
           var t = Math.min(total, el2);
           var idx = findFrame(frames, t);
@@ -177,12 +198,12 @@
             if (x1 < 0 || x0 < 0) { out.push({ x: -999, y: -999, alive: false }); continue; }
             out.push({ x: x0 + (x1 - x0) * k, y: y0 + (y1 - y0) * k, alive: true });
           }
-          return { stones: out, anim: { shot: anim.shot, el: el2, t: t } };
+          return { stones: dispStones(out), anim: { shot: anim.shot, el: el2, t: t } };
         }
         if (ui._anim && ui._anim.shot && (!anim || !anim.shot || !anim.shot.frames || anim.shot.frames.length <= 1)) {
           /* 프레임이 정리됐으면 최종 상태로 */
         }
-        return { stones: (ui._lastView ? ui._lastView.stones : view.stones), anim: null };
+        return { stones: dispStones(ui._lastView ? ui._lastView.stones : view.stones), anim: null };
       }
       ui._currentStones = currentStones;
 
@@ -231,7 +252,7 @@
           cur.anim.shot.offs.forEach(function (o) {
             if (cur.anim.t >= (o.t || 0) && cur.anim.t <= (o.t || 0) + 0.55) {
               var k = (cur.anim.t - (o.t || 0)) / 0.55;
-              var ox = toPx(o.x), oy = toPx(o.y);
+              var ox = toPx(tx(o.x)), oy = toPx(ty(o.y));
               c.beginPath();
               c.arc(ox, oy, Rpx * (1 + k * 2.4), 0, Math.PI * 2);
               c.strokeStyle = 'rgba(253,224,71,' + (0.8 * (1 - k)).toFixed(2) + ')';
@@ -459,8 +480,10 @@
         ui._lockAt = Date.now();
         ui._myTurn = false;
         ui._lastAim = NB.alkkagiAim(dx / len, dy / len, power);
+        /* 화면에서 당긴 벡터 → 서버 좌표의 당김 벡터(180° 회전 역변환) */
+        var svec = toServerVec(rot, dx / len, dy / len);
         if (ui._ctxGame) {
-          ui._ctxGame.send({ type: 'shoot', stone: drag.idx, dx: dx / len, dy: dy / len, power: power });
+          ui._ctxGame.send({ type: 'shoot', stone: drag.idx, dx: svec[0], dy: svec[1], power: power });
         }
         status.textContent = '발사!';
       }

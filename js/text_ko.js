@@ -9,7 +9,7 @@
   'use strict';
   var NB = (window.NB = window.NB || {});
 
-  NB.APP_VERSION = '1.9.2';
+  NB.APP_VERSION = '1.9.3';
 
   var NB_TEXT = {
     common: {
@@ -103,6 +103,8 @@
       myTurnToast: '내 차례!',
       leftOverlayTitle: '나가기',
       leavePlayingMsg: '게임에서 나가면 내 자리는 AI가 대신 플레이해요. 다시 들어오면 이어서 할 수 있어요.',
+      leavePlaying2pMsg: '대기방으로 이동하면 포기 처리되어 상대방이 승리해요. 둘 다 대기방으로 돌아간 뒤 다시 게임할 수 있어요.',
+      leavePlayingMoveMsg: '대기방으로 이동하면 내 자리는 AI가 대신 플레이해요. 남은 친구들이 계속 게임하고, 판이 끝나면 다 같이 대기방으로 돌아와요.',
       leaveHostMsg: '방을 닫고 로비로 돌아갈까요?',
       leaveGuestMsg: '방에서 나갈까요?',
       keepPlaying: '계속 하기',
@@ -113,7 +115,28 @@
       rematchWaiting: ' — 다른 플레이어를 기다리는 중…',
       wonTitle: '내가 이겼다!',
       drawTitle: '무승부',
-      leaveLobby: '방 닫고 로비로'
+      leaveLobby: '방 닫고 로비로',
+      backToWaiting: '대기방으로',
+      backToWaitingMove: '대기방으로 이동',
+      leaveRoomFull: '방 완전히 나가기',
+      countdownSuffix: '초 후 대기방으로 이동…',
+      waitingMovedToast: '대기방으로 이동했어요',
+      forfeitTitle: '포기하고 대기방으로 돌아가요',
+      forfeitSuffix: '님이 포기했습니다!',
+      leftSuffix: '님이 나갔어요 · 게임 종료',
+      goLobby: '로비로',
+      leftStartedToast: '게임에서 나왔어요 — 남은 친구들이 계속해요',
+      gamePlayingBanner: '게임 진행 중',
+      gamePlayingSuffix: '명 플레이 중',
+      gamePlayingNote: '진행 중인 판이 끝나면 다 같이 다시 시작할 수 있어요',
+      gameOverSoon: '곧 게임이 끝나고 대기방으로 이동해요…',
+      gameEndedSoon: '게임 종료! 잠시 후 다 같이 대기방으로 이동해요',
+      startLockedPlaying: '게임 끝나는 중…',
+      seatInGame: '게임 중',
+      seatInWaiting: '대기방',
+      changeGame: '🎮 게임 바꾸기',
+      changeGameTitle: '게임 바꾸기',
+      changeGameHostOnly: '방장만 게임을 바꿀 수 있어요'
     },
     halli: {
       flip: '카드 뒤집기',
@@ -301,6 +324,19 @@
 
   /* ---------------- 업데이트 공지 게시판 (패치노트) ---------------- */
   var CHANGELOG = [
+    {
+      version: "1.9.3", date: "2026.12.28", title: "《빅게임》 내 진영 아래로 · 퇴장 종료 · 대기방 자동 복귀",
+      items: [
+        "🔄 내 진영이 항상 화면 아래쪽으로",
+        "🧱 쿼리도·알까기 시점 자동 회전",
+        "🚪 2인전 한 명 나가면 바로 게임 종료",
+        "🏁 게임 끝나면 3초 뒤 다 같이 대기방으로",
+        "🎮 대기방에서 게임 종류 바꾸기",
+        "😤 2인전 중 나가면 포기 — 상대 승리",
+        "👥 3~4인전 한 명 빠져도 계속 진행",
+        "⚡ 대기방에 남은 사람, 시작 버튼 잠금",
+      ],
+    },
     {
       version: "1.9.2", date: "2026.12.28", title: "《빅게임》 타이머 초 표시 · 원카드 규칙 · 조커 · 이모티콘",
       items: [

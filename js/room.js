@@ -286,8 +286,11 @@
   function renderRoomLobby(res) {
     var meta = NB.gameMeta(res.game) || { name: res.game, color: '#111827', min: 2, max: 4, settings: [], rules: [], desc: '', baseTimer: 20, mins: 3 };
     var settings = res.settings || {};
+    /* v1.9.3 — 3~4인전 진행 중 먼저 대기방으로 온 사람이 보는 화면: 게임은 계속 돌아가는 중(playing) */
+    var gameRunning = res.status === 'playing';
+    var gameEndedHere = res.status === 'over';
     /* 바뀐 내용이 없으면 DOM 을 그대로 둔다 (1.5초마다 깜빡·터치 씵힘 방지) */
-    var lsig = res.code + '|' + JSON.stringify([res.game, res.timer, settings, res.botLevel, res.you, res.players, res.validCount, res.maxPlayers, res.minPlayers]);
+    var lsig = res.code + '|' + JSON.stringify([res.game, res.timer, settings, res.botLevel, res.you, res.players, res.validCount, res.maxPlayers, res.minPlayers, res.status, res.playingCount]);
     if (lsig === NB.lobbySig) return;
     NB.lobbySig = lsig;
     var tabBody = $('room-tab-body');
@@ -298,7 +301,9 @@
       NB.roomTab = 'invite';
     }
     var isHost = !!(res.you && res.you.host);
-    var players = res.players || [];
+    var playersAll = res.players || [];
+    /* 진행 중인 판이 있을 때는 방을 완전히 나간(left) 사람을 좌석에서 뺀다 */
+    var players = (gameRunning || gameEndedHere) ? playersAll.filter(function (p) { return !p.left; }) : playersAll;
     var maxP = res.maxPlayers || 4;
     var n = players.length;
     var bots = players.filter(function (p) { return p.bot; });
@@ -319,6 +324,34 @@
     if (inviteLine) inviteLine.textContent = 'CODE: ' + res.code;
     var codeBtn = $('btn-room-code');
     if (codeBtn) codeBtn.setAttribute('data-code', res.code);
+
+    /* v1.9.3 — 3~4인전 진행 중 먼저 대기방으로 온 사람: 진행 배너 + (평소엔) 게임 바꾸기 버튼 */
+    var liveBan = $('room-live-banner');
+    if (liveBan) {
+      clear(liveBan);
+      if (gameRunning) {
+        liveBan.style.display = '';
+        var inGameCnt = res.playingCount || 0;
+        if (!inGameCnt) inGameCnt = Math.max(0, n - players.filter(function (q) { return q.inWaiting; }).length);
+        liveBan.appendChild(el('b', '', '🎮 ' + T.shell.gamePlayingBanner + ' (' + inGameCnt + T.shell.gamePlayingSuffix + ')'));
+        liveBan.appendChild(el('span', '', T.shell.gamePlayingNote));
+      } else if (gameEndedHere) {
+        liveBan.style.display = '';
+        liveBan.appendChild(el('b', '', '🏁 ' + T.shell.gameEndedSoon));
+      } else {
+        liveBan.style.display = 'none';
+      }
+    }
+    var cgBtn = $('btn-change-game');
+    if (cgBtn) {
+      cgBtn.style.display = (gameRunning || gameEndedHere) ? 'none' : '';
+      cgBtn.disabled = !isHost;
+      cgBtn.onclick = function () {
+        if (cgBtn.disabled) return;
+        NB.sfx.play('tap');
+        openChangeGameModal(res);
+      };
+    }
 
     /* ---- 탭(하단 3버튼) + 바텀시트 바인딩 ---- */
     var tabBtns = qAll('#room-tabs .rtab');
@@ -357,6 +390,11 @@
         card.style.setProperty('--pc', tp.main);
         card.style.setProperty('--pcd', tp.dark);
         card.style.setProperty('--pcl', tp.light);
+        /* v1.9.3 — 진행 중인 판이 있으면: 아직 게임을 안 나온 참가자 아바타 바로 위에 '🎮 게임 중' 배지, 대기방으로 빠진 사람은 '대기방' */
+        if (gameRunning) {
+          var inGame = !p.inWaiting;
+          card.appendChild(el('span', 'seat-game-badge' + (inGame ? '' : ' waiting'), inGame ? ('🎮 ' + T.shell.seatInGame) : T.shell.seatInWaiting));
+        }
         var toyBox = el('div', 'seat-toy');
         toyBox.innerHTML = NB.toy.toySvg('rm' + i + 's' + res.code, tp);
         card.appendChild(toyBox);
@@ -530,7 +568,11 @@
     /* ---- 하단: 힌트 + 시작/나가기 ---- */
     var hint = $('room-hint');
     var valid = res.validCount && n >= (res.minPlayers || 2);
-    if (!isHost) {
+    if (gameRunning) {
+      hint.textContent = T.shell.gamePlayingNote;
+    } else if (gameEndedHere) {
+      hint.textContent = T.shell.gameEndedSoon;
+    } else if (!isHost) {
       hint.textContent = T.room.waitHost + n + '/' + maxP + '명';
     } else if (n < (res.minPlayers || 2)) {
       hint.textContent = '최소 ' + (res.minPlayers || 2) + '명이 필요해요 — AI 봇을 추가해 보세요';
@@ -542,8 +584,14 @@
     var startBtn = $('btn-start');
     var leaveBtn = $('btn-leave');
     if (startBtn) {
-      startBtn.textContent = isHost ? T.room.startHost : T.room.startGuest;
-      startBtn.disabled = !isHost || !valid;
+      if (gameRunning || gameEndedHere) {
+        /* 진행 중인 판이 끝나면 다 같이 대기방으로 돌아온 뒤 [게임 시작하기] 가능 */
+        startBtn.textContent = T.shell.startLockedPlaying;
+        startBtn.disabled = true;
+      } else {
+        startBtn.textContent = isHost ? T.room.startHost : T.room.startGuest;
+        startBtn.disabled = !isHost || !valid;
+      }
       startBtn.onclick = function () {
         if (startBtn.disabled) return;
         startBtn.disabled = true;
@@ -563,6 +611,51 @@
     if (sheetScroll && NB._sheetScrollCode === res.code && NB._sheetScroll) sheetScroll.scrollTop = NB._sheetScroll;
     NB._sheetScrollCode = res.code;
   }
-  NB.renderRoom = function () { if (NB.room && NB.room.status === 'waiting') renderRoomLobby(NB.room); };
+  /* v1.9.3 — 대기방에서 방장이 게임 종류를 바꾼다 (인원이 맞는 게임만 · 시작 전/waiting 에서만) */
+  function openChangeGameModal(res) {
+    if (!(res.you && res.you.host)) { NB.toast(T.shell.changeGameHostOnly, '', 1500); return; }
+    var games = NB.allGames();
+    var FEAT = ['quoridor', 'indian_poker', 'halli', 'davinci', 'onecard', 'gomoku'];
+    var ordered = [];
+    FEAT.forEach(function (id) { for (var i = 0; i < games.length; i++) if (games[i].id === id) { ordered.push(games[i]); break; } });
+    games.forEach(function (g) { if (FEAT.indexOf(g.id) < 0) ordered.push(g); });
+    var nPlayers = (res.players || []).length;
+    NB.openModal(function (card, close) {
+      NB.modalHead(card, T.shell.changeGameTitle, close);
+      var body = el('div', 'modal-body');
+      var grid = el('div', 'cg-grid');
+      ordered.forEach(function (g) {
+        var counts = (g.counts && g.counts.length) ? g.counts : null;
+        if (!counts) counts = (g.min === g.max) ? [g.min] : [g.min, g.max];
+        var fits = counts.indexOf(nPlayers) >= 0;
+        var cur = g.id === res.game;
+        var b = el('button', 'cg-item' + (cur ? ' on' : '') + (fits ? '' : ' off'));
+        b.type = 'button';
+        b.setAttribute('data-game', g.id);
+        b.style.setProperty('--ac', g.color || '#B9814F');
+        var art = el('span', 'cg-art');
+        art.innerHTML = (NB.artHtml && NB.artHtml(g.id)) || NB.iconHtml(g.icon) || '';
+        b.appendChild(art);
+        b.appendChild(el('span', 'cg-name', g.name));
+        b.appendChild(el('span', 'cg-meta', cur ? '지금 게임' : (fits ? (NB.tileMeta ? NB.tileMeta(g) : (g.min + '~' + g.max + '인')) : nPlayers + '명 불가')));
+        b.disabled = !fits || cur;
+        b.onclick = function () {
+          if (b.disabled) return;
+          b.disabled = true;
+          NB.sfx.play('tap');
+          NB.post('api/room/' + res.code + '/config', { game: g.id }).then(function (r2) {
+            if (r2 && r2.ok) { close(); NB.lobbySig = ''; NB.applyRoom(r2); NB.toast(g.name + ' 게임으로 바꿨어요', 'good', 1400); }
+            else { b.disabled = false; if (r2) NB.toast(r2.error || '게임을 바꾸지 못했어요', 'bad'); }
+          });
+        };
+        grid.appendChild(b);
+      });
+      body.appendChild(grid);
+      card.appendChild(body);
+    });
+  }
+  NB.openChangeGameModal = openChangeGameModal;
+
+  NB.renderRoom = function () { if (NB.room) renderRoomLobby(NB.room); };
 
 })();

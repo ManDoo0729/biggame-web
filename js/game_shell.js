@@ -136,12 +136,37 @@
     if (res.status === 'waiting') {
       hideOver();
       NB.overSig = '';
+      var backFromGame = (prevStatus === 'playing' || prevStatus === 'over');
+      if (backFromGame) {
+        /* v1.9.3 — 게임이 끝나(또는 그만두어) 다 같이 대기방으로 돌아왔다: 방 화면을 새로 그린다 */
+        NB.lobbySig = '';
+        NB.round = 0;
+        NB.overShown = false;
+        NB.toast(T.shell.waitingMovedToast, 'good', 1400);
+      }
       NB.showScreen('room');
       /* 대기방 폴링도 이미 돌고 있으면 주기를 다시 잡지 않는다 (불필요한 재예약·깜빡임 방지) */
       if (NB.pollKind !== 'room' || NB.pollMs !== 1500) setPoll('room', 1500);
       NB.renderRoom();
       return;
     }
+    /* v1.9.3 — 3~4인전 중 먼저 대기방으로 온 나: 방 화면에 '게임 진행 중' 배너를 띄우고,
+       판이 끝나면(over) 결과 오버레이 + 카운트다운 뒤 모두와 같이 대기방으로 돌아간다 */
+    if (res.you && res.you.inWaiting) {
+      NB.showScreen('room');
+      if (NB.pollKind !== 'room' || NB.pollMs !== 1500) setPoll('room', 1500);
+      NB.renderRoom();
+      if (res.status === 'over') {
+        if (res.state && res.state.round !== undefined) NB.round = res.state.round;
+        showOver(res);
+        NB.overShown = true;
+      } else {
+        hideOver();
+        NB.overSig = '';
+      }
+      return;
+    }
+    if (prevStatus === 'waiting') NB.lobbySig = '';
     var st = res.state;
     var entering = prevScreen !== 'game' || prevCode !== res.code || !st || prevRound !== st.round || prevStatus !== 'playing';
     if (st && st.round !== undefined) NB.round = st.round;
@@ -725,20 +750,65 @@
   setInterval(tickTimer, 120);
 
   /* ====================== over overlay ====================== */
-  function hideOver() {
-    var old = document.getElementById('over-overlay');
-    if (old) old.parentNode.removeChild(old);
+  /* v1.9.3 — 결과 화면은 짧게 보여 주고 모두 같이 대기방으로 자동 복귀한다(3초 카운트다운). */
+  NB.overCountdownSecs = 3;
+
+  function clearOverTimer() {
+    if (NB.overTimer) { clearInterval(NB.overTimer); NB.overTimer = null; }
+    if (NB.overTimer2) { clearTimeout(NB.overTimer2); NB.overTimer2 = null; }
   }
+
+  function hideOver() {
+    clearOverTimer();
+    var old = document.getElementById('over-overlay');
+    if (old && old.parentNode) old.parentNode.removeChild(old);
+  }
+
+  /* 같은 방(코드·참가자 유지)의 대기방으로 돌아간다.
+     · 2인전 진행 중: 누른 사람이 포기(forfeit) → 상대 승리로 즉시 종료 → 결과 화면 뒤 둘 다 대기방으로
+     · 3~4인전 진행 중: 나만 대기방으로 빠지고 남은 친구들이 계속 진행(방은 playing 유지)
+     · 게임 종료 뒤: 방 전체를 같은 방의 대기방(status='waiting')으로 되돌린다(서버에서 멱등 처리) */
+  function backToWaiting() {
+    if (!NB.code) return;
+    if (NB._returningWait) return;
+    NB._returningWait = true;
+    var code = NB.code;
+    var gen = NB.roomGen;
+    NB.post('api/room/' + code + '/back_to_waiting', {}).then(function (res) {
+      NB._returningWait = false;
+      if (gen !== NB.roomGen || code !== NB.code) return;
+      if (res && res.ok) {
+        if (res.status === 'waiting') NB.lobbySig = '';
+        applyRoom(res);
+        return;
+      }
+      if (res && res.error) NB.toast(res.error, 'bad');
+    });
+  }
+  NB.backToWaiting = backToWaiting;
 
   function showOver(res) {
     var st = res.state;
     var votes = (res.players || []).filter(function (p) { return p.rematch; }).length;
-    var humans = (res.players || []).filter(function (p) { return !p.bot; }).length;
+    var humans = (res.players || []).filter(function (p) { return !p.bot && !p.left; }).length;
     var myVote = (res.players || []).some(function (p) { return p.isMe && p.rematch; });
     var prof = NB.profile || {};
-    var sig = res.code + ':' + st.round + ':' + votes + ':' + humans + ':' + (myVote ? 1 : 0) + ':' + (res.you.host ? 1 : 0) + ':' + (prof.wins || 0) + '/' + (prof.losses || 0) + '/' + (prof.streak || 0);
-    if (NB.overSig === sig && document.getElementById('over-overlay')) return;
+    var reason = st.reason || '';
+    var sig = [res.code, res.game, st.round, NB.mySeat, (prof.wins || 0) + '/' + (prof.losses || 0) + '/' + (prof.streak || 0),
+      reason, st.forfeitBy, st.forfeitName, st.leftName, st.leftSeat, res.you && res.you.host ? 1 : 0].join(':');
+    function voteText() {
+      return humans > 1 ? ('재경기 찬성 ' + votes + ' / ' + humans + '명' + (myVote ? T.shell.rematchWaiting : '')) : T.shell.rematchOnly;
+    }
+    /* 이미 같은 결과 화면이 떠 있으면 카운트다운을 되돌리지 않고 투표 줄만 갱신한다 */
+    if (NB.overSig === sig && document.getElementById('over-overlay')) {
+      var vl0 = document.getElementById('over-votes');
+      if (vl0) vl0.textContent = voteText();
+      var rb0 = document.getElementById('btn-over-rematch');
+      if (rb0) { rb0.textContent = myVote ? T.shell.rematchDone : T.shell.rematch; rb0.disabled = !!myVote; }
+      return;
+    }
     NB.overSig = sig;
+    clearOverTimer();
     hideOver();
     var meta = NB.gameMeta(res.game) || { name: res.game };
     var overlay = el('div', 'over-overlay');
@@ -750,9 +820,52 @@
     var iWon = hasWinner && (winSeat === NB.mySeat || winners.indexOf(NB.mySeat) >= 0);
     var wname = hasWinner && st.players && st.players[winSeat] ? st.players[winSeat].name : '';
     var overTitle = iWon ? T.shell.wonTitle : (st.overLabel || (hasWinner ? wname + ' 승리' : T.shell.drawTitle));
-    card.appendChild(el('div', 'over-crown', iWon ? '🏆' : '🎖️'));
+    var crown = iWon ? '🏆' : '🎖️';
+    if (reason === 'forfeit') {
+      var fname = st.forfeitName || (st.players && st.players[st.forfeitBy] ? st.players[st.forfeitBy].name : '') || '';
+      if (st.forfeitBy === NB.mySeat) {
+        overTitle = T.shell.forfeitTitle;   /* 포기하고 대기방으로 돌아가요 */
+        crown = '🚪';
+        iWon = false;
+      } else {
+        overTitle = fname + T.shell.forfeitSuffix;   /* {이름}님이 포기했습니다! */
+        crown = '🏆';
+        iWon = true;
+      }
+    } else if (reason === 'opponent_left') {
+      var lname = st.leftName || (st.players && st.players[st.leftSeat] ? st.players[st.leftSeat].name : '') || '';
+      if (st.leftSeat === NB.mySeat) {
+        overTitle = lname + T.shell.leftSuffix;
+        crown = '🚪';
+        iWon = false;
+      } else {
+        overTitle = lname + T.shell.leftSuffix;   /* {이름}님이 나갔어요 · 게임 종료 */
+        crown = '🏆';
+        iWon = true;
+      }
+    }
+    card.appendChild(el('div', 'over-crown', crown));
     card.appendChild(el('div', 'over-win', overTitle));
-    card.appendChild(el('div', 'over-sub', meta.name + ' · 라운드 ' + (st.round || 1) + ' 종료' + (iWon && hasWinner && winners.length === 1 ? ' — ' + wname : '')));
+    var subLine = meta.name + ' · 라운드 ' + (st.round || 1) + ' 종료';
+    if (iWon && hasWinner && winners.length === 1) subLine += ' — ' + (st.players && st.players[winSeat] ? st.players[winSeat].name + ' 승리' : wname);
+    card.appendChild(el('div', 'over-sub', subLine));
+
+    /* 자동 대기방 복귀 카운트다운 */
+    var cdLine = el('div', 'over-count');
+    cdLine.id = 'over-count';
+    card.appendChild(cdLine);
+    var remain = NB.overCountdownSecs || 3;
+    cdLine.textContent = remain + T.shell.countdownSuffix;
+    NB.overTimer = setInterval(function () {
+      remain -= 1;
+      if (remain > 0) {
+        if (cdLine.parentNode) cdLine.textContent = remain + T.shell.countdownSuffix;
+        return;
+      }
+      clearOverTimer();
+      if (cdLine.parentNode) cdLine.textContent = T.shell.waitingMovedToast + '…';
+      NB.backToWaiting();
+    }, 1000);
 
     var rank = el('div', 'over-rank');
     var order = (st.ranking && st.ranking.length) ? st.ranking : [];
@@ -781,11 +894,25 @@
     card.appendChild(myRec);
 
     var acts = el('div', 'over-actions');
-    var rematch = el('button', 'btn primary', myVote ? T.shell.rematchDone : T.shell.rematch);
+    var toWaiting = el('button', 'btn primary over-main', T.shell.backToWaiting);
+    toWaiting.type = 'button';
+    toWaiting.id = 'btn-over-waiting';
+    toWaiting.onclick = function () {
+      if (toWaiting.disabled) return;
+      toWaiting.disabled = true;
+      clearOverTimer();
+      NB.sfx.play('tap');
+      NB.backToWaiting();
+    };
+    acts.appendChild(toWaiting);
+    var rematch = el('button', 'btn ghost', myVote ? T.shell.rematchDone : T.shell.rematch);
     rematch.type = 'button';
+    rematch.id = 'btn-over-rematch';
     rematch.disabled = !!myVote;
     rematch.onclick = function () {
       rematch.disabled = true;
+      clearOverTimer();   /* 재경기를 누르면 자동 대기방 이동을 멈춘다 */
+      if (cdLine.parentNode) cdLine.textContent = '';
       NB.sfx.play('tap');
       NB.post('api/room/' + res.code + '/rematch', {}).then(function (r2) {
         if (r2 && r2.ok) { NB.overSig = ''; applyRoom(r2); }
@@ -794,12 +921,14 @@
     };
     var leave = el('button', 'btn ghost', res.you.host ? T.shell.leaveLobby : T.common.exit.replace('‹ ', ''));
     leave.type = 'button';
-    leave.onclick = function () { leaveRoom(); };
-    acts.appendChild(leave);
+    leave.id = 'btn-over-lobby';
+    leave.onclick = function () { clearOverTimer(); leaveRoom(); };
     acts.appendChild(rematch);
+    acts.appendChild(leave);
     card.appendChild(acts);
     var voteLine = el('div', 'over-votes');
-    voteLine.textContent = humans > 1 ? ('재경기 찬성 ' + votes + ' / ' + humans + '명' + (myVote ? T.shell.rematchWaiting : '')) : T.shell.rematchOnly;
+    voteLine.id = 'over-votes';
+    voteLine.textContent = voteText();
     card.appendChild(voteLine);
     overlay.appendChild(card);
     document.body.appendChild(overlay);
@@ -807,11 +936,51 @@
 
   /* ====================== header buttons ====================== */
   function confirmLeave() {
-    var isHost = NB.room && NB.room.you && NB.room.you.host;
-    var playing = NB.room && NB.room.status === 'playing';
-    var msg = playing
-      ? T.shell.leavePlayingMsg
-      : (isHost ? T.shell.leaveHostMsg : T.shell.leaveGuestMsg);
+    var room = NB.room || {};
+    var isHost = !!(room.you && room.you.host);
+    var playing = room.status === 'playing';
+    if (playing) {
+      /* v1.9.3 — 진행 중 나가기 시트: [계속 하기] · [대기방으로 이동] · [방 완전히 나가기] */
+      var nPlayers = (room.state && room.state.players) ? room.state.players.length : ((room.players || []).length);
+      var twoP = nPlayers <= 2;
+      NB.openModal(function (card, close) {
+        NB.modalHead(card, T.shell.leftOverlayTitle, close);
+        var body = el('div', 'modal-body');
+        body.appendChild(el('p', '', twoP ? T.shell.leavePlaying2pMsg : T.shell.leavePlayingMoveMsg));
+        card.appendChild(body);
+        var acts = el('div', 'modal-actions leave-sheet-acts');
+        var cancel = el('button', 'btn ghost', T.shell.keepPlaying);
+        cancel.type = 'button';
+        cancel.onclick = close;
+        var wait = el('button', 'btn primary', T.shell.backToWaitingMove);
+        wait.type = 'button';
+        wait.id = 'btn-leave-to-waiting';
+        wait.onclick = function () {
+          if (wait.disabled) return;
+          wait.disabled = true;
+          close();
+          NB.sfx.play('tap');
+          /* 2인전이면 포기(forfeit) → 상대 승리 종료 → 결과 화면 뒤 둘 다 대기방으로
+             3~4인전이면 나만 대기방으로 빠지고 남은 친구들이 계속 진행 */
+          NB.backToWaiting();
+        };
+        var full = el('button', 'btn danger', T.shell.leaveRoomFull);
+        full.type = 'button';
+        full.id = 'btn-leave-full';
+        full.onclick = function () {
+          if (full.disabled) return;
+          full.disabled = true;
+          close();
+          leaveRoom();   /* 즉시 로비로 — 서버 leave 응답을 기다리지 않는다 */
+        };
+        acts.appendChild(cancel);
+        acts.appendChild(wait);
+        acts.appendChild(full);
+        card.appendChild(acts);
+      });
+      return;
+    }
+    var msg = isHost ? T.shell.leaveHostMsg : T.shell.leaveGuestMsg;
     NB.openModal(function (card, close) {
       NB.modalHead(card, T.shell.leftOverlayTitle, close);
       var body = el('div', 'modal-body');
@@ -821,7 +990,7 @@
       var cancel = el('button', 'btn ghost', T.shell.keepPlaying);
       cancel.type = 'button';
       cancel.onclick = close;
-      var ok = el('button', 'btn danger', playing ? T.shell.leaveSeat : T.shell.leftOverlayTitle);
+      var ok = el('button', 'btn danger', T.shell.leftOverlayTitle);
       ok.type = 'button';
       ok.onclick = function () {
         ok.disabled = true;
