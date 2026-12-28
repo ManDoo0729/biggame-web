@@ -885,11 +885,26 @@
     if (iWon && hasWinner && winners.length === 1) subLine += ' — ' + (st.players && st.players[winSeat] ? st.players[winSeat].name + ' 승리' : wname);
     card.appendChild(el('div', 'over-sub', subLine));
 
+    /* v1.9.8 — 게임별 종료 화면 추가 요소(예: 《흑과 백》 라운드 복기표).
+       모듈의 overExtra(st, res) 가 { node, secs? } 를 돌려주면 결과 카드에 붙이고, secs 가 있으면
+       자동 대기방 복귀 카운트다운을 그만큼 늘려 복기를 읽을 시간을 준다. (다른 게임은 그대로 3초) */
+    var overExtraSecs = 0;
+    var gmod = GAMES[res.game];
+    if (gmod && typeof gmod.overExtra === 'function') {
+      var extra = null;
+      try { extra = gmod.overExtra(st, res); } catch (eEx) { extra = null; }
+      if (extra && extra.node) {
+        card.appendChild(extra.node);
+        card.classList.add('over-has-extra');   /* v1.9.8 — 복기표 등이 붙은 카드: 좁은 화면에서 카드 안 스크롤 허용 */
+        if (extra.secs && extra.secs > overExtraSecs) overExtraSecs = extra.secs;
+      }
+    }
+
     /* 자동 대기방 복귀 카운트다운 */
     var cdLine = el('div', 'over-count');
     cdLine.id = 'over-count';
     card.appendChild(cdLine);
-    var remain = NB.overCountdownSecs || 3;
+    var remain = overExtraSecs || NB.overCountdownSecs || 3;
     cdLine.textContent = remain + T.shell.countdownSuffix;
     NB.overTimer = setInterval(function () {
       remain -= 1;

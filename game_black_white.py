@@ -9,11 +9,15 @@
   · 9라운드 종료 후 동점이면 0~8 타일 9장을 새로 받아 연장전(ot 1, 2, …) 자동 진행
   · 턴 제한 시간 초과 → 남은 타일 중 무작위 1장 자동 제출
 
-★ 비밀 정보 원칙
-  상대가 어떤 '숫자'를 냈는지는 라운드가 끝난 뒤에도, 게임이 끝난 뒤에도
-  서버 응답(state · fx · log · history)에 절대 싣지 않는다.
-  내보내는 것은 내 손패 · 내가 낸 숫자, 상대가 낸 색(black/white),
-  상대의 남은 흑/백 개수, 라운드 승패(win/lose/draw)뿐이다.
+★ 비밀 정보 원칙 (v1.9.8 — 방 설정 `revealNumbers`)
+  · 게임 진행 중(playing · reveal · 연장전 등 모든 중간 상태)에는
+    상대가 어떤 '숫자'를 냈는지 서버 응답(state · fx · log · history)에 절대 싣지 않는다.
+    내보내는 것은 내 손패 · 내가 낸 숫자, 상대가 낸 색(black/white),
+    상대의 남은 흑/백 개수, 라운드 승패(win/lose/draw)뿐이다.
+  · 게임이 완전히 끝난 뒤(phase == 'over', 연장전 끝 포함)에는
+    revealNumbers == 'on_end'(기본: 게임 종료 후 공개)일 때만 좌석별 복기(review)를 내려 준다
+    — 각 라운드의 (라운드·선공·내 타일 색/숫자·상대 타일 색/숫자·승/패/무승부).
+    revealNumbers == 'never'(비공개·원작)이면 종료 후에도 숫자를 절대 내리지 않는다.
   (st["hands"] · st["picks"] · st["rounds"] 의 숫자는 내부 전용 — view() 가 걸러 낸다)
 """
 from game_common import (
@@ -36,7 +40,7 @@ RULES = [
     "높은 숫자가 승점 +1 · 같으면 무승부",
     "라운드 승자가 다음 선 · 무승부면 선 유지",
     "9라운드 끝 승점 높으면 승리 · 동점은 연장전",
-    "5점 선취 모드 · 상대 숫자는 끝까지 비밀",
+    "5점 선취 · 종료 후 복기 공개(기본) · 진행 중 비밀",
 ]
 SETTINGS = [
     {
@@ -47,11 +51,22 @@ SETTINGS = [
         ],
         "default": "9r",
     },
+    # v1.9.8 — 숫자 공개: 게임 종료 후 복기 공개(기본) / 비공개(원작)
+    {
+        "id": "revealNumbers", "label": "숫자 공개", "type": "choice",
+        "options": [
+            {"v": "on_end", "label": "게임 종료 후 공개 (기본)"},
+            {"v": "never", "label": "비공개(원작)"},
+        ],
+        "default": "on_end",
+    },
     {"id": "history", "label": "지난 라운드 기록", "type": "toggle", "default": True},
 ]
 
 BLACK = "black"
 WHITE = "white"
+REVEAL_ON_END = "on_end"       # v1.9.8 — 게임 종료 후 라운드별 복기 공개(기본)
+REVEAL_NEVER = "never"         # v1.9.8 — 종료 후에도 숫자 비공개(원작)
 TILES = tuple(range(9))          # 0..8
 ROUNDS = 9                       # 한 세그먼트(본선/연장전 한 판) 라운드 수
 FIRST5 = 5                       # 5점 선취 목표
@@ -74,6 +89,12 @@ def _mode(st):
 
 def _show_history(st):
     return bool((st.get("settings") or {}).get("history", True))
+
+
+def _reveal_mode(st):
+    """v1.9.8 — 숫자 공개 설정: 'on_end'(종료 후 공개·기본) / 'never'(비공개·원작)."""
+    v = (st.get("settings") or {}).get("revealNumbers", REVEAL_ON_END)
+    return v if v in (REVEAL_ON_END, REVEAL_NEVER) else REVEAL_ON_END
 
 
 # ---------------------------------------------------------------- game lifecycle
@@ -502,6 +523,25 @@ def _pub_round(rec, seat):
     }
 
 
+def _review_round(rec, seat):
+    """v1.9.8 — 종료 후 복기(숫자 공개=on_end) 전용 라운드 1개를 좌석 시점으로.
+    진행 중에는 절대 호출하지 않는다 (view() 가 phase == 'over' 일 때만 붙인다)."""
+    opp = 1 - seat
+    w = rec.get("winner")
+    res = "draw" if w is None else ("win" if w == seat else "lose")
+    return {
+        "r": rec["r"],
+        "ot": rec["ot"],
+        "leader": rec["leader"],
+        "myLead": rec["leader"] == seat,
+        "myNum": int(rec["nums"][seat]),
+        "myColor": color_of(rec["nums"][seat]),
+        "oppNum": int(rec["nums"][opp]),
+        "oppColor": color_of(rec["nums"][opp]),
+        "result": res,
+    }
+
+
 def view(st, seat):
     v = base_view(st, seat)
     v["game"] = "black_white"
@@ -511,7 +551,10 @@ def view(st, seat):
     hands = st.get("hands") or [[], []]
     picks = st.get("picks") or [None, None]
     stage = st.get("stage", "lead")
+    rev = _reveal_mode(st)
+    over = st.get("phase") == "over"
     v["mode"] = _mode(st)
+    v["revealNumbers"] = rev
     v["showHistory"] = _show_history(st)
     v["scores"] = scores
     v["rno"] = int(st.get("rno", 1))
@@ -523,12 +566,13 @@ def view(st, seat):
     v["revealMs"] = int(REVEAL * 1000)
 
     if me is None:
-        # 관전자/비참가자: 숫자 정보를 일절 내리지 않는다
+        # 관전자/비참가자: 숫자 정보를 일절 내리지 않는다 (종료 후에도 복기 없음)
         v["myHand"] = []
         v["oppCounts"] = {"black": 0, "white": 0}
         v["played"] = {"mine": None, "opp": None}
         v["last"] = None
         v["history"] = []
+        v["review"] = []
         v["nextLeader"] = None
         v["players"] = [
             {"name": p["name"], "bot": p["bot"], "auto": is_auto(st, i), "isTurn": st.get("turn") == i,
@@ -558,6 +602,11 @@ def view(st, seat):
         v["history"] = hist
     else:
         v["history"] = []
+    # v1.9.8 — 게임이 완전히 끝난 뒤에만, 기본 설정(on_end)일 때만 라운드별 복기 공개
+    if over and rev == REVEAL_ON_END:
+        v["review"] = [_review_round(r, me) for r in st.get("rounds", [])]
+    else:
+        v["review"] = []
     v["nextLeader"] = st.get("next_leader") if (stage == "reveal" and st.get("phase") == "playing") else None
     v["players"] = [
         {"name": p["name"], "bot": p["bot"], "auto": is_auto(st, i), "isTurn": st.get("turn") == i,

@@ -50,6 +50,56 @@
 
     stripExtra: function (st, p, i) { return (p.score || 0) + '점'; },
 
+    /* v1.9.8 — 게임 종료 결과 화면(공용 오버레이)에 붙는 라운드별 복기표.
+       서버가 숫자 공개=게임 종료 후 공개(on_end)일 때만 게임이 완전히 끝난 뒤 review 를 내려 준다.
+       진행 중 · 연장전 중 · 비공개(never)에는 review 가 비어 있어 표를 그리지 않는다.
+       돌려주는 { node, secs } — secs 만큼 자동 대기방 복귀 카운트다운을 늘려 복기를 읽을 시간을 준다. */
+    overExtra: function (st) {
+      var B = T.black_white;
+      if (!st || st.phase !== 'over' || st.revealNumbers === 'never') return null;
+      var review = st.review || [];
+      if (!review.length) return null;
+      var mk = NB.el;
+      var box = mk('div', 'bw-review');
+      box.id = 'bw-review';
+      box.setAttribute('role', 'table');
+      box.setAttribute('aria-label', B.reviewAria);
+      var head = mk('div', 'bw-review-head');
+      head.appendChild(mk('span', 'bw-review-title', B.reviewTitle));
+      head.appendChild(mk('span', 'bw-review-legend', B.reviewLegend));
+      box.appendChild(head);
+      var list = mk('div', 'bw-review-list');
+      var lastOt = -1;
+      review.forEach(function (r) {
+        if (r.ot !== lastOt) {
+          if (r.ot > 0) {
+            var seg = mk('div', 'bw-rseg');
+            seg.appendChild(mk('span', 'bw-rseg-txt', B.overtime + ' ' + r.ot));
+            list.appendChild(seg);
+          }
+          lastOt = r.ot;
+        }
+        var row = mk('div', 'bw-rrow r-' + r.result + (r.ot > 0 ? ' ot' : ''));
+        row.setAttribute('role', 'row');
+        row.setAttribute('data-r', (r.ot > 0 ? 'E' : 'R') + r.r);
+        row.setAttribute('data-lead', r.myLead ? 'me' : 'opp');
+        row.appendChild(mk('span', 'bw-rno', r.ot > 0 ? ('E' + r.r) : (r.r + 'R')));
+        var myB = r.myColor === 'black', opB = r.oppColor === 'black';
+        var myTile = mk('span', 'bw-rtile ' + (myB ? 'b' : 'w') + (r.myLead ? ' lead' : ''), (myB ? B.black : B.white) + ' ' + r.myNum);
+        if (r.myLead) myTile.appendChild(mk('i', 'bw-rlead', B.leadTag));
+        row.appendChild(myTile);
+        row.appendChild(mk('span', 'bw-rvs', B.vs));
+        var opTile = mk('span', 'bw-rtile ' + (opB ? 'b' : 'w') + (!r.myLead ? ' lead' : ''), (opB ? B.black : B.white) + ' ' + r.oppNum);
+        if (!r.myLead) opTile.appendChild(mk('i', 'bw-rlead', B.leadTag));
+        row.appendChild(opTile);
+        var resTxt = r.result === 'win' ? B.reviewWin : (r.result === 'lose' ? B.reviewLose : B.reviewDraw);
+        row.appendChild(mk('span', 'bw-rres r-' + r.result, resTxt));
+        list.appendChild(row);
+      });
+      box.appendChild(list);
+      return { node: box, secs: 15 };
+    },
+
     /* 피드(상단 한 줄 알림)는 쓰지 않는다 — 트레이가 직접 보여 준다 */
     actLabel: function () { return null; },
 

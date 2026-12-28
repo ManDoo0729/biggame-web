@@ -9,7 +9,7 @@
   'use strict';
   var NB = (window.NB = window.NB || {});
 
-  NB.APP_VERSION = '1.9.7';
+  NB.APP_VERSION = '1.9.8';
 
   var NB_TEXT = {
     common: {
@@ -394,7 +394,14 @@
       boardAria: '흑과 백 대결 트레이',
       emptyOpp: '상대 타일',
       emptyMine: '내 타일 자리',
-      notTurn: '내 차례가 아니에요'
+      notTurn: '내 차례가 아니에요',
+      /* v1.9.8 — 게임 종료 후 라운드별 복기표 */
+      reviewTitle: '라운드 복기',
+      reviewLegend: '나 vs 상대',
+      reviewWin: '승',
+      reviewLose: '패',
+      reviewDraw: '무',
+      reviewAria: '라운드별 복기표'
     }
     ,
     theme: {
@@ -419,6 +426,17 @@
 
   /* ---------------- 업데이트 공지 게시판 (패치노트) ---------------- */
   var CHANGELOG = [
+    {
+      version: "1.9.8", date: "2026.12.29", title: "《빅게임》 흑과 백 종료 후 복기 공개",
+      items: [
+        "🖤 《흑과 백》 종료 후 복기 공개",
+        "🔢 게임이 끝나면 라운드별 복기표",
+        "🙈 숫자 공개: 종료 후 공개·비공개 선택",
+        "⚔️ 진행 중에는 지금처럼 철저히 비밀",
+        "📊 라운드별 승·패·무 · 연장전 구분",
+        "🎀 곰·고양이 테마 모두 자연스럽게",
+      ],
+    },
     {
       version: "1.9.7", date: "2026.12.29", title: "《빅게임》 고양이 테마 클래식 체리 레드 리스타일",
       items: [

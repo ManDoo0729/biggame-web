@@ -313,6 +313,82 @@
 .bw-hpill.r-draw { background: #EFEBE4; border-color: #CFC5B4; color: #6B5A48; }
 .bw-hpill.ot { border-style: dashed; }
 
+/* ---------- 7) v1.9.8 게임 종료 후 라운드 복기표 (공용 결과 카드 .over-card 안) ----------
+   테마 토큰(var(--card-2)·--line·--ink·--muted·--green·--red)을 써서 곰·고양이 테마와
+   낮·노을·밤 무드 모두 자연스럽게 어울린다. 타일 칩은 게임 안 타일과 같은 매트 차콜/아이보리. */
+.over-card.over-has-extra {
+  max-height: calc(100vh - 24px); max-height: calc(100dvh - 24px);
+  overflow-y: auto; -webkit-overflow-scrolling: touch;
+}
+.bw-review {
+  margin: 12px 0 2px; padding: 10px 10px 9px; border-radius: 14px;
+  background: var(--card-2); border: 1.5px solid var(--line);
+  text-align: left; box-sizing: border-box;
+}
+.bw-review-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; padding: 0 2px 6px; }
+.bw-review-title { font-family: var(--font-head); font-weight: 800; font-size: 13.5px; color: var(--ink); letter-spacing: -.1px; }
+.bw-review-legend { font-family: var(--font-head); font-weight: 700; font-size: 11px; color: var(--muted); white-space: nowrap; }
+.bw-review-list {
+  display: flex; flex-direction: column; gap: 4px;
+  max-height: 280px; overflow-y: auto; -webkit-overflow-scrolling: touch;
+  padding: 2px 3px 2px 2px;
+}
+@media (max-height: 820px) { .bw-review-list { max-height: 220px; } }
+@media (max-height: 700px) { .bw-review-list { max-height: 130px; } }
+@media (max-height: 640px) { .bw-review-list { max-height: 100px; } }
+.bw-rseg { display: flex; align-items: center; gap: 8px; margin: 4px 0 1px; }
+.bw-rseg::before, .bw-rseg::after { content: ''; flex: 1; height: 1px; background: var(--line); }
+.bw-rseg-txt { font-family: var(--font-head); font-weight: 800; font-size: 11px; color: var(--muted); white-space: nowrap; }
+.bw-rrow {
+  display: grid; grid-template-columns: 34px minmax(0, 1fr) 20px minmax(0, 1fr) 24px;
+  align-items: center; gap: 6px; min-height: 27px; padding: 2px 6px;
+  border-radius: 9px; background: var(--card); border: 1px solid var(--line);
+  box-sizing: border-box;
+}
+.bw-rno {
+  font-family: var(--font-num); font-weight: 800; font-size: 12px; line-height: 1;
+  color: var(--muted); text-align: center; white-space: nowrap;
+}
+.bw-rrow.ot .bw-rno { color: var(--amber); }
+.bw-rtile {
+  position: relative; display: inline-flex; align-items: center; justify-content: center;
+  width: 100%; height: 22px; padding: 0 5px; border-radius: 7px; box-sizing: border-box;
+  font-family: var(--font-head); font-weight: 800; font-size: 12px; line-height: 1; white-space: nowrap;
+}
+.bw-rtile.b {
+  color: #FFF8EA;
+  background: linear-gradient(180deg, #4E4A46 0%, #38342F 52%, #2B2825 100%);
+  border: 1.5px solid #201D1B;
+  box-shadow: 0 2px 0 #1A1816, inset 0 1px 0 rgba(255,255,255,.16);
+}
+.bw-rtile.w {
+  color: #3C3229;
+  background: linear-gradient(180deg, #FFFCF2 0%, #F8EFDC 55%, #ECDFC4 100%);
+  border: 1.5px solid #C8B38E;
+  box-shadow: 0 2px 0 #BEA683, inset 0 1px 0 rgba(255,255,255,.95);
+}
+.bw-rtile.lead { box-shadow: 0 0 0 2px rgba(240,196,98,.85), 0 2px 0 #1A1816; }
+.bw-rtile.w.lead { box-shadow: 0 0 0 2px rgba(240,196,98,.85), 0 2px 0 #BEA683; }
+.bw-rlead {
+  position: absolute; top: -7px; left: -6px; z-index: 2;
+  width: 15px; height: 15px; border-radius: 50%;
+  display: inline-flex; align-items: center; justify-content: center;
+  font-style: normal; font-family: var(--font-head); font-weight: 800; font-size: 9px; line-height: 1;
+  background: linear-gradient(180deg, #FFE7A6, #F0C462); border: 1.5px solid #B9854E; color: #6A4310;
+  box-sizing: border-box;
+}
+.bw-rvs {
+  font-family: var(--font-head); font-weight: 800; font-size: 10.5px; line-height: 1;
+  color: var(--muted); text-align: center;
+}
+.bw-rres {
+  font-family: var(--font-head); font-weight: 800; font-size: 13px; line-height: 1;
+  text-align: center; white-space: nowrap;
+}
+.bw-rres.r-win { color: var(--green); }
+.bw-rres.r-lose { color: var(--red); }
+.bw-rres.r-draw { color: var(--muted); }
+
 /* ---------- 애니메이션 ---------- */
 @keyframes bwPulse { 0%, 100% { opacity: 1; } 50% { opacity: .55; } }
 @keyframes bwBlink { 0%, 100% { opacity: .9; } 50% { opacity: .35; } }
