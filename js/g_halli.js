@@ -90,7 +90,6 @@
       fired = true;
       ui._gateFiredAt = revealAtMs;
       try { if (ctx && ctx.sfx) ctx.sfx('flip'); } catch (e0) {}
-      try { NB.haptic(8); } catch (e1) {}
       if (ui._gateCb) { try { ui._gateCb(); } catch (e2) {} }
       if (NB.pollRoomNow) { try { NB.pollRoomNow(); } catch (e3) {} }
     }
@@ -188,6 +187,8 @@
       /* v1.9.9 — 틱 동시 공개 게이트. 서버 pending 은 revealAtMs 전까지 뒷면(공개 중)으로만 보여 주고,
          revealAtMs 순간 rAF 정밀 타이머로 양쪽이 같은 프레임에 앞면·합계를 연다. */
       var gateNow = NB.serverNowMs ? NB.serverNowMs() : Date.now();
+      /* v2.0.0 — 방 설정 '카드 여는 연출' (flipAnim): 'off' 면 플립 회전 애니메이션 없이 예약 시각에 즉시 표시 */
+      var flipAnimOn = !(view.flipAnim === 'off' || (view.settings && view.settings.flipAnim === 'off'));
       var pend = (view.phase === 'playing' && view.pending) ? view.pending : null;
       var gateOpen = !pend || gateNow >= pend.revealAtMs;
       var gateSeat = (pend && !gateOpen) ? pend.seat : -1;
@@ -281,7 +282,7 @@
         /* 상대 앞 공개 과일 카드 슬롯 */
         var cardWrap = el('div', 'halli-ocard');
         var curSig = p.top ? (p.top[0] + p.top[1] + ':' + p.pile) : '';
-        var freshFlip = !!(flips[seat]) || (!!curSig && !!prevTop['s' + seat] && prevTop['s' + seat] !== curSig);
+        var freshFlip = flipAnimOn && (!!(flips[seat]) || (!!curSig && !!prevTop['s' + seat] && prevTop['s' + seat] !== curSig));
         if (gateSeat === seat) {
           /* 공개 예정 카드 — 아직 앞면·합계는 보여 주지 않는다 */
           var pendTop = el('div', 'halli-top pending-flip');
@@ -334,12 +335,11 @@
         if (pend && !gateOpen) return;
         if (ui._ringAt && (Date.now() - ui._ringAt) < 450) return;
         ui._ringAt = Date.now();
-        /* Optimistic: 누르는 즉시 울림·눌림·진동을 먼저 보여 주고 요청은 뒤에서 보낸다 */
+        /* Optimistic: 누르는 즉시 울림·눌림을 먼저 보여 주고 요청은 뒤에서 보낸다 (v2.0.0 — 진동 제거) */
         bell.classList.remove('ringing');
         void bell.offsetWidth;
         bell.classList.add('ringing', 'pressed');
         try { ctx.sfx('bell'); } catch (e0) {}
-        try { NB.haptic(24); } catch (e1) {}
         var bc = ctx.centerOf(bell);
         if (NB.fx && NB.fx.ripple) { try { NB.fx.ripple(bc.x, bc.y, '#E8B04A'); } catch (e2) {} }
         ctx.send({ type: 'ring', expected_rev: view.tableRev, round: view.round, reveal_ms: pend ? pend.revealAtMs : 0 });
@@ -387,10 +387,9 @@
         if (!meP || meP.out || meP.deck <= 0) return;
         if (pend && !gateOpen) return;   /* v1.9.9 — 공개 중엔 다음 카드를 뒤집지 않는다 */
         if (ui._optFlip && (Date.now() - ui._optFlip.at) < 1500) return;
-        /* Optimistic: 누르는 즉시 소리·진동 + 뒤집히는 카드 연출 */
+        /* Optimistic: 누르는 즉시 소리 + 뒤집히는 카드 연출 (v2.0.0 — 진동 제거) */
         ui._optFlip = { at: Date.now(), rev: view.tableRev };
         try { ctx.sfx('flip'); } catch (e0) {}
-        try { NB.haptic(10); } catch (e1) {}
         ctx.send({ type: 'flip' });
         if (ctx.rerender) ctx.rerender();
       }
@@ -422,14 +421,14 @@
         meRow.appendChild(el('div', 'halli-flip-arrow' + (canPlay ? ' active' : ''), '›'));
         var mySlot = el('div', 'halli-pile-slot halli-my-top');
         var mySig = meP.top ? (meP.top[0] + meP.top[1] + ':' + meP.pile) : '';
-        var myFresh = !!(flips[me]) || (!!mySig && !!prevTop.me && prevTop.me !== mySig);
+        var myFresh = flipAnimOn && (!!(flips[me]) || (!!mySig && !!prevTop.me && prevTop.me !== mySig));
         if (gateSeat === me) {
           var myPendTop = el('div', 'halli-top pending-flip');
           myPendTop.appendChild(bellBackMark());
           mySlot.appendChild(myPendTop);
         } else if (optFlip) {
-          /* 서버 응답 전: 누르는 즉시 뒤집히는 카드(뒤집기 3D 0.28s) */
-          var optCard = el('div', 'halli-top flip3d halli-opt');
+          /* 서버 응답 전: 누르는 즉시 뒤집히는 카드(뒤집기 3D 0.28s) — 연출 끄기면 뒷면만 즉시 */
+          var optCard = el('div', 'halli-top ' + (flipAnimOn ? 'flip3d ' : 'pending-flip ') + 'halli-opt');
           optCard.appendChild(bellBackMark());
           mySlot.appendChild(optCard);
         } else if (meP.top) {

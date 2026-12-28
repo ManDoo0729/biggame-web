@@ -473,3 +473,17 @@
 #screen-game.oc-min .oc-btns .onecard-btn.oc-catch-race {
   flex: 1 1 0; min-width: 0; min-height: 50px; font-size: 16px; letter-spacing: .2px;
 }
+
+/* ---------- v2.0.0: 종료 시 상대 남은 손패 공개 (미니 카드 배지) ---------- */
+.oc-wrap.tt-oc .oc-mini-face {
+  display: inline-flex; align-items: center; justify-content: center;
+  height: 19px; padding: 0 4px; border-radius: 5px; box-sizing: border-box;
+  background: linear-gradient(180deg, #FFFFFF, #F4EBD8); border: 1px solid #C7A06B;
+  box-shadow: 0 1px 0 #C7A06B; font-style: normal; font-family: var(--font-num); font-weight: 800;
+  font-size: 10px; line-height: 1; color: #2A2A30; white-space: nowrap; flex: none;
+}
+.oc-wrap.tt-oc .oc-mini-face + .oc-mini-face { margin-left: -1px; }
+.oc-wrap.tt-oc .oc-mini-face.h, .oc-wrap.tt-oc .oc-mini-face.d { color: #C81E1E; }
+.oc-wrap.tt-oc .oc-mini-face.jk { background: linear-gradient(180deg, #FFF2C4, #F0C861); color: #7A4A08; }
+#screen-game.oc-min .oc-wrap.tt-oc .oc-mini-face { height: 15px; padding: 0 2px; font-size: 8.5px; border-radius: 4px; }
+#screen-game.oc-min .oc-wrap.tt-oc.is-2p .oc-mini-face { height: 19px; padding: 0 3px; font-size: 10px; }

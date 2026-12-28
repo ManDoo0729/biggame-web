@@ -296,11 +296,11 @@
         b.type = 'button';
         if (disabled) b.disabled = true;
         if (isJ) {
-          /* v1.9.2 — 조커 타일: 토이풍 광대 모자·방울·별 일러스트 (─ + '조커' 배지 유지) */
-          b.appendChild(el('span', 'dv-jok-dash', tileLabel(t)));
+          /* v2.0.0 — 정품 다빈치 코드의 '—' 볼드 대시 바 타일 (흑 타일=흰 대시 · 백 타일=검은 대시) */
           var ja = el('span', 'dv-joker-art');
-          ja.innerHTML = (NB.jokerArt ? NB.jokerArt(t === 'BJ' ? 'mono' : 'white') : '');
+          ja.innerHTML = (NB.jokerDashArt ? NB.jokerDashArt(t === 'BJ' ? 'b' : 'w') : '');
           b.appendChild(ja);
+          b.appendChild(el('span', 'dv-jok-dash', tileLabel(t)));
         } else {
           b.textContent = tileLabel(t);
         }
@@ -650,7 +650,8 @@
           n2.textContent = '연속 ' + view.guessChain + ' ✓';
           controls.appendChild(n2);
         }
-        var stop = NB.btn.make(T.davinci.stop, 'btn ghost block', {
+        var stop = NB.btn.make(mustGuess ? (T.davinci.stopGo || '계속 추리') : T.davinci.stop, 'btn dv-stop-btn ' + (mustGuess ? 'dv-stop-wait' : 'dv-stop-go'), {
+          aria: mustGuess ? (T.davinci.stopGo || '계속 추리') : T.davinci.stop,
           disabled: mustGuess,
           onClick: function () {
             if (stop.disabled) return;

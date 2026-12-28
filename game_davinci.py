@@ -682,8 +682,11 @@ def view(st, seat):
     v = base_view(st, seat)
     v["game"] = "davinci"
     n_pl = len(st["players"])
+    # v2.0.0 — 게임이 완전히 끝나면(phase == 'over') 내·상대 모든 타일을 앞면으로 공개한다.
+    # (진행 중 playing 단계에서는 기존처럼 숨은 타일 숫자를 절대 내리지 않는다)
+    over = st.get("phase") == "over"
     # v1.8.1 — 초기 조커 위치를 아직 정하지 않은 좌석의 숨은 타일은 다른 사람에게 색조차 보이지 않게 중립 마스킹("?")
-    masked_seats = set(i for i in range(n_pl) if i != seat and _joker_pending(st, i))
+    masked_seats = set() if over else set(i for i in range(n_pl) if i != seat and _joker_pending(st, i))
     pen = st.get("penalty")
     v["penalty"] = dict(pen) if pen else None
     v["pendingNext"] = bool(pen)
@@ -755,6 +758,10 @@ def view(st, seat):
         hidden = sum(1 for r in p["rev"] if not r)
         if i == seat:
             rack = [{"t": t, "r": p["rev"][k]} for k, t in enumerate(p["rack"])]
+        elif over:
+            # v2.0.0 — 종료 시 전원 타일 앞면 공개
+            hidden = 0
+            rack = [{"t": t, "r": True, "c": t[0], "no": []} for k, t in enumerate(p["rack"])]
         elif i in masked_seats:
             # 아직 조커 자리를 정하지 않은 좌석: 숨은 타일은 색·조커 여부 없이 중립 '?' (masked) 로만
             rack = []

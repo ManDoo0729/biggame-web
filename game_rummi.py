@@ -543,8 +543,11 @@ def view(st, seat):
     v["table"] = tbl
     v["lastCommit"] = lc
     v["poolCount"] = len(st["pool"])
-    v["players"] = [
-        {
+    # v2.0.0 — 게임 종료(phase == 'over') 시 모든 플레이어의 남은 타일 공개
+    over = st.get("phase") == "over"
+    v["players"] = []
+    for i, p in enumerate(st["players"]):
+        pv = {
             "name": p["name"],
             "bot": p["bot"],
             "auto": is_auto(st, i),
@@ -552,8 +555,10 @@ def view(st, seat):
             "melded": p["melded"],
             "isTurn": st.get("turn") == i,
         }
-        for i, p in enumerate(st["players"])
-    ]
+        if over:
+            pv["hand"] = list(p["hand"])
+            pv["handRevealed"] = True
+        v["players"].append(pv)
     if seat is not None and 0 <= seat < len(st["players"]):
         v["hand"] = list(st["players"][seat]["hand"])
         v["melded"] = bool(st["players"][seat]["melded"])

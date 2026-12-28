@@ -500,7 +500,8 @@ def view(st, seat):
     v = base_view(st, seat)
     v["game"] = "blackjack"
     n = len(st["players"])
-    revealed = bool(st.get("dealerRevealed"))
+    # v2.0.0 — 게임이 끝나면(phase == 'over') 딜러 홀 카드까지 전부 공개한다
+    revealed = bool(st.get("dealerRevealed")) or st.get("phase") == "over"
     d = st["dealer"]
     dealer_cards = []
     for idx, c in enumerate(d):

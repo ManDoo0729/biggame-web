@@ -407,6 +407,14 @@
         var cnt = el('b', 'rk-ocnt', '(' + p.count + ')');
         chip.appendChild(cnt);
         if (p.melded) chip.appendChild(el('i', 'rk-ocheck', '✓'));
+        /* v2.0.0 — 게임 종료(phase == 'over') 시 모든 플레이어 남은 타일 공개 */
+        if (view.phase === 'over' && p.hand && typeof p.hand.length === 'number') {
+          var rev = el('span', 'rm-oreveal');
+          p.hand.forEach(function (t) {
+            rev.appendChild(el('i', 'rk-otile ' + tileClass(t), isJoker(t) ? '★' : String(tileNum(t))));
+          });
+          chip.appendChild(rev);
+        }
         others.appendChild(chip);
       });
       wrap.appendChild(others);

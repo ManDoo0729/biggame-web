@@ -1,6 +1,7 @@
-/* 빅게임 — 알까기 (Alkkagi) · v1.9.9
-   - 따뜻한 허니 오크 19×19 원목 바둑판 + 광택 흑/백 돌 (확정 시안 downloads/alkkagi-draft-1-oak.png)
-   - 반원 컬러 파워 게이지: 초록(SAFE) → 노랑(적당) → 빨강(DANGER · 동반 탈락 주의)
+/* 빅게임 — 알까기 (Alkkagi) · v2.0.0
+   - 따뜻한 허니 오크 19×19 원목 바둑판 + 광택 흑/백 돌
+   - v2.0.0 — 리얼 2D 탄성 충돌 물리(서버)의 키프레임를 60fps 로 보간 재생
+   - 반원 컬러 파워 게이지: 초록(SAFE) → 노랑(적당) → 빨강(강함 · 빗나가면 내 돌도 아웃 위험)
    - requestAnimationFrame 60fps 보간 재생 · 마찰 감속 · 충돌 파동/흔들림 · 매끄러운 슬링샷 드래그
    - 새총(반대) 조작: 당긴 방향의 정반대로 발사. seat 1 은 180° 회전(내 돌이 항상 아래). */
 (function () {
@@ -35,9 +36,9 @@
     return { pullX: pullX, pullY: pullY, launchX: -pullX / len, launchY: -pullY / len, power: pw, pullLen: len };
   };
 
-  /* v1.9.9 — 파워 구간 색: 초록(안전) → 노랑(적당) → 빨강(위험·동반 탈락) */
+  /* v2.0.0 — 파워 구간 색: 초록(안전) → 노랑(적당) → 빨강(강함 · 빗나가면 내 돌도 밖으로) */
   function powerTone(p, safeP, dangerP) {
-    if (p >= dangerP) return { key: 'danger', label: '위험! 과한 힘', color: '#E0483E' };
+    if (p >= dangerP) return { key: 'danger', label: '강함! 빗나감 주의', color: '#E0483E' };
     if (p >= safeP) return { key: 'good', label: '적당', color: '#E3A52B' };
     return { key: 'safe', label: '안전', color: '#2F9E5B' };
   }
@@ -172,8 +173,9 @@
         }
       }
       idleStatus();
-      if (view.phase === 'playing' && shots && shots.overshoot && ui._anim && !ui._animDone) {
-        status.textContent = '과한 힘! 내 돌도 함께 아웃!';
+      if (view.phase === 'playing' && shots && ui._anim && !ui._animDone) {
+        if (shots.selfLost && shots.selfLost.length) status.textContent = '과한 힘! 내 돌도 함께 아웃!';
+        else if (shots.overshoot) status.textContent = '강력 충돌!';
       }
       status.className = 'ak-status' + (view.turn === me && view.phase === 'playing' ? ' mine' : '');
       wrap.appendChild(status);
@@ -537,20 +539,21 @@
           }
         }
 
-        /* 과한 힘 경고 배너 */
-        if (cur.anim && cur.anim.shot && cur.anim.shot.overshoot && cur.anim.t < 1.35) {
-          var alpha = Math.min(1, 1.35 - cur.anim.t);
+        /* v2.0.0 — 강력 충돌 배너: 내 돌이 빗나가 떨어졌으면 '과한 힘! 내 돌 아웃', 아니면 '강력 충돌!' */
+        var shotSelfLost = cur.anim && cur.anim.shot && cur.anim.shot.selfLost && cur.anim.shot.selfLost.length;
+        if (cur.anim && cur.anim.shot && (shotSelfLost || cur.anim.shot.overshoot) && cur.anim.t < 1.2) {
+          var alpha = Math.min(1, 1.2 - cur.anim.t);
           c.save();
           c.globalAlpha = Math.max(0.25, alpha);
           var bw2 = Math.min(size - 60, 220), bh2 = Math.max(28, size * 0.075);
           roundRect(c, (size - bw2) / 2, by0 + bw * 0.045, bw2, bh2, bh2 / 2);
-          c.fillStyle = 'rgba(200,48,40,0.92)';
+          c.fillStyle = shotSelfLost ? 'rgba(200,48,40,0.92)' : 'rgba(196,112,30,0.92)';
           c.fill();
           c.strokeStyle = 'rgba(255,220,210,0.9)'; c.lineWidth = 2; c.stroke();
           c.fillStyle = '#FFFFFF';
           c.font = '800 ' + Math.max(12, Math.round(size * 0.036)) + 'px system-ui, -apple-system, sans-serif';
           c.textAlign = 'center'; c.textBaseline = 'middle';
-          c.fillText('과한 힘! 내 돌도 아웃', size / 2, by0 + bw * 0.045 + bh2 / 2 + 1);
+          c.fillText(shotSelfLost ? '과한 힘! 내 돌 아웃' : '강력 충돌!', size / 2, by0 + bw * 0.045 + bh2 / 2 + 1);
           c.restore();
         }
 
@@ -712,7 +715,7 @@
       if (view.phase !== 'playing') return;
       if (view.turn === me) {
         var tip = el('div', 'pill-note hot');
-        tip.textContent = '뒤로 당겼다 놓기 · 빨간 구간은 동반 탈락!';
+        tip.textContent = '뒤로 당겼다 놓기 · 빨간 구간은 빗나가면 내 돌도 아웃!';
         controls.appendChild(tip);
       } else {
         var tp2 = players[view.turn];

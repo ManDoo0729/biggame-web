@@ -97,7 +97,7 @@
         list.appendChild(row);
       });
       box.appendChild(list);
-      return { node: box, secs: 15 };
+      return { node: box, secs: 15, toggle: true, toggleLabel: B.reviewToggle || '복기 보기', toggleClose: B.reviewClose || '복기 접기' };
     },
 
     /* 피드(상단 한 줄 알림)는 쓰지 않는다 — 트레이가 직접 보여 준다 */
@@ -265,7 +265,12 @@
       var oppSlot = el('div', 'bw-slot bw-slot-opp' + (theirs ? ' filled ' + theirs.color : '') + (oppLeadNow ? ' lead' : ''));
       oppSlot.id = 'bw-slot-opp';
       if (theirs) {
-        oppSlot.appendChild(colorFace(el, theirs.color));
+        /* v2.0.0 — each_round: 판정 순간(reveal)에 서버가 상대 숫자(played.opp.num)를 내려 준다 */
+        if (theirs.num !== undefined && theirs.num !== null) {
+          oppSlot.appendChild(tileFace(el, theirs.num, 'revealed'));
+        } else {
+          oppSlot.appendChild(colorFace(el, theirs.color));
+        }
       } else {
         oppSlot.appendChild(el('span', 'bw-slot-ghost', ''));
       }
@@ -297,6 +302,14 @@
         var res = el('div', 'bw-result r-' + last.result);
         res.id = 'bw-result';
         res.appendChild(el('b', 'bw-result-main', last.result === 'win' ? B.win : (last.result === 'lose' ? B.lose : B.draw)));
+        /* v2.0.0 — each_round: 판정 순간 숫자 공개 (결과 바에도 나란히 표시) */
+        if (last.myNum !== undefined && last.myNum !== null && last.oppNum !== undefined && last.oppNum !== null) {
+          var nums = el('div', 'bw-res-nums');
+          nums.appendChild(el('span', 'bw-rn ' + (last.myColor === 'black' ? 'b' : 'w'), (last.myColor === 'black' ? B.black : B.white) + ' ' + last.myNum));
+          nums.appendChild(el('span', 'bw-res-vs', B.vs));
+          nums.appendChild(el('span', 'bw-rn ' + (last.oppColor === 'black' ? 'b' : 'w'), (last.oppColor === 'black' ? B.black : B.white) + ' ' + last.oppNum));
+          res.appendChild(nums);
+        }
         if (nextLeader !== null && nextLeader !== undefined) {
           var nxt = el('div', 'bw-result-next');
           nxt.appendChild(el('span', 'bw-next-lbl', '다음 선'));
@@ -357,7 +370,11 @@
           var myC = h.myColor === 'black' ? B.black : B.white;
           var opC = h.oppColor === 'black' ? B.black : B.white;
           var rr = h.result === 'win' ? B.histWin : (h.result === 'lose' ? B.histLose : B.histDraw);
-          hist.appendChild(el('span', cls, tag + ' ' + myC + ' vs ' + opC + ' ' + rr));
+          /* v2.0.0 — each_round: 이미 판정이 난 라운드는 기록에도 숫자를 함께 표시 */
+          var hasNums = (h.myNum !== undefined && h.myNum !== null && h.oppNum !== undefined && h.oppNum !== null);
+          hist.appendChild(el('span', cls, hasNums
+            ? (tag + ' ' + myC + ' ' + h.myNum + ' vs ' + opC + ' ' + h.oppNum + ' ' + rr)
+            : (tag + ' ' + myC + ' vs ' + opC + ' ' + rr)));
         });
         wrap.appendChild(hist);
       }

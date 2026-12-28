@@ -9,7 +9,7 @@
   'use strict';
   var NB = (window.NB = window.NB || {});
 
-  NB.APP_VERSION = '1.9.9';
+  NB.APP_VERSION = '2.0.0';
 
   var NB_TEXT = {
     common: {
@@ -174,6 +174,8 @@
       backToWaitingMove: '대기방으로 이동',
       leaveRoomFull: '방 완전히 나가기',
       countdownSuffix: '초 후 대기방으로 이동…',
+      /* v2.0.0 — 결과 표시 시간 '직접 누를 때까지'(수동) */
+      overManual: '결과를 다 본 뒤 [대기방으로]를 누르면 이동해요',
       waitingMovedToast: '대기방으로 이동했어요',
       forfeitTitle: '포기하고 대기방으로 돌아가요',
       forfeitSuffix: '님이 포기했습니다!',
@@ -234,6 +236,7 @@
       drawW: '흰 뽑기',
       drawB: '검 뽑기',
       stop: '멈추기',
+      stopGo: '계속 추리',
       cancel: '취소',
       guess: '추리',
       joker: '조커',
@@ -402,7 +405,10 @@
       reviewWin: '승',
       reviewLose: '패',
       reviewDraw: '무',
-      reviewAria: '라운드별 복기표'
+      reviewAria: '라운드별 복기표',
+      /* v2.0.0 — 결과 시트 안 [복기 보기] 토글 */
+      reviewToggle: '복기 보기',
+      reviewClose: '복기 접기'
     }
     ,
     theme: {
@@ -427,6 +433,17 @@
 
   /* ---------------- 업데이트 공지 게시판 (패치노트) ---------------- */
   var CHANGELOG = [
+    {
+      version: "2.0.0", date: "2026.12.29", title: "《빅게임》 v2.0.0 메가 폴리시",
+      items: [
+        "⚡ 알까기 리얼 2D 탄성 물리 재작성",
+        "🏁 위 승리 배너 + 아래 결과 시트",
+        "🔓 종료 시 카드·타일 전부 공개",
+        "⏱️ 결과 표시 시간 5·10·15초·수동",
+        "🃏 다빈치 조커·블랙잭 화면 정돈",
+        "🔔 할리갈리 연출 설정 · AI 목록 제외",
+      ],
+    },
     {
       version: "1.9.9", date: "2026.12.29", title: "《빅게임》 5종 메가 업그레이드",
       items: [

@@ -181,6 +181,19 @@
     return node;
   }
 
+  /* v2.0.0 — 게임 종료 시 상대 남은 손패 공개용 미니 카드 배지 (예: ♠5 · ♥K · ★) */
+  function miniFaceEl(el, card) {
+    if (isJoker(card)) {
+      var jb = el('i', 'oc-mini-face jk ' + card, '★');
+      jb.setAttribute('data-card', card);
+      return jb;
+    }
+    var suit = cardSuit(card);
+    var n = el('i', 'oc-mini-face ' + suit, (SUIT_SYM_TXT[suit] || suit) + cardRank(card));
+    n.setAttribute('data-card', card);
+    return n;
+  }
+
   function hiddenNode(tag, cls) {
     var n = NB.el(tag, cls);
     n.style.display = 'none';
@@ -806,17 +819,23 @@
         var subTxt = p.out ? '탈락' : (p.count + '장' + (p.count === 1 && p.onecard ? ' · 원카드 ✓' : ''));
         if (o.sub && o.sub.textContent !== subTxt) o.sub.textContent = subTxt;
         var fanN = NB.clamp(p.count || 0, 0, 5);
-        var fanSig = fanN + ':' + (p.count || 0);
+        /* v2.0.0 — phase == 'over' 이면 서버가 모든 플레이어의 남은 손패(p.hand)를 공개한다 */
+        var revealHand = (view.phase === 'over' && p.hand && typeof p.hand.length === 'number');
+        var fanSig = revealHand ? ('O:' + p.hand.join(',')) : (fanN + ':' + (p.count || 0));
         if (D._oppSig[i] !== fanSig) {
           D._oppSig[i] = fanSig;
           ctx.clear(o.fan);
-          for (var fb = 0; fb < fanN; fb++) {
-            var bk = el('i', 'oc-mini-back');
-            bk.style.setProperty('--fi', String(fb));
-            bk.style.setProperty('--fn', String(fanN));
-            o.fan.appendChild(bk);
+          if (revealHand) {
+            p.hand.forEach(function (card) { o.fan.appendChild(miniFaceEl(el, card)); });
+          } else {
+            for (var fb = 0; fb < fanN; fb++) {
+              var bk = el('i', 'oc-mini-back');
+              bk.style.setProperty('--fi', String(fb));
+              bk.style.setProperty('--fn', String(fanN));
+              o.fan.appendChild(bk);
+            }
+            if (p.count > 5) o.fan.appendChild(el('b', 'oc-mini-more', '+' + (p.count - 5)));
           }
-          if (p.count > 5) o.fan.appendChild(el('b', 'oc-mini-more', '+' + (p.count - 5)));
         }
         /* 좌석 아래 경고/잡기 — 일반 흐름(필요할 때만 표시) */
         /* v1.9.2 — 1장 남은 상대가 한 명이면 하단 공용 [원카드!] 버튼이 잡기를 맡고,

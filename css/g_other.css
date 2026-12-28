@@ -857,3 +857,15 @@ html[data-mood="night"] .yd-tray { background: rgba(50,46,74,.82); border-color:
   }
 .yd-die:active:not(:disabled) { transform: none; }
 }
+
+/* ---------- v2.0.0: 루미큐브 종료 시 남은 타일 공개 배지 ---------- */
+.rm-oreveal { display: inline-flex; flex-wrap: wrap; gap: 2px; margin-left: 3px; align-items: center; }
+.rk-otile {
+  display: inline-flex; align-items: center; justify-content: center;
+  min-width: 17px; height: 17px; padding: 0 3px; border-radius: 4px; box-sizing: border-box;
+  background: linear-gradient(180deg, #FFFFFF, #F4EBD8); border: 1px solid #C9BCA2;
+  font-style: normal; font-family: var(--font-num); font-weight: 800; font-size: 10px; line-height: 1;
+  color: #1F2937;
+}
+.rk-otile.cR { color: #C81E1E; }
+.rk-otile.cJ { background: linear-gradient(180deg, #FFF2C4, #F0C861); color: #7A4A08; }

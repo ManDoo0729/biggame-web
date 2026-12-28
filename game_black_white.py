@@ -9,15 +9,13 @@
   · 9라운드 종료 후 동점이면 0~8 타일 9장을 새로 받아 연장전(ot 1, 2, …) 자동 진행
   · 턴 제한 시간 초과 → 남은 타일 중 무작위 1장 자동 제출
 
-★ 비밀 정보 원칙 (v1.9.8 — 방 설정 `revealNumbers`)
-  · 게임 진행 중(playing · reveal · 연장전 등 모든 중간 상태)에는
+★ 비밀 정보 원칙 (v2.0.0 — 방 설정 `revealNumbers` 3단계)
+  · 'each_round'(기본): 라운드 승패가 갈리는 순간(stage == 'reveal')에만 그 라운드의 상대 숫자를
+    공개한다(played.opp.num · last/history 의 상대 숫자). 선·후가 타일을 내는 동안에는 색만 보인다.
+  · 'on_end': 게임 진행 중(playing · reveal · 연장전 등 모든 중간 상태)에는
     상대가 어떤 '숫자'를 냈는지 서버 응답(state · fx · log · history)에 절대 싣지 않는다.
-    내보내는 것은 내 손패 · 내가 낸 숫자, 상대가 낸 색(black/white),
-    상대의 남은 흑/백 개수, 라운드 승패(win/lose/draw)뿐이다.
-  · 게임이 완전히 끝난 뒤(phase == 'over', 연장전 끝 포함)에는
-    revealNumbers == 'on_end'(기본: 게임 종료 후 공개)일 때만 좌석별 복기(review)를 내려 준다
-    — 각 라운드의 (라운드·선공·내 타일 색/숫자·상대 타일 색/숫자·승/패/무승부).
-    revealNumbers == 'never'(비공개·원작)이면 종료 후에도 숫자를 절대 내리지 않는다.
+    게임이 완전히 끝난 뒤(phase == 'over')에만 좌석별 복기(review)를 내려 준다.
+  · 'never'(비공개·원작): 종료 후에도 숫자를 절대 내리지 않는다.
   (st["hands"] · st["picks"] · st["rounds"] 의 숫자는 내부 전용 — view() 가 걸러 낸다)
 """
 from game_common import (
@@ -40,7 +38,7 @@ RULES = [
     "높은 숫자가 승점 +1 · 같으면 무승부",
     "라운드 승자가 다음 선 · 무승부면 선 유지",
     "9라운드 끝 승점 높으면 승리 · 동점은 연장전",
-    "5점 선취 · 종료 후 복기 공개(기본) · 진행 중 비밀",
+    "5점 선취 · 진행 중 비밀 · 라운드·종료 후 복기 공개",
 ]
 SETTINGS = [
     {
@@ -51,22 +49,24 @@ SETTINGS = [
         ],
         "default": "9r",
     },
-    # v1.9.8 — 숫자 공개: 게임 종료 후 복기 공개(기본) / 비공개(원작)
+    # v2.0.0 — 숫자 공개 3단계: 라운드마다 바로 공개(기본) / 게임 종료 후 공개 / 비공개(원작)
     {
         "id": "revealNumbers", "label": "숫자 공개", "type": "choice",
         "options": [
-            {"v": "on_end", "label": "게임 종료 후 공개 (기본)"},
+            {"v": "each_round", "label": "라운드마다 바로 공개 (기본)"},
+            {"v": "on_end", "label": "게임 종료 후 공개"},
             {"v": "never", "label": "비공개(원작)"},
         ],
-        "default": "on_end",
+        "default": "each_round",
     },
     {"id": "history", "label": "지난 라운드 기록", "type": "toggle", "default": True},
 ]
 
 BLACK = "black"
 WHITE = "white"
-REVEAL_ON_END = "on_end"       # v1.9.8 — 게임 종료 후 라운드별 복기 공개(기본)
-REVEAL_NEVER = "never"         # v1.9.8 — 종료 후에도 숫자 비공개(원작)
+REVEAL_EACH_ROUND = "each_round"  # v2.0.0 — 라운드 승패가 갈리는 즉시 그 라운드 상대 숫자 공개(기본)
+REVEAL_ON_END = "on_end"         # v1.9.8 — 게임 종료 후 라운드별 복기 공개
+REVEAL_NEVER = "never"            # v1.9.8 — 종료 후에도 숫자 비공개(원작)
 TILES = tuple(range(9))          # 0..8
 ROUNDS = 9                       # 한 세그먼트(본선/연장전 한 판) 라운드 수
 FIRST5 = 5                       # 5점 선취 목표
@@ -92,9 +92,9 @@ def _show_history(st):
 
 
 def _reveal_mode(st):
-    """v1.9.8 — 숫자 공개 설정: 'on_end'(종료 후 공개·기본) / 'never'(비공개·원작)."""
-    v = (st.get("settings") or {}).get("revealNumbers", REVEAL_ON_END)
-    return v if v in (REVEAL_ON_END, REVEAL_NEVER) else REVEAL_ON_END
+    """v2.0.0 — 숫자 공개 설정: 'each_round'(라운드마다 바로 공개·기본) / 'on_end'(종료 후 공개) / 'never'(비공개·원작)."""
+    v = (st.get("settings") or {}).get("revealNumbers", REVEAL_EACH_ROUND)
+    return v if v in (REVEAL_EACH_ROUND, REVEAL_ON_END, REVEAL_NEVER) else REVEAL_EACH_ROUND
 
 
 # ---------------------------------------------------------------- game lifecycle
@@ -506,14 +506,15 @@ def _bot_move(st, seat, now, secs, rng):
 
 # ---------------------------------------------------------------- view (좌석별 필터링 — 핵심 보안)
 
-def _pub_round(rec, seat):
-    """라운드 기록 1개를 좌석 시점으로 — 색과 승패만, 숫자는 절대 없다."""
+def _pub_round(rec, seat, with_numbers=False):
+    """라운드 기록 1개를 좌석 시점으로 — 기본은 색과 승패만, 숫자는 절대 없다.
+    with_numbers=True 는 revealNumbers='each_round' 에서 **이미 판정이 난 라운드**에만 사용한다."""
     if not rec:
         return None
     opp = 1 - seat
     w = rec.get("winner")
     res = "draw" if w is None else ("win" if w == seat else "lose")
-    return {
+    out = {
         "r": rec["r"],
         "ot": rec["ot"],
         "myColor": color_of(rec["nums"][seat]),
@@ -521,6 +522,11 @@ def _pub_round(rec, seat):
         "result": res,
         "leader": rec["leader"],
     }
+    if with_numbers:
+        out["myNum"] = int(rec["nums"][seat])
+        out["oppNum"] = int(rec["nums"][opp])
+        out["revealed"] = True
+    return out
 
 
 def _review_round(rec, seat):
@@ -591,19 +597,28 @@ def view(st, seat):
         "black": sum(1 for n in opp_hand if n % 2 == 0),
         "white": sum(1 for n in opp_hand if n % 2 == 1),
     }
+    # v2.0.0 — each_round(기본): 선·후가 타일을 내고 판정이 난 뒤(reveal 연출 순간)에만
+    # 그 라운드의 상대 숫자를 공개한다. 그 전(lead/follow)에는 철벽 비공개(색만).
+    reveal_round = (rev == REVEAL_EACH_ROUND)
+    opp_played = None
+    if theirs is not None:
+        opp_played = {"color": color_of(theirs)}
+        if reveal_round and stage == "reveal":
+            opp_played["num"] = int(theirs)
+            opp_played["revealed"] = True
     v["played"] = {
         "mine": ({"num": int(mine), "color": color_of(mine)} if mine is not None else None),
-        "opp": ({"color": color_of(theirs)} if theirs is not None else None),   # ★ 색만! 숫자 비노출
+        "opp": opp_played,   # ★ 기본(on_end/never)에서는 색만! 숫자 비노출
     }
-    v["last"] = _pub_round(st.get("last"), me)
+    v["last"] = _pub_round(st.get("last"), me, with_numbers=reveal_round)
     if _show_history(st):
-        hist = [_pub_round(r, me) for r in st["rounds"] if r["ot"] == st["ot"]]
+        hist = [_pub_round(r, me, with_numbers=reveal_round) for r in st["rounds"] if r["ot"] == st["ot"]]
         hist.reverse()                      # 최근 라운드가 앞
         v["history"] = hist
     else:
         v["history"] = []
-    # v1.9.8 — 게임이 완전히 끝난 뒤에만, 기본 설정(on_end)일 때만 라운드별 복기 공개
-    if over and rev == REVEAL_ON_END:
+    # v2.0.0 — 게임이 완전히 끝난 뒤: each_round(이미 전부 공개됨)·on_end(종료 후 공개)일 때만 복기표. never 는 끝까지 비밀
+    if over and rev in (REVEAL_EACH_ROUND, REVEAL_ON_END):
         v["review"] = [_review_round(r, me) for r in st.get("rounds", [])]
     else:
         v["review"] = []

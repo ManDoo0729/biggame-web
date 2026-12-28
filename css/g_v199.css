@@ -244,23 +244,23 @@ html[data-theme="kitty"] .c4-legs { background: linear-gradient(180deg, #D77E97,
 .bj2-bust-em { color: #B3261C; font-style: normal; font-weight: 800; }
 .bj2-bj-em { color: #A0640B; font-style: normal; font-weight: 800; }
 
-.bj2-cards { display: flex; align-items: center; justify-content: center; gap: 6px; flex-wrap: wrap; }
+.bj2-cards { display: flex; align-items: center; justify-content: center; gap: 8px; flex-wrap: wrap; }
 .bj2-card {
-  position: relative; width: 60px; height: 86px; flex: none; border-radius: 8px;
-  background: linear-gradient(160deg, #FFFFFF 0%, #FBF7EE 60%, #EFE6D3 100%);
-  border: 1px solid #D8CEB8;
-  box-shadow: 0 2px 0 #C9BCA2, 0 5px 9px rgba(80, 50, 20, 0.22);
+  position: relative; width: 60px; height: 86px; flex: none; border-radius: 9px;
+  background: linear-gradient(160deg, #FFFFFF 0%, #FBF7EE 58%, #EEE4D0 100%);
+  border: 1px solid #CFC3AB;
+  box-shadow: inset 0 1px 0 #FFFFFF, 0 2px 0 #C9BCA2, 0 6px 10px rgba(80, 50, 20, 0.24);
   color: #1F2937; overflow: hidden;
 }
 .bj2-card.h { color: #C81E1E; } .bj2-card.d { color: #C81E1E; } .bj2-card.s { color: #111827; } .bj2-card.c { color: #111827; }
 .bj2-card.deal { animation: bj2Deal 0.34s cubic-bezier(0.2, 0.9, 0.3, 1.2) both; }
 @keyframes bj2Deal { from { transform: translateY(-12px) rotate(-5deg) scale(0.88); opacity: 0; } to { transform: translateY(0) rotate(0) scale(1); opacity: 1; } }
-.bj2-corner { position: absolute; left: 4px; top: 2px; display: flex; flex-direction: column; align-items: center; line-height: 1; z-index: 2; }
-.bj2-corner.br { left: auto; right: 4px; top: auto; bottom: 2px; transform: rotate(180deg); }
-.bj2-rank { font-family: var(--font-num); font-weight: 800; font-size: 13px; }
-.bj2-csuit { font-style: normal; font-size: 11px; line-height: 1; }
-.bj2-body { position: absolute; inset: 16px 12px 14px 12px; }
-.bj2-pip { position: absolute; font-style: normal; font-size: 12px; line-height: 1; transform: translate(-50%, -50%); }
+.bj2-corner { position: absolute; left: 5px; top: 3px; display: flex; flex-direction: column; align-items: center; line-height: 0.95; z-index: 2; }
+.bj2-corner.br { left: auto; right: 5px; top: auto; bottom: 3px; transform: rotate(180deg); }
+.bj2-rank { font-family: var(--font-num); font-weight: 800; font-size: 14px; letter-spacing: -0.3px; }
+.bj2-csuit { font-style: normal; font-size: 10.5px; line-height: 1; }
+.bj2-body { position: absolute; inset: 20px 15px 20px 15px; }
+.bj2-pip { position: absolute; font-style: normal; font-size: 11px; line-height: 1; transform: translate(-50%, -50%); }
 .bj2-pip.flip { transform: translate(-50%, -50%) rotate(180deg); }
 .bj2-big { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); font-style: normal; font-size: 32px; line-height: 1; }
 .bj2-face { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0; border-radius: 5px; border: 1.5px solid #D8B56A; background: linear-gradient(180deg, #FFF4D8, #F3DDA8); }
@@ -276,13 +276,13 @@ html[data-theme="kitty"] .c4-legs { background: linear-gradient(180deg, #D77E97,
   background: repeating-linear-gradient(45deg, rgba(255, 240, 210, 0.25) 0 2px, transparent 2px 6px), repeating-linear-gradient(-45deg, rgba(255, 240, 210, 0.25) 0 2px, transparent 2px 6px); }
 .bj2-back-rosette { width: 22px; height: 22px; border-radius: 50%; background: radial-gradient(circle at 50% 50%, #FFF0CE 0 22%, #C98F45 23% 40%, #FFF0CE 41% 55%, #C98F45 56% 100%); box-shadow: 0 0 0 2px rgba(255, 240, 210, 0.75); }
 
-.bj2-chipbar { display: flex; gap: 6px; justify-content: center; align-items: center; }
+.bj2-chipbar { display: flex; gap: 8px; justify-content: center; align-items: center; width: 100%; padding: 0 2px; box-sizing: border-box; }
 .bj2-pill {
-  display: inline-flex; align-items: center; gap: 4px; min-width: 0; flex: 1 1 0; justify-content: center;
-  padding: 5px 6px; border-radius: 999px; white-space: nowrap;
+  display: inline-flex; align-items: center; gap: 5px; min-width: 0; flex: 1 1 0; justify-content: center;
+  padding: 6px 8px; border-radius: 999px; white-space: nowrap;
   background: linear-gradient(180deg, #FFFAF0, #F1DEBD); border: 1.5px solid #D6B380;
   box-shadow: 0 2px 0 #BE9159, inset 0 1px 0 rgba(255, 255, 255, 0.7);
-  font-family: var(--font-head); font-size: 11px; font-weight: 700; color: #6B4A20;
+  font-family: var(--font-head); font-size: 11.5px; font-weight: 700; color: #6B4A20;
 }
 .bj2-pill-val { font-family: var(--font-num); font-size: 14px; font-weight: 800; color: #3E2A12; }
 .bj2-pill-bet.on { background: linear-gradient(180deg, #FFF1BE, #F4CE6C); border-color: #D2A244; }
@@ -291,7 +291,8 @@ html[data-theme="kitty"] .c4-legs { background: linear-gradient(180deg, #D77E97,
 .bj2-ico.chip { background: repeating-conic-gradient(#C6583E 0 22deg, #FFF0D8 22deg 44deg); border-radius: 50%; box-shadow: inset 0 0 0 3px #C6583E; }
 .bj2-ico.user { border-radius: 50% 50% 45% 45%; background: linear-gradient(180deg, #C99A66 0 45%, #8A5A2C 45% 100%); }
 
-.bj2-me .bj2-my-cards { min-height: 86px; }
+.bj2-me .bj2-my-cards { min-height: 88px; }
+.bj2-me { gap: 5px; }
 .bj2-total {
   display: inline-flex; align-items: center; gap: 5px; padding: 2px 11px; border-radius: 999px;
   background: linear-gradient(180deg, #FFF8E2, #F1D590); border: 1.5px solid #CFA44C;
@@ -310,19 +311,24 @@ html[data-theme="kitty"] .c4-legs { background: linear-gradient(180deg, #D77E97,
 .bj2-mytag.fold { background: #FBE0DD; color: #A52A1E; border-color: #E59A91; }
 .bj2-mytag.turn { background: #F2EAD8; color: #6B4A20; border-color: #D2B27E; }
 .bj2-mytag.check { background: #E8E7F7; color: #4A3C8C; border-color: #B4AEE2; }
-.bj2-others { display: flex; flex-direction: column; gap: 3px; width: 100%; }
-.bj2-orow { display: flex; align-items: center; gap: 5px; padding: 2px 6px; border-radius: 10px; background: rgba(255, 250, 240, 0.75); border: 1px solid rgba(170, 125, 70, 0.25); font-size: 11px; color: #5C4225; }
+.bj2-others { display: flex; flex-direction: column; gap: 4px; width: 100%; }
+.bj2-orow { display: flex; align-items: center; gap: 6px; min-height: 30px; padding: 3px 8px; border-radius: 11px; background: rgba(255, 250, 240, 0.82); border: 1px solid rgba(170, 125, 70, 0.25); font-size: 11.5px; color: #5C4225; box-sizing: border-box; }
 .bj2-orow.turn { border-color: #E3A52B; box-shadow: 0 0 0 1.5px rgba(240, 190, 70, 0.55); }
 .bj2-orow.out { opacity: 0.5; }
 .bj2-orow.bust { opacity: 0.75; }
-.bj2-oav { width: 18px; height: 18px; border-radius: 50%; display: inline-grid; place-items: center; color: #FFF; font-size: 10px; font-weight: 700; flex: none; }
-.bj2-oname { font-weight: 700; white-space: nowrap; }
-.bj2-ominicards { display: inline-flex; gap: 2px; }
-.bj2-card.mini { width: 17px; height: 24px; border-radius: 3px; box-shadow: 0 1px 0 #C9BCA2; }
-.bj2-card.mini .bj2-corner { left: 1px; top: 0; }
-.bj2-card.mini .bj2-rank { font-size: 8px; }
-.bj2-card.mini .bj2-csuit { display: none; }
-.bj2-card.mini .bj2-body { display: none; }
+.bj2-oav { width: 20px; height: 20px; border-radius: 50%; display: inline-grid; place-items: center; color: #FFF; font-size: 10.5px; font-weight: 700; flex: none; }
+.bj2-oname { font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 92px; }
+/* v2.0.0 — 미니 카드 배지: [Q♥] [A♠] 깔끔한 가로 칩 (예전 17x24 미니 카드 뭉개짐/뒤집힘 제거) */
+.bj2-ominicards { display: inline-flex; gap: 3px; flex: 0 0 auto; align-items: center; }
+.bj2-mcard {
+  display: inline-flex; align-items: center; justify-content: center; gap: 1px;
+  height: 22px; padding: 0 4px; border-radius: 6px; box-sizing: border-box;
+  background: linear-gradient(180deg, #FFFFFF, #F4EBD8); border: 1px solid #CFC3AB;
+  box-shadow: 0 1px 0 #C9BCA2; font-family: var(--font-num); line-height: 1;
+}
+.bj2-mcard.h, .bj2-mcard.d { color: #C81E1E; } .bj2-mcard.s, .bj2-mcard.c { color: #111827; }
+.bj2-mrank { font-size: 11.5px; font-weight: 800; }
+.bj2-msuit { font-style: normal; font-size: 9.5px; }
 .bj2-otot { margin-left: auto; font-family: var(--font-num); font-weight: 800; }
 .bj2-obet { color: #9A6A1E; font-family: var(--font-num); }
 .bj2-otag { padding: 1px 6px; border-radius: 999px; font-weight: 800; font-size: 10px; white-space: nowrap; }
@@ -337,8 +343,8 @@ html[data-theme="kitty"] .c4-legs { background: linear-gradient(180deg, #D77E97,
 .bj2-next.over { background: linear-gradient(180deg, #FFE9A8, #F5C45A); color: #4A2E06; }
 
 /* 베팅 조절 바 — 인디언 포커 .ip-adj-* 와 같은 모양·같은 배치 */
-.bj2-ctrl-adjust { display: flex; flex-direction: column; align-items: center; gap: 8px; width: 100%; }
-.bj2-adj-row { display: flex; align-items: center; justify-content: center; gap: 6px; width: 100%; max-width: 420px; min-width: 0; flex-wrap: nowrap; }
+.bj2-ctrl-adjust { display: flex; flex-direction: column; align-items: center; gap: 10px; width: 100%; }
+.bj2-adj-row { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; max-width: 420px; min-width: 0; flex-wrap: nowrap; }
 .bj2-adj-btn {
   flex: 0 0 auto; min-width: 54px; min-height: 48px; padding: 0 8px; border-radius: 16px;
   display: inline-flex; align-items: center; justify-content: center;
@@ -376,9 +382,9 @@ html[data-theme="kitty"] .c4-legs { background: linear-gradient(180deg, #D77E97,
 .bj2-adj-confirm:disabled { opacity: 0.45; box-shadow: none; }
 
 /* 액션 3버튼 — 히트(한 장) · 스탠드(멈춤) · 더블(2배·1장) */
-.bj2-btns { display: flex; gap: 8px; width: 100%; max-width: 430px; margin: 0 auto; }
+.bj2-btns { display: flex; gap: 10px; width: 100%; max-width: 430px; margin: 0 auto; padding: 0 2px; box-sizing: border-box; }
 .bj2-act {
-  flex: 1 1 0; min-width: 0; min-height: 56px; padding: 4px 4px 5px; border-radius: 16px;
+  flex: 1 1 0; min-width: 0; min-height: 58px; padding: 5px 4px 6px; border-radius: 16px;
   display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px;
   font-family: var(--font-head); color: #5B4635;
   background: linear-gradient(180deg, #FFF9EC, #EFD9B4); border: 2px solid #F3E0BE;

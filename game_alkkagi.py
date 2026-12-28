@@ -3,11 +3,17 @@
 서버가 탄성 충돌·마찰·보드 밖 탈락을 물리 시뮬레이션해 결과와 궤적(키프레임)을 만든다.
 프론트엔드는 키프레임을 60fps 로 보간 재생하고, 드래그로 조준·파워를 정한다.
 
-v1.9.9 —
-  · 돌 개수 설정 stoneCount: 7(기본) / 9 / 10 — 내 진영 아래(1인칭 회전 포함) 겹침 없는 대칭 대형 배치
-  · 힘 조절 리얼 튜닝: 충돌 순간 속도가 RECOIL_SPEED 이상인 정면 타격은 '과한 힘' —
-    반동으로 내 돌도 보드 밖까지 밀려나 동반 탈락한다. 적당한 힘(50~75%)이면 상대 돌만 떨어지고 내 돌은 생존.
-  · 키프레임 40fps + 클라이언트 60fps 보간, 충돌 파동(impacts)·과한 힘(overshoot) 정보 전달
+v2.0.0 — 알까기 리얼 2D 탄성 물리 전면 재작성
+  · v1.9.9 의 'flying' 가짜 역반동(정면 충돌 시 앞으로 친 돌이 뒤로 튕기던 비물리 로직) 완전 삭제!
+  · 모든 돌 쌍(내↔내 · 내↔상대 · 상대↔상대)이 같은 질량·같은 반지름의 원으로 탄성 충돌한다.
+    반발계수 e = 0.90 (운동량 보존 + 법선/접선 성분 분해). 정면 충돌이면 친 돌은 (1-e)/2 만큼
+    앞으로 아주 살짝 굴러가고, 절대 뒤로 튕기지 않는다.
+  · 위치 겹침 분리(positional correction) + SUBSTEPS(8) 서브스텝 적분 → 최대 속도에서도
+    한 서브스텝 이동 거리가 R/3 이하(터널링 0).
+  · 과한 힘의 리스크는 물리 법칙 그대로: 빗겨 맞으면 친 돌이 반사각으로 옆·앞 가장자리까지
+    미끄러져 나가고, 연쇄 충돌로 상대 돌과 함께 떨어질 수 있다.
+  · 돌 개수 설정 stoneCount: 7(기본) / 9 / 10 — 대칭 대형 배치.
+  · 키프레임 40fps + 클라이언트 60fps 보간, 충돌 파동(impacts)·강력 충돌(overshoot) 정보 전달
 """
 import math
 from game_common import (
@@ -27,7 +33,7 @@ MINS = 3
 RULES = [
     "내 돌을 당겼다 놓아 반대 방향으로 발사해요",
     "돌 7·9·10개 · 많이 당길수록 세게 날아가요",
-    "빨간 구간(과한 힘)은 반동으로 내 돌도 같이 아웃!",
+    "빨간 구간(과한 힘)은 빗나가면 내 돌도 함께 밖으로!",
     "부딪힌 돌은 보드 밖이면 탈락 · 상대 돌 다 밀면 승리!",
 ]
 SETTINGS = [
@@ -36,19 +42,21 @@ SETTINGS = [
 ]
 BOARD = 100.0
 R = 4.3
-RESTITUTION = 0.96
+RESTITUTION = 0.90     # v2.0.0 — 동일 질량 2D 탄성 충돌 반발계수 (0.88~0.92 구간)
 FRICTION = {"ice": 24.0, "normal": 40.0, "rough": 58.0}
 SPEED_MIN = 36.0
 SPEED_SPAN = 86.0
 SPEED_MAX = SPEED_MIN + SPEED_SPAN   # 122.0
-DT = 1.0 / 120.0
+DT = 1.0 / 120.0                     # 시뮬레이션 프레임(키프레임 40fps = 3프레임마다)
+SUBSTEPS = 8                         # v2.0.0 — 프레임당 서브스텝 (최대 속도 이동 122/960 = 0.127 < R/3 = 1.43)
+SUB_DT = DT / SUBSTEPS
 FRAME_EVERY = 3  # v1.9.9 — 40fps 키프레임 → 프론트에서 60fps 보간 (충돌 파동·진동까지 매끄럽게)
+STOP_SPEED = 0.4  # 이 속도 이하가 되면 정지(쿨롱 마찰)
 
-# ---------------- v1.9.9: 힘 조절 리얼 물리 ----------------
-RECOIL_SPEED = 90.0    # 충돌 순간 속도(units/s)가 이 이상인 정면 타격은 '과한 힘'
-RECOIL_RATIO = 0.60    # 과한 힘: 내 돌이 반동으로 되튀어 나가는 속도 비율
-TARGET_GAIN = 0.90     # 과한 힘: 맞은 돌이 받는 속도 비율
-HEAD_ON_COS = 0.72     # 정면 타격 판정(발사 방향과 충돌 법선의 코사인)
+# ---------------- v2.0.0: 파워 구간 경고(게이지 색) ----------------
+# 충돌 순간 상대 속도가 RECOIL_SPEED 이상이면 '강력 충돌'(빨간 구간 경고).
+# 이제 반동으로 억지 아웃시키지 않는다 — 빗나가면 친 돌이 반사각으로 가장자리까지 미끄러져 나간다.
+RECOIL_SPEED = 90.0
 SAFE_POWER = 0.45      # 게이지 초록(안전) 상한 — 노랑(적당) 0.45 ~ dangerPower, 빨강(위험) >= dangerPower
 
 
@@ -127,135 +135,133 @@ def _alive(st, owner):
     return [s for s in st["stones"] if s["alive"] and s["owner"] == owner]
 
 
-def _edge_distance(x, y, ux, uy):
-    """(x,y) 에서 방향 (ux,uy) 로 보드 밖까지의 거리(중심 기준)."""
-    ds = []
-    if ux > 1e-9:
-        ds.append((BOARD + R - x) / ux)
-    elif ux < -1e-9:
-        ds.append((0 - R - x) / ux)
-    if uy > 1e-9:
-        ds.append((BOARD + R - y) / uy)
-    elif uy < -1e-9:
-        ds.append((0 - R - y) / uy)
-    ds = [d for d in ds if d > 0]
-    return min(ds) if ds else 0.0
+def _simulate(stones, idx, dx, dy, power, friction, trace=None):
+    """v2.0.0 — 진짜 2D 동일 질량 탄성 충돌 물리.
 
+    · 모든 돌 쌍(내↔내 · 내↔상대 · 상대↔상대) 충돌을 빠짐없이 처리한다.
+    · 반발계수 RESTITUTION(0.90): 운동량 보존 + 법선/접선 성분 분해.
+      정면 충돌이면 친 돌은 (1-e)/2 (≈5%) 만큼 앞으로 아주 살짝 굴러가고 절대 뒤로 튕기지 않는다.
+    · 위치 겹침 분리(positional correction) + SUBSTEPS(8) 서브스텝 적분.
+      최대 속도 SPEED_MAX 에서도 한 서브스텝 이동은 SPEED_MAX*SUB_DT = 0.127 < R/3 = 1.43 → 터널링 0.
+    · 쿨롱 마찰: 매 서브스텝 속력에서 friction*SUB_DT 를 뺀다 → 총 운동에너지는 단조 감소.
 
-def _simulate(stones, idx, dx, dy, power, friction):
-    """탄성 충돌·마찰·보드 밖 탈락을 시뮬레이션하고 키프레임 + 충돌 파동(impacts) + 과한 힘(overshoot)을 돌려준다.
-
-    v1.9.9 — '과한 힘' 규칙:
-      발사한 돌이 충돌 순간 속도 RECOIL_SPEED 이상으로 정면(HEAD_ON_COS 이상) 타격하면
-      맞은 돌은 TARGET_GAIN 만큼 튕겨 나가고, 발사한 돌은 반동(RECOIL_RATIO 배)으로 되튀어
-      자기 진영 바깥으로 밀려날 수 있다 → 동반 탈락(같이 죽음).
+    trace(list) 를 넘기면 각 프레임의 총 운동에너지(ke)와 친 돌의 진행 방향 최소 속도(min_vdot)를 기록한다(테스트용).
     """
     sim = [{"id": s["id"], "owner": s["owner"], "x": float(s["x"]), "y": float(s["y"]),
             "vx": 0.0, "vy": 0.0, "alive": bool(s["alive"])} for s in stones]
     sp = SPEED_MIN + SPEED_SPAN * max(0.0, min(1.0, power))
-    sim[idx]["vx"] = dx * sp
-    sim[idx]["vy"] = dy * sp
+    ux, uy = float(dx), float(dy)
+    sim[idx]["vx"] = ux * sp
+    sim[idx]["vy"] = uy * sp
     frames = []
     offs = []
     impacts = []
     overshoot = False
-    max_steps = int(4.6 / DT)
+    n = len(sim)
+    min_d = 2.0 * R
+    sub_dt = DT / SUBSTEPS
+    max_steps = int(5.0 / DT)
     t = 0.0
     frame_counter = 0
-    for step in range(max_steps):
-        # 위치 적분 + 마찰
+    min_vdot = ux * sim[idx]["vx"] + uy * sim[idx]["vy"]
+
+    def _any_moving():
         for s in sim:
-            if not s["alive"]:
-                continue
-            s["x"] += s["vx"] * DT
-            s["y"] += s["vy"] * DT
-            v = math.hypot(s["vx"], s["vy"])
-            if v > 0:
-                nv = v - friction * DT
-                if nv < 0.5:
-                    nv = 0.0
-                k = nv / v
-                s["vx"] *= k
-                s["vy"] *= k
-        # 탄성 충돌 (같은 질량, 운동량 보존 + 반발계수) / 과한 힘은 반동으로 동반 탈락
-        n = len(sim)
-        flying = bool(sim[idx].get("flying"))
-        for i in range(n):
-            a = sim[i]
-            if not a["alive"]:
-                continue
-            for j in range(i + 1, n):
-                b = sim[j]
-                if not b["alive"]:
+            if s["alive"] and (s["vx"] != 0.0 or s["vy"] != 0.0):
+                return True
+        return False
+
+    for step in range(max_steps):
+        for _sub in range(SUBSTEPS):
+            # 1) 위치 적분 + 쿨롱 마찰
+            for s in sim:
+                if not s["alive"]:
                     continue
-                if flying and (i == idx or j == idx):
-                    continue   # 반동으로 날아가는 내 돌은 통과해 보드 밖으로 나간다
-                ddx = b["x"] - a["x"]
-                ddy = b["y"] - a["y"]
-                d2 = ddx * ddx + ddy * ddy
-                min_d = 2.0 * R
-                if d2 >= min_d * min_d or d2 < 1e-9:
+                if s["vx"] == 0.0 and s["vy"] == 0.0:
                     continue
-                d = math.sqrt(d2)
-                nx = ddx / d
-                ny = ddy / d
-                # 겹침 분리
-                overlap = min_d - d
-                a["x"] -= nx * overlap * 0.5
-                a["y"] -= ny * overlap * 0.5
-                b["x"] += nx * overlap * 0.5
-                b["y"] += ny * overlap * 0.5
-                rvx = b["vx"] - a["vx"]
-                rvy = b["vy"] - a["vy"]
-                vn = rvx * nx + rvy * ny
-                if vn >= 0:
+                s["x"] += s["vx"] * sub_dt
+                s["y"] += s["vy"] * sub_dt
+                v = math.hypot(s["vx"], s["vy"])
+                nv = v - friction * sub_dt
+                if nv <= STOP_SPEED:
+                    s["vx"] = 0.0
+                    s["vy"] = 0.0
+                else:
+                    k = nv / v
+                    s["vx"] *= k
+                    s["vy"] *= k
+            # 2) 모든 돌 쌍 충돌 (동일 질량 2D 탄성 · 운동량 보존 + 반발계수)
+            for i in range(n):
+                a = sim[i]
+                if not a["alive"]:
                     continue
-                impact_speed = -vn
-                hit_x = round((a["x"] + b["x"]) * 0.5, 2)
-                hit_y = round((a["y"] + b["y"]) * 0.5, 2)
-                # ---- v1.9.9 과한 힘 판정: 발사한 돌이 정면으로 빠르게 부딪힘 ----
-                over = False
-                if i == idx or j == idx:
-                    shooter = a if i == idx else b
-                    target = b if i == idx else a
-                    snx = (target["x"] - shooter["x"]) / d
-                    sny = (target["y"] - shooter["y"]) / d
-                    sv = math.hypot(shooter["vx"], shooter["vy"])
-                    if impact_speed >= RECOIL_SPEED and sv > 1e-6:
-                        head_on = (shooter["vx"] * snx + shooter["vy"] * sny) / sv
-                        if head_on >= HEAD_ON_COS:
-                            over = True
-                            t_imp = TARGET_GAIN * impact_speed
-                            target["vx"] = snx * t_imp
-                            target["vy"] = sny * t_imp
-                            # 반동: 내 돌은 반대 방향으로 되튀어 보드 밖까지 밀려난다(동반 탈락).
-                            # 마찰 설정과 무관하게 '밖까지' 밀려나도록 남은 가장자리 거리 기준 속도를 보장한다.
-                            rux, ruy = -snx, -sny
-                            edge = _edge_distance(shooter["x"], shooter["y"], rux, ruy)
-                            r_imp = max(RECOIL_RATIO * impact_speed, math.sqrt(2.0 * friction * (edge + 4.0)) * 1.05)
-                            shooter["vx"] = rux * r_imp
-                            shooter["vy"] = ruy * r_imp
-                            shooter["flying"] = True   # 과한 힘으로 튕겨 나가는 중 — 내 돌들과는 부딪히지 않고 밖으로 날아간다
-                            overshoot = True
-                            impacts.append({"x": hit_x, "y": hit_y, "t": round(t, 2), "over": True, "speed": round(impact_speed, 1)})
-                if not over:
-                    imp = -(1.0 + RESTITUTION) * vn / 2.0
+                a_moving = (a["vx"] != 0.0 or a["vy"] != 0.0)
+                for j in range(i + 1, n):
+                    b = sim[j]
+                    if not b["alive"]:
+                        continue
+                    if not a_moving and b["vx"] == 0.0 and b["vy"] == 0.0:
+                        continue
+                    ddx = b["x"] - a["x"]
+                    ddy = b["y"] - a["y"]
+                    d2 = ddx * ddx + ddy * ddy
+                    if d2 >= min_d * min_d:
+                        continue
+                    if d2 < 1e-12:
+                        # 완전히 겹친 예외 — 접선(발사 방향 수직)으로 분리
+                        nx, ny, d = -uy, ux, 0.0
+                    else:
+                        d = math.sqrt(d2)
+                        nx = ddx / d
+                        ny = ddy / d
+                    # 위치 겹침 분리 (두 돌에 반씩)
+                    overlap = min_d - d
+                    if overlap > 0.0:
+                        a["x"] -= nx * overlap * 0.5
+                        a["y"] -= ny * overlap * 0.5
+                        b["x"] += nx * overlap * 0.5
+                        b["y"] += ny * overlap * 0.5
+                    # 상대 속도의 법선 성분이 음수(다가오는 중)일 때만 충돌
+                    rvx = b["vx"] - a["vx"]
+                    rvy = b["vy"] - a["vy"]
+                    vn = rvx * nx + rvy * ny
+                    if vn >= 0.0:
+                        continue
+                    impact_speed = -vn
+                    # 동일 질량 탄성 충돌: j = -(1+e)*vn / 2 — 법선 성분만 교환, 접선 성분 유지
+                    imp = -(1.0 + RESTITUTION) * vn * 0.5
                     a["vx"] -= imp * nx
                     a["vy"] -= imp * ny
                     b["vx"] += imp * nx
                     b["vy"] += imp * ny
-                    impacts.append({"x": hit_x, "y": hit_y, "t": round(t, 2), "over": False, "speed": round(impact_speed, 1)})
-        # 보드 밖으로 완전히 나간 돌은 탈락
-        for s in sim:
-            if not s["alive"]:
-                continue
-            if s["x"] < -R * 0.55 or s["x"] > BOARD + R * 0.55 or s["y"] < -R * 0.55 or s["y"] > BOARD + R * 0.55:
-                s["alive"] = False
-                s["vx"] = 0.0
-                s["vy"] = 0.0
-                ox = max(-6.0, min(BOARD + 6.0, s["x"]))
-                oy = max(-6.0, min(BOARD + 6.0, s["y"]))
-                offs.append({"id": s["id"], "x": round(ox, 1), "y": round(oy, 1), "t": round(t, 2)})
+                    if len(impacts) < 24:
+                        impacts.append({
+                            "x": round((a["x"] + b["x"]) * 0.5, 2),
+                            "y": round((a["y"] + b["y"]) * 0.5, 2),
+                            "t": round(t, 2),
+                            "over": bool(impact_speed >= RECOIL_SPEED),
+                            "speed": round(impact_speed, 1),
+                        })
+                    if impact_speed >= RECOIL_SPEED:
+                        overshoot = True
+            # 친 돌의 진행 방향 속도 추적 (단위 테스트용 — 절대 음수로 뒤집히지 않아야 한다)
+            if sim[idx]["alive"]:
+                vd = sim[idx]["vx"] * ux + sim[idx]["vy"] * uy
+                if vd < min_vdot:
+                    min_vdot = vd
+            # 3) 보드 밖으로 완전히 나간 돌은 탈락
+            for s in sim:
+                if not s["alive"]:
+                    continue
+                if s["x"] < -R * 0.55 or s["x"] > BOARD + R * 0.55 or s["y"] < -R * 0.55 or s["y"] > BOARD + R * 0.55:
+                    s["alive"] = False
+                    s["vx"] = 0.0
+                    s["vy"] = 0.0
+                    ox = max(-6.0, min(BOARD + 6.0, s["x"]))
+                    oy = max(-6.0, min(BOARD + 6.0, s["y"]))
+                    offs.append({"id": s["id"], "x": round(ox, 1), "y": round(oy, 1), "t": round(t, 2)})
+            if not _any_moving():
+                break
         t += DT
         frame_counter += 1
         if frame_counter >= FRAME_EVERY:
@@ -269,8 +275,10 @@ def _simulate(stones, idx, dx, dy, power, friction):
                     flat.append(-1)
                     flat.append(-1)
             frames.append(flat)
-        moving = any(s["alive"] and (abs(s["vx"]) > 0.5 or abs(s["vy"]) > 0.5) for s in sim)
-        if step > 12 and not moving:
+            if trace is not None:
+                ke = sum(0.5 * (s["vx"] * s["vx"] + s["vy"] * s["vy"]) for s in sim if s["alive"])
+                trace.append({"ke": ke, "min_vdot": min_vdot})
+        if step > 4 and not _any_moving():
             break
     # 마지막 프레임(정지 상태) 보장
     flat = [round(t, 2)]
@@ -282,6 +290,9 @@ def _simulate(stones, idx, dx, dy, power, friction):
             flat.append(-1)
             flat.append(-1)
     frames.append(flat)
+    if trace is not None:
+        ke = sum(0.5 * (s["vx"] * s["vx"] + s["vy"] * s["vy"]) for s in sim if s["alive"])
+        trace.append({"ke": ke, "min_vdot": min_vdot})
     if len(impacts) > 12:
         impacts = impacts[:12]
     return sim, frames, offs, t, impacts, overshoot
@@ -341,7 +352,7 @@ def _do_shoot(st, seat, idx, dx, dy, power, now, secs, rng):
     st["shot_until"] = now + dur + 0.15
     fx(st, "shoot", seat=seat, stone=stones[idx]["id"], power=round(power, 2), lost=lost, overshoot=bool(overshoot), selfLost=self_lost)
     if self_lost:
-        log(st, f"{st['players'][seat]['name']} 과한 힘! 반동으로 내 돌 {len(self_lost)}개 아웃")
+        log(st, f"{st['players'][seat]['name']} 과한 힘! 빗나가 내 돌 {len(self_lost)}개 아웃")
     else:
         log(st, f"{st['players'][seat]['name']} 발사! (파워 {int(round(power * 100))}%)" + (f" — 돌 {len(lost)}개 아웃" if lost else ""))
     # 발사 직후는 turn=None 으로 두고, 탄환 정지 후(tick) 다음 사람 차례
@@ -487,6 +498,8 @@ def view(st, seat):
     v["stoneCount"] = int(st.get("stone_count", len([s for s in st["stones"] if s["owner"] == 0]) or 7))
     v["safePower"] = SAFE_POWER
     v["dangerPower"] = danger_power(fr)
+    v["restitution"] = RESTITUTION
+    v["substeps"] = SUBSTEPS
     v["players"] = [
         {
             "name": p["name"],

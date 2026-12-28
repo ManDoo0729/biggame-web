@@ -829,6 +829,21 @@
   }
   NB.backToWaiting = backToWaiting;
 
+  NB.overCountdownSecs = 3;
+  NB.overDefaultSecs = 10;
+  NB.overDurationFor = function (res) {
+    var st = (res && res.state) || {};
+    var raw;
+    if (res && res.settings && res.settings.resultDuration !== undefined && res.settings.resultDuration !== null) raw = res.settings.resultDuration;
+    else if (st.settings && st.settings.resultDuration !== undefined && st.settings.resultDuration !== null) raw = st.settings.resultDuration;
+    if (raw === undefined || raw === null) raw = String(NB.overDefaultSecs);
+    raw = String(raw);
+    if (raw === 'manual') return 'manual';
+    var n = parseInt(raw, 10);
+    if (!(n > 0)) n = NB.overDefaultSecs;
+    return n;
+  };
+
   function showOver(res) {
     var st = res.state;
     var votes = (res.players || []).filter(function (p) { return p.rematch; }).length;
@@ -836,8 +851,9 @@
     var myVote = (res.players || []).some(function (p) { return p.isMe && p.rematch; });
     var prof = NB.profile || {};
     var reason = st.reason || '';
+    var durSel = NB.overDurationFor(res);
     var sig = [res.code, res.game, st.round, NB.mySeat, (prof.wins || 0) + '/' + (prof.losses || 0) + '/' + (prof.streak || 0),
-      reason, st.forfeitBy, st.forfeitName, st.leftName, st.leftSeat, res.you && res.you.host ? 1 : 0].join(':');
+      reason, st.forfeitBy, st.forfeitName, st.leftName, st.leftSeat, res.you && res.you.host ? 1 : 0, durSel].join(':');
     function voteText() {
       return humans > 1 ? ('재경기 찬성 ' + votes + ' / ' + humans + '명' + (myVote ? T.shell.rematchWaiting : '')) : T.shell.rematchOnly;
     }
@@ -855,7 +871,6 @@
     var meta = NB.gameMeta(res.game) || { name: res.game };
     var overlay = el('div', 'over-overlay');
     overlay.id = 'over-overlay';
-    var card = el('div', 'over-card');
     var winSeat = st.winner;
     var hasWinner = winSeat !== null && winSeat !== undefined;
     var winners = st.winners && st.winners.length ? st.winners : (hasWinner ? [winSeat] : []);
@@ -897,43 +912,83 @@
         iWon = true;
       }
     }
-    card.appendChild(el('div', 'over-crown', crown));
-    card.appendChild(el('div', 'over-win', overTitle));
+
+    /* ---------- ① 위쪽 승리 배너 (가운데 최종 보드·공개된 카드/타일을 가리지 않는다) ---------- */
+    var top = el('div', 'over-top');
+    top.id = 'over-banner';
+    top.appendChild(el('div', 'over-crown', crown));
+    var titleWrap = el('div', 'over-top-txt');
+    titleWrap.appendChild(el('div', 'over-win', overTitle));
     var subLine = meta.name + ' · 라운드 ' + (st.round || 1) + ' 종료';
     if (iWon && hasWinner && winners.length === 1) subLine += ' — ' + (st.players && st.players[winSeat] ? st.players[winSeat].name + ' 승리' : wname);
-    card.appendChild(el('div', 'over-sub', subLine));
+    titleWrap.appendChild(el('div', 'over-sub', subLine));
+    top.appendChild(titleWrap);
+    var cdLine = el('div', 'over-count');
+    cdLine.id = 'over-count';
+    top.appendChild(cdLine);
+    overlay.appendChild(top);
 
-    /* v1.9.8 — 게임별 종료 화면 추가 요소(예: 《흑과 백》 라운드 복기표).
-       모듈의 overExtra(st, res) 가 { node, secs? } 를 돌려주면 결과 카드에 붙이고, secs 가 있으면
-       자동 대기방 복귀 카운트다운을 그만큼 늘려 복기를 읽을 시간을 준다. (다른 게임은 그대로 3초) */
+    /* ---------- ② 아래쪽 작은 결과 시트 ---------- */
+    var sheet = el('div', 'over-sheet');
+    sheet.id = 'over-sheet';
+
+    /* v2.0.0 — 게임별 종료 화면 추가 요소(예: 《흑과 백》 라운드 복기표).
+       모듈의 overExtra(st, res) 가 { node, secs?, toggle?, toggleLabel? } 를 돌려주면 시트 안에 붙인다.
+       toggle 이 있으면 [복기 보기] 버튼으로 접었다 펼 수 있는 작은 스크롤 박스로 보여 준다.
+       secs 가 있으면 자동 대기방 복귀 카운트다운을 그만큼 늘려 복기를 읽을 시간을 준다. */
     var overExtraSecs = 0;
     var gmod = GAMES[res.game];
     if (gmod && typeof gmod.overExtra === 'function') {
       var extra = null;
       try { extra = gmod.overExtra(st, res); } catch (eEx) { extra = null; }
       if (extra && extra.node) {
-        card.appendChild(extra.node);
-        card.classList.add('over-has-extra');   /* v1.9.8 — 복기표 등이 붙은 카드: 좁은 화면에서 카드 안 스크롤 허용 */
+        if (extra.toggle) {
+          var wrapX = el('div', 'over-extra');
+          var tgBtn = el('button', 'btn ghost over-toggle', extra.toggleLabel || '보기');
+          tgBtn.type = 'button';
+          tgBtn.id = 'btn-over-extra';
+          tgBtn.setAttribute('aria-expanded', 'false');
+          extra.node.classList.add('over-extra-hidden');
+          tgBtn.onclick = function () {
+            var open = !wrapX.classList.contains('open');
+            wrapX.classList.toggle('open', open);
+            tgBtn.setAttribute('aria-expanded', open ? 'true' : 'false');
+            tgBtn.textContent = open ? (extra.toggleClose || extra.toggleLabel || '보기') : (extra.toggleLabel || '보기');
+            extra.node.classList.toggle('over-extra-hidden', !open);
+            try { NB.sfx.play('tap'); } catch (eT) {}
+          };
+          wrapX.appendChild(tgBtn);
+          wrapX.appendChild(extra.node);
+          sheet.appendChild(wrapX);
+          sheet.classList.add('over-extra-wrap');
+        } else {
+          sheet.appendChild(extra.node);
+        }
+        sheet.classList.add('over-has-extra');   /* v1.9.8 — 복기표 등이 붙은 시트: 작은 화면에서 시트 안 스크롤 허용 */
         if (extra.secs && extra.secs > overExtraSecs) overExtraSecs = extra.secs;
       }
     }
 
-    /* 자동 대기방 복귀 카운트다운 */
-    var cdLine = el('div', 'over-count');
-    cdLine.id = 'over-count';
-    card.appendChild(cdLine);
-    var remain = overExtraSecs || NB.overCountdownSecs || 3;
-    cdLine.textContent = remain + T.shell.countdownSuffix;
-    NB.overTimer = setInterval(function () {
-      remain -= 1;
-      if (remain > 0) {
-        if (cdLine.parentNode) cdLine.textContent = remain + T.shell.countdownSuffix;
-        return;
-      }
-      clearOverTimer();
-      if (cdLine.parentNode) cdLine.textContent = T.shell.waitingMovedToast + '…';
-      NB.backToWaiting();
-    }, 1000);
+    /* 자동 대기방 복귀 카운트다운 (v2.0.0 — 방 설정 '결과 표시 시간') */
+    var manual = (durSel === 'manual');
+    var remain = 0;
+    if (manual) {
+      cdLine.textContent = T.shell.overManual;
+    } else {
+      remain = (typeof durSel === 'number' ? durSel : (parseInt(durSel, 10) || NB.overDefaultSecs));
+      if (overExtraSecs && overExtraSecs > remain) remain = overExtraSecs;
+      cdLine.textContent = remain + T.shell.countdownSuffix;
+      NB.overTimer = setInterval(function () {
+        remain -= 1;
+        if (remain > 0) {
+          if (cdLine.parentNode) cdLine.textContent = remain + T.shell.countdownSuffix;
+          return;
+        }
+        clearOverTimer();
+        if (cdLine.parentNode) cdLine.textContent = T.shell.waitingMovedToast + '…';
+        NB.backToWaiting();
+      }, 1000);
+    }
 
     var rank = el('div', 'over-rank');
     var order = (st.ranking && st.ranking.length) ? st.ranking : [];
@@ -954,12 +1009,11 @@
       row.appendChild(el('span', 'or-tag', tags.join(' · ')));
       rank.appendChild(row);
     });
-    card.appendChild(rank);
+    sheet.appendChild(rank);
 
-    var myRec = el('p', 'over-sub');
-    myRec.style.marginTop = '10px';
+    var myRec = el('p', 'over-sub over-rec');
     if (NB.profile) myRec.textContent = '내 전적: ' + NB.profile.wins + '승 ' + NB.profile.losses + '패' + (NB.profile.streak >= 2 ? ' · 🔥' + NB.profile.streak + '연승 콤보' : '');
-    card.appendChild(myRec);
+    sheet.appendChild(myRec);
 
     var acts = el('div', 'over-actions');
     var toWaiting = el('button', 'btn primary over-main', T.shell.backToWaiting);
@@ -993,12 +1047,13 @@
     leave.onclick = function () { clearOverTimer(); leaveRoom(); };
     acts.appendChild(rematch);
     acts.appendChild(leave);
-    card.appendChild(acts);
+    sheet.appendChild(acts);
     var voteLine = el('div', 'over-votes');
     voteLine.id = 'over-votes';
     voteLine.textContent = voteText();
-    card.appendChild(voteLine);
-    overlay.appendChild(card);
+    sheet.appendChild(voteLine);
+
+    overlay.appendChild(sheet);
     document.body.appendChild(overlay);
   }
 

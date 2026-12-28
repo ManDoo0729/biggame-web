@@ -474,3 +474,15 @@ html[data-mood="night"] .bw-hpill.r-draw { background: #35312C; border-color: #5
   .bw-think, .bw-face.pick, .bw-face.pending, .bw-result,
   .bw-slot.err { animation: none !important; }
 }
+
+/* ---------- v2.0.0: each_round — 결과 바에 숫자 공개 (흑 6 VS 백 3) ---------- */
+.bw-res-nums { display: inline-flex; align-items: center; justify-content: center; gap: 6px; margin-top: 1px; }
+.bw-rn {
+  display: inline-flex; align-items: center; justify-content: center; min-width: 44px; padding: 2px 8px;
+  border-radius: 9px; font-family: var(--font-head); font-weight: 800; font-size: 12px; line-height: 1.2; white-space: nowrap;
+}
+.bw-rn.b { background: #2B2A28; color: #F7F1E2; border: 1px solid #141312; }
+.bw-rn.w { background: #FBF5E6; color: #3B2F20; border: 1px solid #C9B48F; }
+.bw-res-vs { font-family: var(--font-head); font-weight: 800; font-size: 10.5px; color: #7A6046; }
+html[data-mood="night"] .bw-rn.w { background: #E9DFC9; color: #2E2418; }
+html[data-mood="night"] .bw-res-vs { color: #C9B79E; }

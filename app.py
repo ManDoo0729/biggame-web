@@ -38,7 +38,7 @@ import game_spot_diff  # noqa: E402
 import game_ox_quiz  # noqa: E402
 import game_reaction  # noqa: E402
 
-APP_VERSION = "1.9.9"
+APP_VERSION = "2.0.0"
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 DATA_DIR = os.environ.get("DATA_DIR", BASE_DIR)
 DB_PATH = os.path.join(DATA_DIR, "neon_board.db")
@@ -162,7 +162,7 @@ def _catalog():
                 "baseTimer": m.BASE_TIMER,
                 "timerSecs": _timer_secs_map(gid),
                 "rules": list(m.RULES),
-                "settings": list(getattr(m, "SETTINGS", [])),
+                "settings": list(getattr(m, "SETTINGS", [])) + list(gc.COMMON_SETTINGS),
                 "simul": bool(getattr(m, "SIMULTANEOUS", False)),
             }
         )
@@ -397,7 +397,7 @@ def _profile_payload(conn, uid):
 
 def _room_settings(mod, raw, patch=None):
     """저장된 방 설정을 스키마로 정규화하고, patch 가 있으면 검증해 합친다. (오류 시 None)"""
-    schema = list(getattr(mod, "SETTINGS", []) or [])
+    schema = list(getattr(mod, "SETTINGS", []) or []) + list(gc.COMMON_SETTINGS)
     base = gc.norm_settings(schema, raw if isinstance(raw, dict) else {})
     if patch is None:
         return base
@@ -482,6 +482,19 @@ def _pub_of(uid):
     return hashlib.sha1(("nb-pub:" + str(uid)).encode("utf-8")).hexdigest()[:12]
 
 
+def _is_ai_uid(uid):
+    """v2.0.0 — AI(봇) 계정 식별. presence · 온라인 유저 목록 · 초대 시트 · 공개 방 인원 집계에서
+    실제 사람만 보이게 AI 를 전부 제외한다 (bot / bot-0-123 / ai_ / ai- / is_ai 등)."""
+    s = str(uid or "").strip().lower()
+    if not s:
+        return False
+    if s == "ai" or s.startswith(("bot", "ai_", "ai-", "ai:", "ai/")):
+        return True
+    if ":bot" in s or "-bot" in s or ":ai" in s or "_ai" in s or "is_ai" in s or "_bot" in s:
+        return True
+    return False
+
+
 def _room_of_user(conn, uid, now=None):
     """이 사용자가 지금 들어가 있는 방(가장 최근 것)을 찾아 presence 상태로 돌려준다."""
     if not uid:
@@ -505,7 +518,7 @@ def _room_of_user(conn, uid, now=None):
 
 def _presence_touch(conn, uid, now=None, name=None):
     """접속 중 표시 갱신 — status/room_code 는 지금 들어가 있는 방에서 자동으로 정한다."""
-    if not uid or uid == "guest:local-player":
+    if not uid or uid == "guest:local-player" or _is_ai_uid(uid):
         return None
     now = time.time() if now is None else now
     if not name:
@@ -530,10 +543,12 @@ def _expire_invites(conn, now):
 
 
 def _presence_online(conn, now):
-    return conn.execute(
+    rows = conn.execute(
         "SELECT user_id, pub, name, color, status, room_code, last_seen FROM presence WHERE last_seen >= ? ORDER BY last_seen DESC",
         (now - PRESENCE_TTL,),
     ).fetchall()
+    # v2.0.0 — AI(봇) 계정은 온라인 목록에서 전부 제외 (실제 사람만)
+    return [r for r in rows if not _is_ai_uid(r["user_id"])]
 
 
 def _remove_from_waiting_room(conn, code, uid, now):
@@ -1005,6 +1020,8 @@ def api_presence():
             continue
         if r["user_id"] in same_pids:
             continue
+        if _is_ai_uid(r["user_id"]):
+            continue
         out.append(
             {
                 "id": r["pub"],
@@ -1259,6 +1276,9 @@ def api_rooms_list():
     out = []
     for r in rows:
         pl = _players(conn, r["code"])
+        humans = [p for p in pl if not p["bot"] and not p.get("left")]
+        if not humans:
+            continue  # 사람 없이 봇만 남은 방은 공개 목록에서 뺀다
         mod = GAME_MODS[r["game"]]
         out.append(
             {
@@ -1266,10 +1286,11 @@ def api_rooms_list():
                 "game": r["game"],
                 "status": r["status"],
                 "timer": r["timer"],
-                "count": len(pl),
+                # v2.0.0 — 인원 집계·이름에 AI(봇) 제외, 실제 사람만 센다
+                "count": len(humans),
                 "max": mod.MAX_PLAYERS,
                 "min": mod.MIN_PLAYERS,
-                "names": [p["name"] for p in pl[:4]],
+                "names": [p["name"] for p in humans[:4]],
                 "full": len(pl) >= mod.MAX_PLAYERS,
                 "isPublic": True,
             }
@@ -1308,7 +1329,8 @@ def api_rooms_public():
                 "color": mod.COLOR,
                 "hostName": host_name,
                 "status": r["status"],
-                "count": len(pl),
+                # v2.0.0 — AI(봇) 제외, 실제 사람 수만
+                "count": len(humans),
                 "max": mod.MAX_PLAYERS,
                 "min": mod.MIN_PLAYERS,
                 "full": full,

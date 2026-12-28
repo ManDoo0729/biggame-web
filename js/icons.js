@@ -184,6 +184,18 @@
     return s;
   }
   NB.jokerArt = jokerArt;
+
+  /* v2.0.0 — 다빈치 코드 정품 스타일 조커 타일: 볼드 가로 대시 바('—')
+     kind: 'b'(검정 타일엔 흰 대시) / 'w'(흰 타일엔 검은 대시) */
+  var JOKER_DASH_COL = { b: '#F7F3E8', w: '#23201B' };
+  function jokerDashArt(kind) {
+    var c = JOKER_DASH_COL[kind] || JOKER_DASH_COL.b;
+    return '<svg viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false">' +
+      '<rect x="6" y="24" width="52" height="16" rx="8" fill="' + c + '"/>' +
+      '<rect x="12" y="27" width="40" height="4" rx="2" fill="' + (kind === 'w' ? '#FFFFFF' : '#000000') + '" opacity=".18"/>' +
+      '</svg>';
+  }
+  NB.jokerDashArt = jokerDashArt;
   NB.svgIcon = svgIcon;
   NB.iconHtml = function (name) { return ICONS[name] || ''; };
   NB.icons = ICONS;

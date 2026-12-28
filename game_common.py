@@ -189,3 +189,27 @@ def bot_mistake(st, rng, base=0.16):
 
 MIN_PLAYERS = 2
 MAX_PLAYERS = 4
+
+# ---------------------------------------------------------------- v2.0.0: 전 게임 공통 방 설정
+# app.py 의 _room_settings() · _catalog() 가 각 게임 SETTINGS 뒤에 이 목록을 붙여 준다.
+RESULT_DURATIONS = ("5", "10", "15", "manual")
+COMMON_SETTINGS = [
+    {
+        "id": "resultDuration", "label": "결과 표시 시간", "type": "choice",
+        "options": [
+            {"v": "5", "label": "5초"},
+            {"v": "10", "label": "10초 (기본)"},
+            {"v": "15", "label": "15초"},
+            {"v": "manual", "label": "직접 누를 때까지"},
+        ],
+        "default": "10",
+    },
+]
+
+
+def result_duration(st):
+    """v2.0.0 — 방 설정 '결과 표시 시간' ("5" | "10" | "15" | "manual")."""
+    v = (st.get("settings") or {}).get("resultDuration", "10") if isinstance(st, dict) else "10"
+    v = str(v)
+    return v if v in RESULT_DURATIONS else "10"
+

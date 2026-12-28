@@ -906,7 +906,9 @@ def view(st, seat):
     v["roundLabel"] = (f"{st['hand_no']}R" if _rlim <= 0 else f"{st['hand_no']}/{_rlim}")
     v["dealer"] = st["dealer"]
     v["handOver"] = bool(st["hand_over"])
-    v["reveal"] = bool(st["reveal"])
+    # v2.0.0 — 게임 종료(phase == 'over') 시 전원 마지막 카드 공개
+    _over_now = st.get("phase") == "over"
+    v["reveal"] = bool(st["reveal"]) or _over_now
     v["handResult"] = st.get("hand_result")
     v["raises"] = st["raises"]
     v["maxRaises"] = MAX_RAISES
@@ -925,7 +927,7 @@ def view(st, seat):
     v["aiReopenCount"] = int(st.get("ai_reopen_count", 0))
     v["acts"] = [dict(a) if a else None for a in st.get("acts", [])]
     v["actLog"] = [dict(a) for a in st.get("act_log", [])]
-    reveal = bool(st["reveal"])
+    reveal = bool(st["reveal"]) or _over_now
     my_card = None
     my_to_call = 0
     my_can_raise = False

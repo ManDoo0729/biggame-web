@@ -23,6 +23,8 @@ SETTINGS = [
     {"id": "turnSecs", "label": "턴 제한 시간", "type": "choice", "options": [{"v": 5, "label": "5초"}, {"v": 6, "label": "6초"}, {"v": 8, "label": "8초"}], "default": 6},
     {"id": "obell", "label": "오벨 벌칙", "type": "choice", "options": [{"v": 1, "label": "1장"}, {"v": 2, "label": "2장"}], "default": 1},
     {"id": "botBell", "label": "AI 벨 반응", "type": "choice", "options": [{"v": "slow", "label": "느림"}, {"v": "normal", "label": "보통"}, {"v": "fast", "label": "빠름"}], "default": "normal"},
+    # v2.0.0 — 카드 여는 연출: 켜기(기본 · 3D 플립) / 끄기(즉시 표시)
+    {"id": "flipAnim", "label": "카드 여는 연출", "type": "choice", "options": [{"v": "on", "label": "켜기 (기본)"}, {"v": "off", "label": "끄기 (즉시 표시)"}], "default": "on"},
 ]
 
 FRUITS = ["S", "B", "L", "P"]  # 딸기, 바나나, 라임, 자두
@@ -557,6 +559,8 @@ def view(st, seat, now=None):
     v["tableRev"] = int(st.get("table_rev", 0))
     v["fiveAt"] = 0.0 if pending else float(st.get("five_at") or 0.0)
     v["revealAtMs"] = rev_at if pending else 0
+    # v2.0.0 — 카드 여는 연출 설정 ('on': 3D 플립 / 'off': 예약 시각에 즉시 표시)
+    v["flipAnim"] = ("off" if str((st.get("settings") or {}).get("flipAnim", "on")) == "off" else "on")
     v["pending"] = (
         {
             "seat": st.get("reveal_seat"),

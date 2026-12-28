@@ -70,6 +70,16 @@
     return b;
   }
 
+  /* v2.0.0 — 다른 플레이어용 미니 카드 배지: [Q♥] [A♠] 처럼 깔끔한 가로 칩 (뭉개짐·뒤집힘 0) */
+  function miniCard(el, card) {
+    var sc = splitCard(card);
+    var n = el('span', 'bj2-mcard ' + SUIT_CLS[sc.suit]);
+    n.setAttribute('data-card', card);
+    n.appendChild(el('b', 'bj2-mrank', sc.rank));
+    n.appendChild(el('i', 'bj2-msuit', SUIT_SYM[sc.suit]));
+    return n;
+  }
+
   function statusTag(p) {
     if (!p) return null;
     if (p.outcome) {
@@ -190,11 +200,7 @@
       pBet.appendChild(el('span', 'bj2-pill-lbl', '베팅'));
       pBet.appendChild(el('b', 'bj2-pill-val', String(view.myBet !== undefined ? view.myBet : (myP ? myP.bet : 0))));
       bar.appendChild(pBet);
-      var pDeal = el('span', 'bj2-pill');
-      pDeal.appendChild(el('i', 'bj2-ico user'));
-      pDeal.appendChild(el('span', 'bj2-pill-lbl', '딜러'));
-      pDeal.appendChild(el('b', 'bj2-pill-val', revealed ? String(view.dealerTotal) : ((view.dealer || []).length ? ((view.dealerUp || 0) + '+?') : '?')));
-      bar.appendChild(pDeal);
+      /* v2.0.0 — [딜러 2+?] 알약은 딜러 패널 위 1곳에만 (중복 제거) */
       frame.appendChild(bar);
 
       /* ---- 내(플레이어) 패널 ---- */
@@ -212,7 +218,7 @@
           row.appendChild(av);
           row.appendChild(el('span', 'bj2-oname', p.name + (p.bot ? ' AI' : '')));
           var mini = el('span', 'bj2-ominicards');
-          (p.cards || []).forEach(function (c) { mini.appendChild(faceCard(el, c, 'mini')); });
+          (p.cards || []).forEach(function (c) { mini.appendChild(miniCard(el, c)); });
           row.appendChild(mini);
           var tot = el('span', 'bj2-otot', p.out ? '탈락' : (p.cards && p.cards.length ? String(p.total) : '—'));
           row.appendChild(tot);
