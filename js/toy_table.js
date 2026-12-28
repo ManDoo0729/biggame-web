@@ -139,7 +139,10 @@
     seatEl.style.setProperty('--ptdot', tp.dot || tp.main);
     var fig = el('div', 'tt-figure');
     var bust = el('div', 'tt-bust');
-    bust.innerHTML = toySvg(o.uid + 's' + o.seat, tp);
+    /* v2.1.0 — 사람 좌석은 그 사람이 장착한 동물 캐릭터 + 소품, 봇은 기존 토이 */
+    var ava = (NB.avatar && NB.avatar.ofSeat) ? NB.avatar.ofSeat(o.seat) : null;
+    if (ava) bust.innerHTML = NB.avatar.svg(ava, { uid: (o.uid || 'tt') + 's' + o.seat, cls: 'av-bust' });
+    else bust.innerHTML = toySvg(o.uid + 's' + o.seat, tp);
     fig.appendChild(bust);
     seatEl.appendChild(fig);
     seatEl.appendChild(plate(el, o.p, o.seat, o));

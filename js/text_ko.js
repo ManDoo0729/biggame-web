@@ -9,7 +9,7 @@
   'use strict';
   var NB = (window.NB = window.NB || {});
 
-  NB.APP_VERSION = '2.0.0';
+  NB.APP_VERSION = '2.1.0';
 
   var NB_TEXT = {
     common: {
@@ -149,6 +149,67 @@
       changeGameTail: '게임 바꾸기 ▾',
       changeGameNoFit: '명 불가',
       changeGameOnly: '명 전용'
+    },
+    /* v2.1.0 — 상점 · 캡슐 뽑기 · 내 캐릭터(닉네임·출석·백업) */
+    shop: {
+      title: '상점 · 뽑기',
+      tabGacha: '뽑기',
+      tabItems: '소품 상점',
+      tabMe: '내 캐릭터',
+      coin: '코인',
+      pull1: '1회 뽑기 · 100코인',
+      pull5: '5연 뽑기 · 450코인',
+      discount: '10% 할인',
+      ratesLabel: '확률',
+      refundLabel: '중복 환급',
+      shelfTitle: '캐릭터 도감',
+      shelfHint: '탭하면 상점에서 볼 수 있어요',
+      newBadge: 'NEW!',
+      dupBadge: '중복',
+      pullDone1: '캡슐을 열었어요!',
+      pullDone5: '5연 뽑기 완료!',
+      refundSummaryPrefix: '중복 환급 +',
+      refundSummarySuffix: ' 코인',
+      ok: '확인',
+      itemTabs: { skin: '캐릭터', hat: '모자', face: '안경', acc: '효과' },
+      equip: '장착',
+      equipped: '장착 중',
+      buyDone: '샀어요! [장착]을 눌러 꾸며 보세요',
+      equipDone: '장착했어요!',
+      unequipDone: '해제했어요',
+      needCoins: '코인이 부족해요',
+      shortSuffix: '개 부족',
+      noShopData: '상점 정보를 불러오는 중이에요',
+      nickLabel: '닉네임 (아이디)',
+      nickPlaceholder: '2~12자 한글·영문·숫자',
+      nickSave: '저장',
+      nickHint: '한 번 정하면 대기방·게임·결과·온라인 목록 어디서나 이 이름으로 표시돼요',
+      nickSaved: '닉네임을 저장했어요',
+      previewLabel: '내 캐릭터',
+      wardrobeTitle: '보유 소품',
+      wardrobeEmpty: '이 슬롯의 소품이 아직 없어요 — 뽑기나 상점에서 만나 보세요!',
+      dailyTitle: '일일 출석 보상',
+      dailyDesc: '하루에 한 번 +100 코인!',
+      dailyBtn: '출석 보상 +100 코인 받기',
+      dailyDone: '오늘 출석 완료 ✓',
+      dailyGot: '출석 보상 +100 코인!',
+      dailyAlready: '오늘은 이미 받았어요',
+      backupTitle: '백업 코드 · 이중 저장',
+      backupNote: '코인·캐릭터·닉네임은 서버와 이 기기에 자동으로 두 번 저장돼요. 기기를 바꾸거나 캐시를 지워도 백업 코드로 100% 되살릴 수 있어요.',
+      backupCopy: '백업 코드 복사',
+      backupLoad: '백업 코드 불러오기',
+      backupCopied: '백업 코드를 복사했어요',
+      backupCopyManual: '백업 코드를 길게 눌러 복사해 주세요',
+      backupPlaceholder: 'BG21.… 백업 코드를 붙여 넣어 주세요',
+      backupRestore: '이 기기에 복원하기',
+      backupRestored: '백업 코드로 복원했어요!',
+      backupCancel: '닫기',
+      myCoins: '내 코인',
+      winReason: '승리',
+      finishReason: '완주',
+      coinBadgePrefix: '+',
+      coinBadgeMid: ' 코인! (',
+      coinBadgeSuffix: ')'
     },
     shell: {
       leftRoom: '방에서 나왔어요',
@@ -433,6 +494,17 @@
 
   /* ---------------- 업데이트 공지 게시판 (패치노트) ---------------- */
   var CHANGELOG = [
+    {
+      version: "2.1.0", date: "2026.12.29", title: "《빅게임》 v2.1.0 코인 · 뽑기 · 상점 · 내 캐릭터",
+      items: [
+        "🪙 코인 · 캡슐 뽑기 · 소품 상점 오픈",
+        "🐻 동물 캐릭터 8종 · 소품 3슬롯 꾸미기",
+        "🎰 1회 100 · 5연 450코인 뽑기",
+        "🏆 승리 +50·완주 +20·출석 +100",
+        "💾 닉네임 · 코인 이중 백업과 서명 복원",
+        "🪶 순수 SVG 경량 정리 · 코드 모듈 분리",
+      ],
+    },
     {
       version: "2.0.0", date: "2026.12.29", title: "《빅게임》 v2.0.0 메가 폴리시",
       items: [

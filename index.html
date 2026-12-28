@@ -40,6 +40,8 @@
 <link rel="stylesheet" href="css/emotes.css">
 <!-- v1.9.6 — 고양이 테마(딸기우유 핑크 + 리본 고양이): html[data-theme="kitty"] 일 때만 덮어쓴다 -->
 <link rel="stylesheet" href="css/theme_kitty.css">
+<!-- v2.1.0 — 상점 · 캡슐 뽑기 · 내 캐릭터 (원목 + 키티 테마 자동 대응) -->
+<link rel="stylesheet" href="css/shop.css">
 </head>
 <body>
 <div id="lumen-stage" aria-hidden="true">
@@ -143,6 +145,25 @@
         </button>
       </div>
     </header>
+
+    <!-- v2.1.0 — 🪙 코인 · 상점 · 뽑기 (로비 상단 아래 한 줄: 코드 입력 알약과 같은 폭으로 깔끔하게) -->
+    <div class="bg-shop-bar">
+      <button id="btn-coin" class="bg-coin-pill" type="button" aria-label="내 코인 — 상점 열기">
+        <i class="shop-coin-ico" aria-hidden="true"></i>
+        <b id="btn-coin-num">0</b>
+        <span class="bg-coin-lbl">코인</span>
+      </button>
+      <button id="btn-shop" class="bg-shop-btn" type="button" aria-label="상점 · 뽑기 열기">
+        <svg viewBox="0 0 32 32" aria-hidden="true" focusable="false">
+          <path d="M8 12h16l1.6 14.2a2 2 0 0 1-2 2.3H8.4a2 2 0 0 1-2-2.3L8 12z" fill="#F6C667" stroke="#7A4A22" stroke-width="2" stroke-linejoin="round"/>
+          <path d="M12 12V9.5a4 4 0 0 1 8 0V12" fill="none" stroke="#7A4A22" stroke-width="2.4" stroke-linecap="round"/>
+          <circle cx="13" cy="18" r="1.5" fill="#7A4A22"/>
+          <circle cx="19" cy="18" r="1.5" fill="#7A4A22"/>
+          <path d="M13.8 22.4q2.2 1.7 4.4 0" fill="none" stroke="#7A4A22" stroke-width="1.8" stroke-linecap="round"/>
+        </svg>
+        <span>상점 · 뽑기</span>
+      </button>
+    </div>
 
     <!-- v1.9.6 — 재접속 복귀 배너: 아직 내 방이 살아 있으면 로비 상단에 자동 표시 -->
     <div id="lobby-rejoin" class="lobby-rejoin" style="display:none" aria-live="polite"></div>
@@ -351,6 +372,39 @@
 </div>
 
 <div id="action-feed" class="action-feed" aria-live="polite" aria-atomic="true"></div>
+<!-- v2.1.0 — 상점 · 캡슐 뽑기 · 내 캐릭터 (전체 화면 · 로비의 [상점 · 뽑기] / [🪙 코인]으로 열림) -->
+<div id="shop-overlay" class="shop-overlay hidden" role="dialog" aria-modal="true" aria-label="상점 · 뽑기">
+  <header class="shop-top">
+    <button id="shop-home" class="shop-home-btn" type="button" aria-label="로비로 돌아가기">
+      <svg viewBox="0 0 32 32" aria-hidden="true" focusable="false">
+        <path d="M6 15.5 L16 6 L26 15.5" fill="none" stroke="#7A4A22" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+        <path d="M9.5 14v11.5h13V14" fill="#F2C48E" stroke="#7A4A22" stroke-width="2.2" stroke-linejoin="round"/>
+        <path d="M13.5 25.5v-6h5v6" fill="#FFF6E4" stroke="#7A4A22" stroke-width="2" stroke-linejoin="round"/>
+      </svg>
+    </button>
+    <div class="shop-top-title">상점 · 뽑기</div>
+    <div class="shop-coin-pill" aria-label="내 코인"><i class="shop-coin-ico" aria-hidden="true"></i><b id="shop-coin-num">0</b></div>
+  </header>
+  <nav class="shop-tabs" role="tablist" aria-label="상점 메뉴">
+    <button id="shop-tab-gacha" class="shop-tab on" type="button" role="tab" data-shoptab="gacha" aria-selected="true">뽑기 <i class="shop-tab-star" aria-hidden="true">★</i></button>
+    <button id="shop-tab-items" class="shop-tab" type="button" role="tab" data-shoptab="items" aria-selected="false">소품 상점</button>
+    <button id="shop-tab-me" class="shop-tab" type="button" role="tab" data-shoptab="me" aria-selected="false">내 캐릭터</button>
+  </nav>
+  <div class="shop-body">
+    <section id="shop-panel-gacha" class="shop-panel active" data-shoppanel="gacha">
+      <div id="shop-machine" class="shop-machine-wrap"></div>
+      <div id="shop-gacha-result" class="shop-gacha-result hidden"></div>
+      <div id="shop-gacha-buttons" class="shop-gacha-buttons"></div>
+      <div id="shop-rates" class="shop-rates"></div>
+      <div id="shop-shelf" class="shop-shelf"></div>
+    </section>
+    <section id="shop-panel-items" class="shop-panel" data-shoppanel="items">
+      <div id="shop-item-tabs" class="shop-item-tabs"></div>
+      <div id="shop-item-grid" class="shop-item-grid"></div>
+    </section>
+    <section id="shop-panel-me" class="shop-panel" data-shoppanel="me"></section>
+  </div>
+</div>
 <div id="fx-layer" aria-hidden="true"></div>
 <div id="emote-layer" aria-hidden="true"></div>
 <!-- v1.9.4 — 온라인 초대 토스트 카드 ({이름}님이 [게임] 방에 초대했어요 · [거절] [입장]) -->
@@ -362,6 +416,7 @@
 <script src="js/text_ko.js"></script>
 <script src="js/core.js"></script>
 <script src="js/icons.js"></script>
+<script src="js/avatar.js"></script>
 <script src="js/sound.js"></script>
 <script src="js/ui_buttons.js"></script>
 <script src="js/ui_notice.js"></script>
@@ -373,6 +428,7 @@
 <script src="js/room.js"></script>
 <script src="js/game_shell.js"></script>
 <script src="js/online.js"></script>
+<script src="js/shop.js"></script>
 <script src="js/lumen_bg.js"></script>
 <script src="js/emotes.js"></script>
 <!-- 게임 로직 15종 -->

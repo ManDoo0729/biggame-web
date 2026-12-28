@@ -228,7 +228,13 @@
         row.setAttribute('data-pub', u.id);
         var dot = el('span', 'inv-online-dot');
         dot.style.setProperty('--pc', u.color || '#C2703D');
-        dot.appendChild(el('b', '', (u.name || '플레이어').slice(0, 1)));
+        /* v2.1.0 — 온라인 친구도 장착한 동물 캐릭터 그대로 */
+        if (u.avatar && NB.avatar) {
+          dot.classList.add('inv-online-av');
+          dot.innerHTML = NB.avatar.svg(u.avatar, { uid: 'onl', cls: 'av-dot' });
+        } else {
+          dot.appendChild(el('b', '', (u.name || '플레이어').slice(0, 1)));
+        }
         row.appendChild(dot);
         var info = el('div', 'inv-online-info');
         info.appendChild(el('div', 'inv-online-name', u.name || '플레이어'));
@@ -337,7 +343,12 @@
         var row = el('div', 'online-user-row');
         var dot = el('span', 'inv-online-dot');
         dot.style.setProperty('--pc', u.color || '#C2703D');
-        dot.appendChild(el('b', '', (u.name || '플레이어').slice(0, 1)));
+        if (u.avatar && NB.avatar) {
+          dot.classList.add('inv-online-av');
+          dot.innerHTML = NB.avatar.svg(u.avatar, { uid: 'onu', cls: 'av-dot' });
+        } else {
+          dot.appendChild(el('b', '', (u.name || '플레이어').slice(0, 1)));
+        }
         row.appendChild(dot);
         row.appendChild(el('span', 'online-user-name', u.name || '플레이어'));
         row.appendChild(el('span', 'online-user-status s-' + (u.status || 'lobby'), statusText(u.status)));

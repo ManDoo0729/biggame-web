@@ -12,6 +12,17 @@
   /* ---------------- profile ---------------- */
   function setProfile(p) {
     NB.profile = p;
+    /* v2.1.0 — 프로필 응답의 최신 코인·아바타를 상점 경제 상태와 맞춘다 (게임 보상 후 자동 갱신) */
+    if (p && NB.shop && NB.shop.econ) {
+      if (typeof p.coins === 'number') NB.shop.econ.coins = p.coins;
+      if (p.avatar) {
+        NB.shop.econ.skin = p.avatar.skin;
+        NB.shop.econ.hat = p.avatar.hat;
+        NB.shop.econ.face = p.avatar.face;
+        NB.shop.econ.acc = p.avatar.acc;
+        NB.shop.econ.avatar = p.avatar;
+      }
+    }
     renderProfileChip();
   }
   NB.setProfile = setProfile;
@@ -31,6 +42,7 @@
       r.textContent = txt;
     }
     NB.renderGameGrid();
+    if (NB.updateCoinPills) NB.updateCoinPills();
   }
 
   function loadProfile() {
@@ -46,6 +58,23 @@
     NB.openModal(function (card, close) {
       NB.modalHead(card, T.lobby.profileTitle, close);
       var body = el('div', 'modal-body');
+      /* v2.1.0 — 내 아바타 미리보기 + 상점에서 꾸미기 바로가기 */
+      if (NB.avatar) {
+        var meRow = el('div', 'prof-me-row');
+        var meBox = el('div', 'prof-me-avatar');
+        meBox.innerHTML = NB.avatar.svg((NB.profile && NB.profile.avatar) || (NB.shop && NB.shop.econ) || { skin: 'bear', hat: 'none', face: 'none', acc: 'none' }, { uid: 'prof' });
+        meRow.appendChild(meBox);
+        var meTxt = el('div', 'prof-me-txt');
+        meTxt.appendChild(el('b', 'prof-me-name', p.name || '플레이어'));
+        meTxt.appendChild(el('span', 'prof-me-coins', '🪙 ' + ((NB.profile && NB.profile.coins) || (NB.shop && NB.shop.econ && NB.shop.econ.coins) || 0) + ' 코인'));
+        meRow.appendChild(meTxt);
+        var shopGo = el('button', 'btn primary sm prof-me-shop', '상점에서 꾸미기');
+        shopGo.type = 'button';
+        shopGo.id = 'btn-prof-shop';
+        shopGo.onclick = function () { close(); if (NB.shopOpen) NB.shopOpen('me'); };
+        meRow.appendChild(shopGo);
+        body.appendChild(meRow);
+      }
       var grid = el('div', 'record-grid');
       var boxes = [
         { num: p.wins, label: '승리' },

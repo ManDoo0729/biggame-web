@@ -389,7 +389,9 @@
           box.style.setProperty('--pcl', tp.light);
           var fig = el('div', 'tt-figure');
           var bust = el('div', 'tt-bust');
-          bust.innerHTML = NB.toy.toySvg('oc' + seat, tp);
+          var ocAva = (NB.avatar && NB.avatar.ofSeat) ? NB.avatar.ofSeat(seat) : null;
+          if (ocAva) bust.innerHTML = NB.avatar.svg(ocAva, { uid: 'ocs' + seat, cls: 'av-bust' });
+          else bust.innerHTML = NB.toy.toySvg('oc' + seat, tp);
           fig.appendChild(bust);
           box.appendChild(fig);
           var plate = NB.toy.plate(el, players[seat], seat, { sub: '7장' });

@@ -556,7 +556,13 @@
     NB.showScreen('lobby');
     NB.maybeShowNotice();
     NB.startLobbyPoll();
-    NB.loadProfile();
+    /* v2.1.0 — 상점·경제 초기화: localStorage 서명 스냅샷을 서버로 먼저 자동 동기화한 뒤 프로필을 읽는다 */
+    if (NB.shopInit) NB.shopInit();
+    if (NB.shopBoot) {
+      NB.shopBoot().then(function () { NB.loadProfile(); });
+    } else {
+      NB.loadProfile();
+    }
     NB.refreshRooms();
     /* v1.9.6 — 새로고침/재실행 후 아직 살아 있는 내 방이 있으면 로비 상단에 복귀 배너 */
     if (NB.checkLastRoom) NB.checkLastRoom();

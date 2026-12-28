@@ -449,8 +449,13 @@
           var inGame = !p.inWaiting;
           card.appendChild(el('span', 'seat-game-badge' + (inGame ? '' : ' waiting'), inGame ? ('🎮 ' + T.shell.seatInGame) : T.shell.seatInWaiting));
         }
-        var toyBox = el('div', 'seat-toy');
-        toyBox.innerHTML = NB.toy.toySvg('rm' + i + 's' + res.code, tp);
+        var toyBox = el('div', 'seat-toy' + (p.bot ? '' : ' seat-toy-av'));
+        /* v2.1.0 — 사람은 내가 장착한 동물 캐릭터 + 소품 그대로, AI 봇은 기존 토이 */
+        if (!p.bot && p.avatar && NB.avatar) {
+          toyBox.innerHTML = NB.avatar.svg(p.avatar, { uid: 'rm' + i + 's' + res.code, cls: 'av-seat' });
+        } else {
+          toyBox.innerHTML = NB.toy.toySvg('rm' + i + 's' + res.code, tp);
+        }
         card.appendChild(toyBox);
         /* v1.9.6 — 10초 넘게 응답이 없거나 away 신호를 보낸 참가자: 이름표에 '⚠️ 연결 끊김' 배지 */
         if (seatedDc) {
@@ -503,8 +508,12 @@
         if (gq) {
           var ghost = el('div', 'seat-ghost');
           var gtp = NB.toy.toyOf(gq.seat);
-          var gtoy = el('div', 'seat-toy');
-          gtoy.innerHTML = NB.toy.toySvg('gh' + i + res.code, gtp);
+          var gtoy = el('div', 'seat-toy' + (gq.bot ? '' : ' seat-toy-av'));
+          if (!gq.bot && gq.avatar && NB.avatar) {
+            gtoy.innerHTML = NB.avatar.svg(gq.avatar, { uid: 'gh' + i + res.code, cls: 'av-seat' });
+          } else {
+            gtoy.innerHTML = NB.toy.toySvg('gh' + i + res.code, gtp);
+          }
           ghost.appendChild(gtoy);
           var ginfo = el('div', 'seat-info');
           ginfo.appendChild(el('div', 'seat-name', gq.name || '플레이어'));
@@ -517,7 +526,7 @@
         grid.appendChild(empty);
       }
     }
-    NB._seatSnap = { code: res.code, list: players.map(function (q) { return { pid: q.pid, seat: q.seat, name: q.name, bot: q.bot }; }) };
+    NB._seatSnap = { code: res.code, list: players.map(function (q) { return { pid: q.pid, seat: q.seat, name: q.name, bot: q.bot, avatar: q.avatar || null }; }) };
     var seatCountEl = $('room-seat-count');
     if (seatCountEl) seatCountEl.textContent = n + '/' + maxP + '명 · ' + countsLabel(meta);
 

@@ -650,8 +650,15 @@
       for (var ri = 0; ri < rps.length; ri++) if (rps[ri].seat === i) { rp = rps[ri]; break; }
       var dc = !!(rp && !rp.bot && rp.connected === false);
       var chip = el('div', 'pchip' + (isTurn ? ' turn' : '') + (i === NB.mySeat ? ' me' : '') + ((p.out) ? ' out' : '') + (dc ? ' dc' : ''));
-      var av = el('span', 'pavatar', (p.name || '?').slice(0, 1));
-      av.style.background = PLAYER_GRADS[i % 4];
+      /* v2.1.0 — 사람은 장착한 동물 캐릭터, 봇은 기존 색·이니셜 */
+      var avSeat = (NB.avatar && NB.avatar.ofSeat) ? NB.avatar.ofSeat(i) : null;
+      var av;
+      if (avSeat && NB.avatar.chip) {
+        av = NB.avatar.chip(avSeat, p.name, 'pavatar-sm');
+      } else {
+        av = el('span', 'pavatar', (p.name || '?').slice(0, 1));
+        av.style.background = PLAYER_GRADS[i % 4];
+      }
       chip.appendChild(av);
       chip.appendChild(el('span', 'pname', p.name + (i === NB.mySeat ? ' (나)' : '')));
       if (p.bot) chip.appendChild(el('span', 'pextra', 'AI'));
@@ -853,7 +860,8 @@
     var reason = st.reason || '';
     var durSel = NB.overDurationFor(res);
     var sig = [res.code, res.game, st.round, NB.mySeat, (prof.wins || 0) + '/' + (prof.losses || 0) + '/' + (prof.streak || 0),
-      reason, st.forfeitBy, st.forfeitName, st.leftName, st.leftSeat, res.you && res.you.host ? 1 : 0, durSel].join(':');
+      reason, st.forfeitBy, st.forfeitName, st.leftName, st.leftSeat, res.you && res.you.host ? 1 : 0, durSel,
+      (res.you && res.you.reward ? res.you.reward.amount : 0)].join(':');
     function voteText() {
       return humans > 1 ? ('재경기 찬성 ' + votes + ' / ' + humans + '명' + (myVote ? T.shell.rematchWaiting : '')) : T.shell.rematchOnly;
     }
@@ -997,9 +1005,15 @@
       if (!p) return;
       var row = el('div', 'over-row' + (idx === 0 ? ' first' : ''));
       row.appendChild(el('span', 'or-pos', String(idx + 1)));
-      var av = el('span', 'pavatar', (p.name || '?').slice(0, 1));
-      av.style.background = PLAYER_GRADS[seat % 4];
-      av.style.width = '26px'; av.style.height = '26px'; av.style.fontSize = '12px';
+      var avSeat = (NB.avatar && NB.avatar.ofSeat) ? NB.avatar.ofSeat(seat) : null;
+      var av;
+      if (avSeat && NB.avatar.chip) {
+        av = NB.avatar.chip(avSeat, p.name, 'pavatar-sm');
+      } else {
+        av = el('span', 'pavatar', (p.name || '?').slice(0, 1));
+        av.style.background = PLAYER_GRADS[seat % 4];
+        av.style.width = '26px'; av.style.height = '26px'; av.style.fontSize = '12px';
+      }
       row.appendChild(av);
       row.appendChild(el('span', 'or-name', p.name + (seat === NB.mySeat ? ' (나)' : '')));
       var tags = [];
@@ -1010,6 +1024,17 @@
       rank.appendChild(row);
     });
     sheet.appendChild(rank);
+
+    /* v2.1.0 — 이 판에서 받은 코인 보상 배지: +50 코인! (승리) / +20 코인! (완주) */
+    var rw = res.you && res.you.reward;
+    if (rw && rw.amount > 0) {
+      var kindTxt = rw.kind === 'win' ? T.shop.winReason : T.shop.finishReason;
+      var coinBadge = el('div', 'over-coin-badge' + (rw.kind === 'win' ? ' win' : ''),
+        T.shop.coinBadgePrefix + rw.amount + T.shop.coinBadgeMid + kindTxt + T.shop.coinBadgeSuffix);
+      coinBadge.id = 'over-coin-badge';
+      coinBadge.setAttribute('role', 'status');
+      sheet.appendChild(coinBadge);
+    }
 
     var myRec = el('p', 'over-sub over-rec');
     if (NB.profile) myRec.textContent = '내 전적: ' + NB.profile.wins + '승 ' + NB.profile.losses + '패' + (NB.profile.streak >= 2 ? ' · 🔥' + NB.profile.streak + '연승 콤보' : '');

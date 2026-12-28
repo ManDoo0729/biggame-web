@@ -14,6 +14,7 @@ import sqlite3
 import sys
 import threading
 import time
+import uuid
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 sys.dont_write_bytecode = True
@@ -37,8 +38,12 @@ import game_alkkagi  # noqa: E402
 import game_spot_diff  # noqa: E402
 import game_ox_quiz  # noqa: E402
 import game_reaction  # noqa: E402
+# v2.1.0 — 코인 경제 · 상점 카탈로그 · 캡슐 가챠 (역할별 모듈 분리)
+import economy  # noqa: E402
+import gacha  # noqa: E402
+import shop_data  # noqa: E402
 
-APP_VERSION = "2.0.0"
+APP_VERSION = "2.1.0"
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 DATA_DIR = os.environ.get("DATA_DIR", BASE_DIR)
 DB_PATH = os.path.join(DATA_DIR, "neon_board.db")
@@ -299,6 +304,8 @@ def init_db():
             conn.execute("ALTER TABLE room_players ADD COLUMN away_at REAL NOT NULL DEFAULT 0")
         except Exception:
             pass
+    # v2.1.0 — 코인 경제 · 서명 스냅샷 백업 테이블 (economy.py)
+    economy.init_db(conn)
     conn.close()
 
 
@@ -370,6 +377,13 @@ def _profile_payload(conn, uid):
     for r in conn.execute("SELECT game, wins, losses, played FROM game_stats WHERE user_id=?", (uid,)):
         if r["game"] in per:
             per[r["game"]] = {"wins": r["wins"], "losses": r["losses"], "played": r["played"]}
+    # v2.1.0 — 내 코인 잔액 · 장착 아바타 (첫 조회 시 웰컴 +150 계정 생성)
+    try:
+        acc = economy.account_dict(economy.ensure_account(conn, uid, time.time()))
+    except Exception:
+        acc = economy.account_dict(None)
+    coins = acc["coins"]
+    avatar = economy.avatar_of(acc)
     if row is None:
         return {
             "id": uid,
@@ -381,6 +395,8 @@ def _profile_payload(conn, uid):
             "played": 0,
             "perGame": per,
             "guest": uid.startswith("guest:"),
+            "coins": coins,
+            "avatar": avatar,
         }
     return {
         "id": uid,
@@ -392,6 +408,8 @@ def _profile_payload(conn, uid):
         "played": row["played"],
         "perGame": per,
         "guest": uid.startswith("guest:"),
+        "coins": coins,
+        "avatar": avatar,
     }
 
 
@@ -611,7 +629,7 @@ def _resume_deadline(state, seat, now, secs):
 
 # ---------------------------------------------------------------- game flow
 
-def _award(conn, state):
+def _award(conn, state, code=None):
     if state.get("awarded"):
         return
     state["awarded"] = True
@@ -619,6 +637,9 @@ def _award(conn, state):
     now = time.time()
     winners = state.get("winners")
     draws = set(state.get("draws") or [])
+    # v2.1.0 — 코인 정산: 승리 +50 · 완주(패배/무승부) +20 (같은 판 중복 지급은 economy 원장이 차단)
+    rewards = state.get("rewards") if isinstance(state.get("rewards"), dict) else {}
+    match = state.get("match") or state.get("round") or 1
     for seat, p in enumerate(state.get("players", [])):
         if p.get("bot"):
             continue
@@ -657,6 +678,14 @@ def _award(conn, state):
             "ON CONFLICT(user_id, game) DO UPDATE SET wins=wins+excluded.wins, losses=losses+excluded.losses, played=played+1",
             (uid, game, w_inc, l_inc),
         )
+        try:
+            rr = economy.award_game(conn, uid, code, int(state.get("round") or 1), bool(won and not is_draw), now, match=match)
+            if rr.get("granted"):
+                rewards[uid] = {"amount": int(rr["granted"]), "kind": rr.get("kind") or ("win" if (won and not is_draw) else "finish")}
+        except Exception:
+            pass
+    if rewards:
+        state["rewards"] = rewards
 
 
 def _run_ticks(conn, room_row, state, now):
@@ -672,7 +701,7 @@ def _run_ticks(conn, room_row, state, now):
         if state.get("phase") == "over":
             break
     if state.get("phase") == "over":
-        _award(conn, state)
+        _award(conn, state, room_row["code"])
         conn.execute("UPDATE rooms SET status='over' WHERE code=?", (room_row["code"],))
     return changed
 
@@ -712,7 +741,7 @@ def _force_finish(conn, code, st, winner, now, reason, by_seat=None, by_name=Non
         st["over_label"] = "연결 끊김으로 승리!"
     gc.fx(st, "win", seat=winner)
     gc.log(st, st.get("over_label") or "게임 종료")
-    _award(conn, st)
+    _award(conn, st, code)
     conn.execute(
         "UPDATE rooms SET status='over', state=?, updated=?, rev=rev+1 WHERE code=?",
         (json.dumps(st, separators=(",", ":"), ensure_ascii=False), now, code),
@@ -827,6 +856,8 @@ def _build_room_response(conn, code, uid, now=None):
         seat = gc.seat_of(state, uid)
     elif mine is not None:
         seat = mine["seat"]
+    # v2.1.0 — 사람 플레이어의 장착 아바타 {skin, hat, face, acc} 를 함께 내려 준다 (봇은 None → 토이 폴백)
+    avs = economy.avatars_for(conn, [p["pid"] for p in pl if not p["bot"]])
     you = {
         "pid": uid,
         "seat": seat,
@@ -836,7 +867,13 @@ def _build_room_response(conn, code, uid, now=None):
         "left": bool(mine["left"]) if mine is not None else False,
         "inWaiting": bool(mine["in_waiting"]) if mine is not None else False,
         "isBot": False,
+        "avatar": avs.get(uid) or dict(shop_data.DEFAULT_AVATAR),
     }
+    # v2.1.0 — 이 판에서 받은 코인 보상 (+50 승리 / +20 완주) — 결과 시트 배지용
+    if isinstance(state, dict):
+        rmap = state.get("rewards")
+        if isinstance(rmap, dict) and rmap.get(uid):
+            you["reward"] = rmap[uid]
     try:
         raw_settings = json.loads(r["settings"]) if r["settings"] else {}
     except Exception:
@@ -870,6 +907,7 @@ def _build_room_response(conn, code, uid, now=None):
                 "inWaiting": bool(p["in_waiting"]),
                 "isHost": p["pid"] == r["host"],
                 "isMe": p["pid"] == uid,
+                "avatar": avs.get(p["pid"]) if not p["bot"] else None,
             }
             for p in pl
         ],
@@ -930,6 +968,7 @@ def api_load():
             "timerModes": TIMER_MODES,
             "botLevels": BOT_LEVELS,
             "defaultTimer": "normal",
+            "shop": shop_data.public_catalog(),
         }
     )
 
@@ -1015,6 +1054,7 @@ def api_presence():
             ):
                 invited.add(iv["to_user"])
     out = []
+    vis = []
     for r in rows:
         if r["user_id"] == uid:
             continue
@@ -1022,6 +1062,9 @@ def api_presence():
             continue
         if _is_ai_uid(r["user_id"]):
             continue
+        vis.append(r)
+    avs = economy.avatars_for(conn, [r["user_id"] for r in vis])
+    for r in vis:
         out.append(
             {
                 "id": r["pub"],
@@ -1029,6 +1072,7 @@ def api_presence():
                 "color": r["color"],
                 "status": r["status"] if r["status"] in ("lobby", "waiting", "playing") else "lobby",
                 "invited": r["user_id"] in invited,
+                "avatar": avs.get(r["user_id"]) or dict(shop_data.DEFAULT_AVATAR),
             }
         )
     conn.commit()
@@ -1280,6 +1324,7 @@ def api_rooms_list():
         if not humans:
             continue  # 사람 없이 봇만 남은 방은 공개 목록에서 뺀다
         mod = GAME_MODS[r["game"]]
+        h_avs = economy.avatars_for(conn, [p["pid"] for p in humans[:4]])
         out.append(
             {
                 "code": r["code"],
@@ -1291,6 +1336,7 @@ def api_rooms_list():
                 "max": mod.MAX_PLAYERS,
                 "min": mod.MIN_PLAYERS,
                 "names": [p["name"] for p in humans[:4]],
+                "avatars": [h_avs.get(p["pid"]) or dict(shop_data.DEFAULT_AVATAR) for p in humans[:4]],
                 "full": len(pl) >= mod.MAX_PLAYERS,
                 "isPublic": True,
             }
@@ -1319,6 +1365,7 @@ def api_rooms_public():
         mod = GAME_MODS[r["game"]]
         host_row = next((p for p in pl if p["pid"] == r["host"]), None)
         host_name = (host_row["name"] if host_row else humans[0]["name"]) or "플레이어"
+        host_av = economy.avatars_for(conn, [(host_row or humans[0])["pid"]]) if not (host_row or humans[0])["bot"] else {}
         full = len(pl) >= mod.MAX_PLAYERS
         out.append(
             {
@@ -1328,6 +1375,7 @@ def api_rooms_public():
                 "icon": mod.ICON,
                 "color": mod.COLOR,
                 "hostName": host_name,
+                "hostAvatar": host_av.get((host_row or humans[0])["pid"]) or dict(shop_data.DEFAULT_AVATAR),
                 "status": r["status"],
                 # v2.0.0 — AI(봇) 제외, 실제 사람 수만
                 "count": len(humans),
@@ -1581,7 +1629,7 @@ def api_room_action(code):
         if state.get("phase") == "over":
             break
     if state.get("phase") == "over":
-        _award(conn, state)
+        _award(conn, state, code)
     _save_state(conn, code, state, now)
     if state.get("phase") == "over":
         conn.execute("UPDATE rooms SET status='over' WHERE code=?", (code,))
@@ -1819,6 +1867,7 @@ def api_room_start(code):
     if prev.get("phase"):
         state["round"] = int(prev.get("round", 1)) + 1 if r["status"] == "over" else 1
     state["awarded"] = False
+    state["match"] = uuid.uuid4().hex[:10]   # v2.1.0 — 이 판 고유 매치 id (코인 중복 정산 차단 키)
     secs = _turn_secs(r["game"], r["timer"])
     if hasattr(mod, "start"):
         mod.start(state, now, secs, rng)
@@ -1879,6 +1928,7 @@ def api_room_rematch(code):
             state["auto"] = sorted(left_seats)
         state["round"] = int(prev.get("round", 1)) + 1
         state["awarded"] = False
+        state["match"] = uuid.uuid4().hex[:10]   # v2.1.0 — 재경기도 새 판
         secs = _turn_secs(r["game"], r["timer"])
         if hasattr(mod, "start"):
             mod.start(state, now, secs, rng)
@@ -2137,6 +2187,260 @@ def api_room_emote(code):
     finally:
         conn.close()
     return jsonify({"ok": True, "emote": ent, "emotes": _emotes_feed(code, now)})
+
+
+# ---------------------------------------------------------------- v2.1.0: 코인 · 뽑기 · 상점 · 아바타 · 닉네임 · 백업
+# 역할별 모듈 분리 — shop_data.py(카탈로그·확률·가격) · economy.py(코인·서명 백업) · gacha.py(캡슐 뽑기).
+# 라우트는 "BEGIN IMMEDIATE → 처리 → commit / 예외·실패 시 rollback" 만 책임지고 한 군데로 모은다.
+
+def _econ_response(conn, uid, now, extra=None):
+    """경제·상점 응답 공통 봉투 — economy · profile · 서명 토큰(localStorage 자동 백업) · 카탈로그."""
+    payload = {
+        "ok": True,
+        "economy": economy.economy_payload(conn, uid, now),
+        "profile": _profile_payload(conn, uid),
+        "token": economy.snapshot_token(conn, uid, now),
+        "shop": shop_data.public_catalog(),
+    }
+    if extra:
+        payload.update(extra)
+    return payload
+
+
+@app.get("/api/shop/state")
+def api_shop_state():
+    """내 코인·아바타·보유 소품 + 상점·뽑기 카탈로그."""
+    uid, role, guest = ident()
+    now = time.time()
+    conn = db()
+    try:
+        conn.execute("BEGIN IMMEDIATE")
+        payload = _econ_response(conn, uid, now)
+        conn.commit()
+    except Exception:
+        conn.rollback()
+        return err("상점 정보를 불러오지 못했어요", 500)
+    finally:
+        conn.close()
+    return jsonify(payload)
+
+
+@app.post("/api/gacha")
+def api_gacha():
+    """캡슐 뽑기 — 1회 100코인 / 5연 450코인 · 중복 자동 환급 · 실패 시 전액 롤백."""
+    uid, role, guest = ident()
+    d = body()
+    try:
+        count = int(d.get("count") or 1)
+    except Exception:
+        count = 1
+    now = time.time()
+    conn = db()
+    conn.execute("BEGIN IMMEDIATE")
+    try:
+        res = gacha.pull(conn, uid, count, random.Random(), now)
+        if not res.get("ok"):
+            conn.rollback()
+            conn.close()
+            return jsonify(res), 400
+        payload = _econ_response(conn, uid, now, {
+            "results": res["results"],
+            "count": res["count"],
+            "cost": res["cost"],
+            "refund": res["refund"],
+        })
+        conn.commit()
+    except Exception:
+        conn.rollback()
+        conn.close()
+        return err("뽑기 처리 중 문제가 생겼어요 — 코인은 그대로예요", 500)
+    conn.close()
+    return jsonify(payload)
+
+
+@app.post("/api/shop/buy")
+def api_shop_buy():
+    """소품 상점 직접 구매 — 잔액 부족·중복 구매 거부."""
+    uid, role, guest = ident()
+    d = body()
+    slot = d.get("slot")
+    item_id = d.get("id")
+    item = shop_data.get_item(slot, item_id) if isinstance(slot, str) and isinstance(item_id, str) else None
+    if item is None:
+        return err("알 수 없는 아이템입니다", 404)
+    now = time.time()
+    conn = db()
+    conn.execute("BEGIN IMMEDIATE")
+    try:
+        acc = economy.account_dict(economy.ensure_account(conn, uid, now))
+        if item["free"]:
+            conn.rollback()
+            conn.close()
+            return err("기본으로 주는 아이템이에요", 400)
+        if item["key"] in acc["owned"]:
+            conn.rollback()
+            conn.close()
+            return err("이미 보유한 아이템이에요", 409)
+        if acc["coins"] < item["price"]:
+            conn.rollback()
+            conn.close()
+            return jsonify({"ok": False, "error": "코인이 부족해요", "need": item["price"] - acc["coins"],
+                            "price": item["price"], "coins": acc["coins"]}), 400
+        owned = acc["owned"] + [item["key"]]
+        conn.execute(
+            "UPDATE economy SET coins=coins-?, owned=?, updated_at=? WHERE user_id=?",
+            (item["price"], json.dumps(owned, ensure_ascii=False), now, uid),
+        )
+        payload = _econ_response(conn, uid, now, {"bought": item["key"]})
+        conn.commit()
+    except Exception:
+        conn.rollback()
+        conn.close()
+        return err("구매 처리 중 문제가 생겼어요", 500)
+    conn.close()
+    return jsonify(payload)
+
+
+@app.post("/api/avatar")
+def api_avatar_set():
+    """아바타 장착/해제 — 보유한 아이템만 장착할 수 있다. {slot, id} 또는 {skin, hat, face, acc}."""
+    uid, role, guest = ident()
+    d = body()
+    now = time.time()
+    conn = db()
+    conn.execute("BEGIN IMMEDIATE")
+    try:
+        acc = economy.account_dict(economy.ensure_account(conn, uid, now))
+        cur = economy.avatar_of(acc)
+        if "slot" in d and "id" in d:
+            slot = d.get("slot")
+            if slot not in shop_data.SLOTS:
+                conn.rollback()
+                conn.close()
+                return err("알 수 없는 슬롯입니다", 400)
+            cur[slot] = d.get("id")
+        else:
+            for slot in shop_data.SLOTS:
+                if slot in d and d.get(slot) is not None:
+                    cur[slot] = d.get(slot)
+        for slot in shop_data.SLOTS:
+            want = cur.get(slot)
+            it = shop_data.get_item(slot, want) if isinstance(want, str) else None
+            if it is None:
+                cur[slot] = shop_data.DEFAULT_AVATAR[slot]
+            elif not shop_data.is_owned(acc["owned"], slot, want):
+                conn.rollback()
+                conn.close()
+                return err("아직 보유하지 않은 아이템이에요", 403)
+        av = shop_data.avatar_owned(acc["owned"], cur)
+        conn.execute(
+            "UPDATE economy SET skin=?, hat=?, face=?, acc=?, updated_at=? WHERE user_id=?",
+            (av["skin"], av["hat"], av["face"], av["acc"], now, uid),
+        )
+        payload = _econ_response(conn, uid, now, {"avatar": av})
+        conn.commit()
+    except Exception:
+        conn.rollback()
+        conn.close()
+        return err("아바타 저장 중 문제가 생겼어요", 500)
+    conn.close()
+    return jsonify(payload)
+
+
+@app.post("/api/daily")
+def api_daily():
+    """일일 출석 보상 +100코인 (KST 하루 1회)."""
+    uid, role, guest = ident()
+    now = time.time()
+    conn = db()
+    conn.execute("BEGIN IMMEDIATE")
+    try:
+        res = economy.claim_daily(conn, uid, now)
+        payload = _econ_response(conn, uid, now, {
+            "granted": res["granted"], "duplicate": res["duplicate"], "day": res["day"],
+        })
+        conn.commit()
+    except Exception:
+        conn.rollback()
+        conn.close()
+        return err("출석 보상 처리 중 문제가 생겼어요", 500)
+    conn.close()
+    return jsonify(payload)
+
+
+@app.post("/api/profile/nickname")
+def api_profile_nickname():
+    """닉네임(아이디) 설정 — 2~12자 한글·영문·숫자 · 공백 정리 · 금칙어 필터."""
+    uid, role, guest = ident()
+    d = body()
+    name, e = economy.validate_nickname(d.get("name"))
+    if e:
+        return err(e, 400)
+    now = time.time()
+    conn = db()
+    conn.execute("BEGIN IMMEDIATE")
+    try:
+        economy.apply_nickname(conn, uid, name, now)
+        economy.ensure_account(conn, uid, now)
+        conn.execute("UPDATE economy SET updated_at=? WHERE user_id=?", (now, uid))
+        payload = _econ_response(conn, uid, now, {"name": name})
+        conn.commit()
+    except Exception:
+        conn.rollback()
+        conn.close()
+        return err("닉네임 저장 중 문제가 생겼어요", 500)
+    conn.close()
+    return jsonify(payload)
+
+
+@app.post("/api/profile/sync")
+def api_profile_sync():
+    """접속 즉시 자동 복원 — 브라우저 localStorage 의 서명 스냅샷을 검증해 서버가 비었으면 100% 되살린다."""
+    uid, role, guest = ident()
+    d = body()
+    token = d.get("token") or d.get("code") or ""
+    now = time.time()
+    conn = db()
+    conn.execute("BEGIN IMMEDIATE")
+    try:
+        res = economy.sync_snapshot(conn, uid, token, now)
+        if not res.get("ok"):
+            conn.rollback()
+            conn.close()
+            return err(res.get("error") or "백업 코드가 올바르지 않아요", 400)
+        payload = _econ_response(conn, uid, now, {"restored": bool(res.get("restored"))})
+        conn.commit()
+    except Exception:
+        conn.rollback()
+        conn.close()
+        return err("복원 중 문제가 생겼어요", 500)
+    conn.close()
+    return jsonify(payload)
+
+
+@app.post("/api/profile/restore")
+def api_profile_restore():
+    """[백업 코드 불러오기] — 새 기기·새 계정(uid)에도 서명이 맞는 백업 코드면 그대로 복원."""
+    uid, role, guest = ident()
+    d = body()
+    code = d.get("code") or d.get("token") or ""
+    now = time.time()
+    conn = db()
+    conn.execute("BEGIN IMMEDIATE")
+    try:
+        res = economy.restore_backup(conn, uid, code, now)
+        if not res.get("ok"):
+            conn.rollback()
+            conn.close()
+            return err(res.get("error") or "백업 코드가 올바르지 않아요", 400)
+        payload = _econ_response(conn, uid, now, {"restored": True})
+        conn.commit()
+    except Exception:
+        conn.rollback()
+        conn.close()
+        return err("복원 중 문제가 생겼어요", 500)
+    conn.close()
+    return jsonify(payload)
 
 
 # ---------------------------------------------------------------- v1.9.9: 서버 시계(ms) 동기화

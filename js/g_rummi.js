@@ -324,13 +324,6 @@
         draft.table.push(tiles.slice());
         ui.sel = [];
       }
-      function newMeld() {
-        if (!ui.sel.length) { bubble('타일을 고르세요', 'warn'); ctx.rerender(); return; }
-        var tiles = ui.sel.slice();
-        newMeldFrom(tiles);
-        try { ctx.sfx('place'); } catch (e0) {}
-        ctx.rerender();
-      }
       function mergeInto(targetIdx, onlyTiles) {
         var tiles = onlyTiles && onlyTiles.length ? onlyTiles.slice() : ui.sel.slice();
         if (!tiles.length) return;

@@ -1,0 +1,384 @@
+/* 빅게임 — 상점 · 캡슐 뽑기 · 내 캐릭터 (css/shop.css) · v2.1.0
+   담당: 로비 [🪙 코인 | 상점 · 뽑기] 줄 · 전체 화면 상점 오버레이(뽑기/소품 상점/내 캐릭터) ·
+         원목 캡슐 머신 + 결과 카드 연출 · 아바타 칩(.pavatar-av) · 결과 시트 코인 배지.
+   ※ 키티 테마(html[data-theme="kitty"])에서는 딸기우유 핑크·체리 레드로 자동 대응. */
+
+/* ---------------- 공용 코인 아이콘 (순수 CSS) ---------------- */
+.shop-coin-ico {
+  display: inline-block; width: 20px; height: 20px; flex: none; border-radius: 50%;
+  background: radial-gradient(circle at 34% 28%, #FFF6C2 0%, #FFD24C 42%, #E0A62A 78%, #B57E20 100%);
+  box-shadow: inset 0 0 0 2px rgba(181, 126, 32, .55), 0 1px 1px rgba(120, 80, 20, .35);
+  position: relative; vertical-align: middle;
+}
+.shop-coin-ico::after { content: ""; position: absolute; inset: 5px; border-radius: 50%; border: 1.5px solid rgba(160, 105, 20, .55); }
+.shop-coin-ico.sm { width: 16px; height: 16px; }
+.shop-coin-ico.sm::after { inset: 4px; border-width: 1px; }
+
+/* ---------------- 아바타 SVG 공용 ---------------- */
+.av-svg { display: block; width: 100%; height: 100%; }
+.pavatar-av { background: #FBEFD9; padding: 0; overflow: hidden; border: 1.5px solid #D9BE99; }
+.pavatar-av .av-chip { width: 100%; height: 100%; display: block; }
+.inv-online-av { background: #FBEFD9; padding: 0; overflow: hidden; }
+.inv-online-av .av-dot { width: 100%; height: 100%; display: block; }
+
+/* ---------------- 로비: 🪙 코인 · 상점 · 뽑기 줄 ---------------- */
+.bg-lobby > .bg-shop-bar { position: relative; z-index: 3; }
+.bg-shop-bar {
+  flex: 0 0 auto; display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  width: min(100% - 40px, 340px); max-width: 340px; margin: 10px auto 0;
+}
+.bg-coin-pill {
+  display: inline-flex; align-items: center; gap: 6px; height: 40px; padding: 0 14px 0 10px;
+  border-radius: 999px; border: 2px solid #C99763;
+  background: linear-gradient(180deg, #FFF6E4, #F1D9B4);
+  box-shadow: 0 2px 0 #B9824F, 0 4px 8px rgba(130, 90, 45, .16), inset 0 1px 0 rgba(255, 255, 255, .8);
+  color: #5B3A1E; font-family: "Jua", Pretendard, sans-serif; font-weight: 800; font-size: 15px;
+  touch-action: manipulation; -webkit-tap-highlight-color: transparent;
+}
+.bg-coin-pill b { font-family: var(--font-num); font-size: 16px; line-height: 1; }
+.bg-coin-lbl { font-size: 11px; font-weight: 800; color: #8A6A48; }
+.bg-coin-pill:active { transform: scale(.96); }
+.bg-shop-btn {
+  display: inline-flex; align-items: center; gap: 6px; height: 40px; padding: 0 15px 0 9px;
+  border-radius: 999px; border: 2px solid #B9824F;
+  background: linear-gradient(180deg, #FFE9BD, #F0C888);
+  box-shadow: 0 2px 0 #B9824F, 0 4px 10px rgba(110, 70, 30, .2), inset 0 1px 0 rgba(255, 255, 255, .75);
+  color: #5B3A1E; font-family: "Jua", Pretendard, sans-serif; font-weight: 800; font-size: 14.5px;
+  white-space: nowrap; touch-action: manipulation; -webkit-tap-highlight-color: transparent;
+}
+.bg-shop-btn svg { width: 24px; height: 24px; display: block; flex: none; }
+.bg-shop-btn:active { transform: scale(.96); }
+html[data-mood="sunset"] .bg-lobby .bg-shop-btn { color: #4F3016; }
+html[data-mood="night"] .bg-lobby .bg-shop-btn { background: linear-gradient(180deg, #5B5480, #443F63); border-color: #7A6C9C; color: #F0E2CC; box-shadow: 0 2px 0 #232036; }
+html[data-mood="night"] .bg-lobby .bg-coin-pill { background: linear-gradient(180deg, #4A4568, #393450); border-color: #6A5C86; color: #F0E2CC; box-shadow: 0 2px 0 #232036; }
+html[data-mood="night"] .bg-lobby .bg-coin-lbl { color: #C9BFD8; }
+
+/* ---------------- 전체 화면 상점 오버레이 ---------------- */
+.shop-overlay {
+  position: fixed; inset: 0; z-index: 110; display: flex; flex-direction: column;
+  background: linear-gradient(180deg, #F6ECDC 0%, #EFE0C8 100%);
+  color: #4F3016; overflow: hidden;
+  font-family: var(--font-head);
+}
+.shop-overlay.hidden { display: none; }
+body.shop-open { overflow: hidden; }
+/* 상점 안 버튼은 검정 대신 원목·코럴 톤으로 통일 */
+.shop-overlay .btn.primary { background: linear-gradient(180deg, #FF9C82, #E87461); border-color: #B9543F; color: #FFF8EF; box-shadow: 0 2px 0 #A9492F; }
+.shop-overlay .btn.ghost { background: #FFF6E4; border-color: #C99A67; color: #6B4420; }
+.shop-overlay .btn:disabled { opacity: .5; }
+html[data-theme="kitty"] .shop-overlay .btn.primary { background: linear-gradient(180deg, #F58B9B, #E84D63); border-color: #C94257; color: #FFF6F6; box-shadow: 0 2px 0 #B2354C; }
+html[data-theme="kitty"] .shop-overlay .btn.ghost { background: #FFF1F3; border-color: #F2B4BC; color: #A05060; }
+
+.shop-top {
+  flex: 0 0 auto; display: flex; align-items: center; gap: 10px;
+  padding: calc(10px + env(safe-area-inset-top, 0px)) 14px 10px;
+  background: linear-gradient(180deg, #E7B375, #C98D4E);
+  border-bottom: 3px solid #8A5A2C;
+  box-shadow: 0 4px 10px rgba(90, 55, 20, .22);
+}
+.shop-home-btn {
+  flex: none; width: 42px; height: 42px; padding: 0; border-radius: 14px;
+  border: 2px solid #B9824F; background: linear-gradient(180deg, #FFF6E4, #F1D9B4);
+  box-shadow: 0 2px 0 #8A5A2C; display: grid; place-items: center;
+  touch-action: manipulation; -webkit-tap-highlight-color: transparent;
+}
+.shop-home-btn svg { width: 26px; height: 26px; display: block; }
+.shop-home-btn:active { transform: scale(.94); }
+.shop-top-title {
+  flex: 1 1 auto; text-align: center; font-family: "Jua", Pretendard, sans-serif;
+  font-weight: 800; font-size: 19px; letter-spacing: -.3px; color: #FFF6E4;
+  text-shadow: 0 2px 0 rgba(110, 60, 20, .55);
+}
+.shop-coin-pill {
+  flex: none; display: inline-flex; align-items: center; gap: 6px; height: 38px; padding: 0 13px 0 9px;
+  border-radius: 999px; border: 2px solid #C99763;
+  background: linear-gradient(180deg, #FFF6E4, #F1D9B4);
+  box-shadow: 0 2px 0 #8A5A2C, inset 0 1px 0 rgba(255, 255, 255, .8);
+  color: #5B3A1E; font-family: var(--font-num); font-weight: 800; font-size: 15px;
+}
+.shop-coin-pill b { font-family: var(--font-num); font-size: 16px; }
+
+.shop-tabs {
+  flex: 0 0 auto; display: flex; align-items: flex-end; gap: 6px;
+  padding: 8px 12px 0; background: rgba(210, 165, 110, .28);
+  border-bottom: 3px solid #B9824F;
+}
+.shop-tab {
+  flex: 1 1 0; min-width: 0; min-height: 42px; padding: 6px 4px 7px;
+  border-radius: 14px 14px 0 0; border: 2px solid transparent; border-bottom: 0;
+  background: rgba(255, 246, 228, .55); color: #7A5A36;
+  font-family: "Jua", Pretendard, sans-serif; font-weight: 800; font-size: 14.5px;
+  white-space: nowrap; touch-action: manipulation; -webkit-tap-highlight-color: transparent;
+  transform: translateY(1px);
+}
+.shop-tab.on {
+  background: #FFF6E4; color: #5B3A1E; border-color: #B9824F;
+  box-shadow: 0 -2px 0 rgba(255, 255, 255, .7) inset; transform: translateY(2px);
+}
+.shop-tab-star { font-style: normal; color: #E87461; font-size: 12px; vertical-align: 1px; }
+
+.shop-body {
+  flex: 1 1 auto; min-height: 0; overflow-y: auto; -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain; padding: 12px 14px calc(22px + env(safe-area-inset-bottom, 0px));
+}
+.shop-panel { display: none; }
+.shop-panel.active { display: block; animation: shopPanelIn .18s ease; }
+@keyframes shopPanelIn { from { opacity: .4; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+.shop-empty-note { padding: 14px 8px; text-align: center; font-size: 12.5px; font-weight: 700; color: #8A6A48; word-break: keep-all; }
+
+/* ---------------- ① 뽑기 탭: 캡슐 머신 ---------------- */
+.shop-machine-wrap { width: min(72vw, 268px); margin: 0 auto 2px; }
+.shop-machine-svg { width: 100%; height: auto; display: block; filter: drop-shadow(0 6px 6px rgba(90, 55, 20, .22)); transform-origin: 50% 88%; }
+.shop-machine-wrap.is-shaking .shop-machine-svg { animation: shopShake .65s ease-in-out; }
+@keyframes shopShake {
+  0% { transform: rotate(0) translateY(0); }
+  14% { transform: rotate(-5deg) translateY(-2px); }
+  30% { transform: rotate(5deg) translateY(0); }
+  46% { transform: rotate(-4deg) translateY(-1px); }
+  62% { transform: rotate(4deg) translateY(0); }
+  78% { transform: rotate(-2deg); }
+  100% { transform: rotate(0) translateY(0); }
+}
+
+.shop-gacha-buttons { display: flex; gap: 10px; margin: 4px 0 2px; }
+.shop-pull-btn {
+  position: relative; flex: 1 1 0; min-width: 0; min-height: 54px; padding: 4px 6px 5px;
+  display: inline-flex; align-items: center; justify-content: center; gap: 5px;
+  border-radius: 16px; border: 2px solid #A9711C;
+  background: linear-gradient(180deg, #FFE9A0, #F2C14E); color: #5B3A1E;
+  font-family: "Jua", Pretendard, sans-serif; font-weight: 800; font-size: 13.5px; letter-spacing: -.3px;
+  box-shadow: 0 3px 0 #B9824F, 0 6px 12px rgba(110, 70, 30, .22), inset 0 1px 0 rgba(255, 255, 255, .7);
+  white-space: nowrap; touch-action: manipulation; -webkit-tap-highlight-color: transparent;
+}
+.shop-pull-btn .spb-txt { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.shop-pull-btn:active:not(.is-off) { transform: translateY(2px) scale(.98); box-shadow: 0 1px 0 #B9824F; }
+.shop-pull-btn.is-short { filter: grayscale(.4); opacity: .82; }
+.shop-pull-btn.is-off { opacity: .55; }
+.shop-discount {
+  position: absolute; top: -11px; right: -4px; padding: 2px 7px; border-radius: 999px;
+  background: #E87461; color: #FFF6E4; border: 1.5px solid #FFF6E4;
+  font-style: normal; font-weight: 800; font-size: 9.5px; letter-spacing: -.2px;
+  box-shadow: 0 1px 3px rgba(110, 50, 30, .35); transform: rotate(6deg);
+}
+.shop-rates { margin: 9px 2px 6px; text-align: center; }
+.shop-rate-line { font-size: 10.5px; font-weight: 700; line-height: 1.55; color: #8A6A48; word-break: keep-all; }
+
+/* 뽑기 결과 카드 */
+.shop-gacha-result {
+  margin: 4px 0 10px; padding: 10px 10px 12px; border-radius: 18px;
+  background: linear-gradient(180deg, #FFF9EC, #F6E5C9); border: 2px solid #C99763;
+  box-shadow: 0 3px 0 rgba(160, 110, 60, .28), 0 8px 16px rgba(110, 70, 30, .16);
+  animation: shopPop .24s ease;
+}
+.shop-gacha-result.hidden { display: none; }
+@keyframes shopPop { from { opacity: 0; transform: scale(.92) translateY(8px); } to { opacity: 1; transform: none; } }
+.gacha-res-head { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+.gacha-res-title { font-family: "Jua", Pretendard, sans-serif; font-weight: 800; font-size: 14px; color: #5B3A1E; }
+.gacha-res-refund { font-size: 11.5px; font-weight: 800; color: #C94257; }
+.gacha-res-ok {
+  margin-left: auto; min-height: 34px; padding: 0 14px; border-radius: 11px;
+  border: 1.5px solid #B9824F; background: linear-gradient(180deg, #FFE9BD, #F0C888);
+  color: #5B3A1E; font-family: "Jua", Pretendard, sans-serif; font-weight: 800; font-size: 12.5px;
+  box-shadow: 0 2px 0 #B9824F; touch-action: manipulation; -webkit-tap-highlight-color: transparent;
+}
+.gacha-res-ok:active { transform: translateY(1px); }
+.gacha-cards { display: grid; gap: 8px; }
+.gacha-cards-1 { grid-template-columns: minmax(0, 176px); justify-content: center; }
+.gacha-cards-5 { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 5px; }
+.gacha-card {
+  position: relative; padding: 8px 5px 7px; border-radius: 14px; text-align: center;
+  background: #FFFDF8; border: 2px solid var(--rc, #D9BE99);
+  box-shadow: 0 3px 0 rgba(120, 80, 40, .22);
+  animation: gcardIn .42s cubic-bezier(.2, 1.4, .45, 1) both; animation-delay: var(--d, 0s);
+}
+@keyframes gcardIn { 0% { opacity: 0; transform: scale(.6) rotate(-6deg); } 100% { opacity: 1; transform: none; } }
+.gacha-card.r-SSR { box-shadow: 0 0 0 2px rgba(232, 160, 32, .28), 0 4px 12px rgba(232, 160, 32, .4); }
+.gacha-card.r-SR { box-shadow: 0 0 0 2px rgba(155, 93, 229, .2), 0 4px 10px rgba(155, 93, 229, .28); }
+.gcard-rar { font-size: 9.5px; font-weight: 800; letter-spacing: .1px; color: var(--rc, #8A6A48); white-space: nowrap; }
+.gcard-art { width: 58px; height: 58px; margin: 2px auto; }
+.gcard-name { font-family: "Jua", Pretendard, sans-serif; font-weight: 800; font-size: 12.5px; color: #4F3016; word-break: keep-all; line-height: 1.2; }
+.gcard-tag {
+  display: inline-block; margin-top: 4px; padding: 1px 7px; border-radius: 999px;
+  font-size: 10px; font-weight: 800; background: #FFE7E9; color: #C94257; white-space: nowrap;
+}
+.gacha-card.is-new .gcard-tag { background: #E4F8EC; color: #145C3C; }
+.gacha-cards-5 .gacha-card { padding: 6px 2px 5px; border-radius: 12px; }
+.gacha-cards-5 .gcard-rar { font-size: 8.5px; }
+.gacha-cards-5 .gcard-art { width: 36px; height: 40px; margin: 1px auto; }
+.gacha-cards-5 .gcard-name { font-size: 9.5px; }
+.gacha-cards-5 .gcard-tag { font-size: 8.5px; padding: 1px 4px; margin-top: 3px; }
+
+/* 캐릭터 도감 선반 */
+.shop-shelf { margin-top: 8px; }
+.shop-sec-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin-bottom: 6px; }
+.shop-sec-title { font-family: "Jua", Pretendard, sans-serif; font-weight: 800; font-size: 13.5px; color: #6B4420; }
+.shop-sec-hint { font-size: 10.5px; font-weight: 700; color: #8A6A48; }
+.shop-shelf-row { display: flex; gap: 8px; overflow-x: auto; padding: 2px 2px 6px; -webkit-overflow-scrolling: touch; }
+.shop-shelf-item {
+  flex: none; width: 76px; padding: 5px 3px 6px; border-radius: 14px; text-align: center;
+  background: #FFF8EC; border: 2px solid #D9BE99; box-shadow: 0 2px 0 rgba(140, 105, 60, .2);
+  touch-action: manipulation; -webkit-tap-highlight-color: transparent;
+}
+.shop-shelf-item:active { transform: scale(.96); }
+.ssi-art { width: 46px; height: 52px; margin: 0 auto; }
+.ssi-name { display: block; font-family: "Jua", Pretendard, sans-serif; font-weight: 800; font-size: 10.5px; color: #6B4420; }
+
+/* ---------------- ② 소품 상점 탭 ---------------- */
+.shop-item-tabs, .me-slot-chips { display: flex; gap: 6px; margin: 0 0 10px; }
+.shop-chip {
+  flex: 1 1 0; min-width: 0; min-height: 40px; padding: 2px 6px; border-radius: 999px;
+  border: 1.5px solid #C99A67; background: #FFF6E4; color: #7A5A36;
+  font-family: "Jua", Pretendard, sans-serif; font-weight: 800; font-size: 13px;
+  box-shadow: 0 2px 0 rgba(160, 110, 60, .28);
+  touch-action: manipulation; -webkit-tap-highlight-color: transparent;
+}
+.shop-chip.on { background: #E87461; border-color: #B9543F; color: #FFF6E4; box-shadow: 0 2px 0 #9E4636; }
+.shop-item-grid, .me-wardrobe { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 9px; }
+.shop-item {
+  position: relative; display: flex; flex-direction: column; align-items: center; gap: 1px;
+  padding: 8px 5px 8px; border-radius: 16px; text-align: center;
+  background: #FFFBF2; border: 2px solid var(--rc, #D9BE99);
+  box-shadow: 0 2px 0 rgba(140, 105, 60, .2);
+}
+.shop-item.is-eq { background: #FFF1DC; box-shadow: 0 0 0 2px rgba(232, 116, 97, .35), 0 2px 0 rgba(140, 105, 60, .2); }
+.si-art { width: 64px; height: 64px; }
+.si-name { font-family: "Jua", Pretendard, sans-serif; font-weight: 800; font-size: 12.5px; color: #4F3016; word-break: keep-all; line-height: 1.25; }
+.si-rar { font-size: 9.5px; font-weight: 800; color: var(--rc, #8A6A48); }
+.si-btn {
+  margin-top: 5px; width: 100%; min-height: 36px; padding: 2px 4px; border-radius: 11px;
+  display: inline-flex; align-items: center; justify-content: center; gap: 4px;
+  font-family: "Jua", Pretendard, sans-serif; font-weight: 800; font-size: 12.5px;
+  border: 1.5px solid transparent; touch-action: manipulation; -webkit-tap-highlight-color: transparent;
+}
+.si-btn.primary { background: linear-gradient(180deg, #FFE08A, #F2B93B); border-color: #C08A22; color: #5B3A1E; box-shadow: 0 2px 0 #B9824F; }
+.si-btn.ghost { background: #FFF6E4; border-color: #C99A67; color: #6B4420; }
+.si-btn.on { background: #E87461; border-color: #B9543F; color: #FFF6E4; box-shadow: 0 2px 0 #9E4636; }
+.si-btn.is-short { filter: grayscale(.45); opacity: .82; }
+.si-btn:active { transform: translateY(1px); }
+.si-state { margin-top: 5px; padding: 2px 9px; border-radius: 999px; font-size: 11px; font-weight: 800; color: #8A6A48; background: #F6E8D2; }
+.si-state.on { color: #FFF6E4; background: #E87461; }
+
+/* ---------------- ③ 내 캐릭터 탭 ---------------- */
+.me-card {
+  margin-bottom: 10px; padding: 11px 12px; border-radius: 18px;
+  background: #FFF9EE; border: 2px solid #D9BE99; box-shadow: 0 2px 0 rgba(140, 105, 60, .18);
+}
+.me-card-title { font-family: "Jua", Pretendard, sans-serif; font-weight: 800; font-size: 13.5px; color: #6B4420; }
+.me-hint { margin-top: 5px; font-size: 11px; font-weight: 600; line-height: 1.45; color: #8A6A48; word-break: keep-all; }
+.me-nick-row { display: flex; gap: 8px; margin: 7px 0 0; }
+.me-nick-input {
+  flex: 1 1 auto; min-width: 0; height: 46px; padding: 0 12px; border-radius: 12px;
+  border: 2px solid #C99A67; background: #FFFFFF; color: #3E2A18;
+  font-family: var(--font-head); font-weight: 700; font-size: 16px; outline: none;
+}
+.me-nick-input:focus { border-color: #E87461; box-shadow: 0 0 0 3px rgba(232, 116, 97, .18); }
+.me-nick-save { flex: none; min-height: 46px; padding: 0 16px; border-radius: 12px; }
+
+.me-closet { margin-bottom: 8px; }
+.me-closet-frame {
+  position: relative; padding: 8px 12px 8px; text-align: center; border-radius: 22px;
+  border: 2.5px dashed #E2A98F; background: linear-gradient(180deg, #FFFBF4, #FDEFE2);
+  box-shadow: 0 3px 0 rgba(180, 120, 80, .18);
+}
+.me-closet-frame::before, .me-closet-frame::after {
+  content: ""; position: absolute; width: 42px; height: 16px; border-radius: 6px;
+  background: linear-gradient(180deg, #F7A58E, #EC8068); opacity: .85;
+}
+.me-closet-frame::before { top: -6px; left: 12px; transform: rotate(-28deg); }
+.me-closet-frame::after { bottom: -6px; right: 12px; transform: rotate(-28deg); }
+.me-closet-stage {
+  position: relative; width: 180px; height: 176px; margin: 0 auto;
+  display: flex; align-items: flex-end; justify-content: center;
+  background: radial-gradient(circle at 50% 46%, #FFE7DF 0%, #FBDDD0 58%, rgba(251, 221, 208, 0) 70%);
+  border-radius: 50%;
+}
+.me-closet-stage::after {
+  content: ""; position: absolute; left: 50%; bottom: 8px; width: 118px; height: 16px;
+  transform: translateX(-50%); border-radius: 50%;
+  background: linear-gradient(180deg, #F3D9BE, #DDB58C); box-shadow: 0 2px 0 #C99A67;
+}
+.me-preview { position: relative; z-index: 1; width: 148px; height: 168px; margin-bottom: 10px; }
+.me-preview-name { font-family: "Jua", Pretendard, sans-serif; font-weight: 800; font-size: 15px; color: #5B3A1E; line-height: 1.15; }
+.me-preview-coin { font-family: var(--font-num); font-weight: 800; font-size: 12px; color: #8A6A48; }
+
+.me-wardrobe { margin-bottom: 10px; }
+.me-daily-card { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.me-daily-title { font-family: "Jua", Pretendard, sans-serif; font-weight: 800; font-size: 13.5px; color: #6B4420; }
+.me-daily-desc { font-size: 11px; font-weight: 700; color: #8A6A48; }
+.me-daily-btn { flex: 1 1 100%; min-height: 46px; border-radius: 12px; font-size: 13.5px; }
+.me-backup-actions { display: flex; gap: 8px; margin-top: 8px; }
+.me-backup-btn { flex: 1 1 0; min-width: 0; min-height: 42px; border-radius: 12px; font-size: 12.5px; padding: 0 8px; }
+.me-backup-box { display: flex; flex-direction: column; gap: 6px; margin-top: 8px; }
+.me-backup-input {
+  width: 100%; min-height: 64px; padding: 8px 10px; border-radius: 12px;
+  border: 2px solid #C99A67; background: #FFFFFF; color: #4F3016;
+  font-family: var(--font-num); font-size: 11.5px; line-height: 1.4; word-break: break-all; resize: none;
+}
+.me-backup-row { display: flex; gap: 8px; }
+.me-backup-row .btn { flex: 1 1 0; min-height: 42px; border-radius: 12px; font-size: 13px; }
+
+/* ---------------- 결과 시트: +50 코인! (승리) / +20 코인! (완주) 배지 ---------------- */
+.over-coin-badge {
+  display: flex; align-items: center; justify-content: center; width: fit-content;
+  margin: 8px auto 2px; padding: 5px 15px; border-radius: 999px;
+  border: 2px solid #C08A22; background: linear-gradient(180deg, #FFE891, #F2C14E);
+  color: #5B3A1E; font-family: "Jua", Pretendard, sans-serif; font-weight: 800; font-size: 14px;
+  box-shadow: 0 2px 0 #B9824F; animation: shopPop .3s ease; white-space: nowrap;
+}
+.over-coin-badge.win { background: linear-gradient(180deg, #FFF3AE, #FFD24C); border-color: #D99A1C; }
+
+/* ---------------- 키티 테마 (딸기우유 핑크 · 체리 레드) 자동 대응 ---------------- */
+html[data-theme="kitty"] .shop-overlay { background: linear-gradient(180deg, #FFF9FA 0%, #FFEEF0 100%); color: #5A3634; }
+html[data-theme="kitty"] .shop-top { background: linear-gradient(180deg, #FFD3DA, #F7A7B4); border-bottom-color: #D65068; }
+html[data-theme="kitty"] .shop-top-title { color: #FFF6F7; text-shadow: 0 2px 0 rgba(180, 40, 60, .55); }
+html[data-theme="kitty"] .shop-home-btn { border-color: #E86A7D; background: linear-gradient(180deg, #FFFFFF, #FFE9EC); box-shadow: 0 2px 0 #D65068; }
+html[data-theme="kitty"] .shop-coin-pill { border-color: #E86A7D; background: linear-gradient(180deg, #FFFFFF, #FFE9EC); color: #8E2434; box-shadow: 0 2px 0 #D65068; }
+html[data-theme="kitty"] .shop-tabs { background: rgba(248, 180, 194, .28); border-bottom-color: #E86A7D; }
+html[data-theme="kitty"] .shop-tab { background: rgba(255, 255, 255, .62); color: #B06070; }
+html[data-theme="kitty"] .shop-tab.on { background: #FFFFFF; color: #D65068; border-color: #E86A7D; }
+html[data-theme="kitty"] .shop-tab-star { color: #E84D63; }
+html[data-theme="kitty"] .shop-pull-btn { border-color: #C94257; background: linear-gradient(180deg, #FFC2CE, #F58B9B); color: #FFF6F6; box-shadow: 0 3px 0 #B2354C, 0 6px 12px rgba(180, 60, 80, .22); }
+html[data-theme="kitty"] .shop-discount { background: #E84D63; }
+html[data-theme="kitty"] .shop-rates .shop-rate-line, html[data-theme="kitty"] .shop-sec-hint { color: #9A7472; }
+html[data-theme="kitty"] .shop-sec-title { color: #8E2434; }
+html[data-theme="kitty"] .shop-gacha-result { background: linear-gradient(180deg, #FFFFFF, #FFF0F2); border-color: #F2B4BC; }
+html[data-theme="kitty"] .gacha-res-title, html[data-theme="kitty"] .gcard-name { color: #5A3634; }
+html[data-theme="kitty"] .gacha-card { background: #FFFFFF; }
+html[data-theme="kitty"] .shop-shelf-item { background: #FFFFFF; border-color: #F2B4BC; }
+html[data-theme="kitty"] .ssi-name { color: #8E2434; }
+html[data-theme="kitty"] .shop-chip { background: #FFF1F3; border-color: #F2B4BC; color: #A05060; box-shadow: 0 2px 0 rgba(214, 80, 104, .25); }
+html[data-theme="kitty"] .shop-chip.on { background: #E84D63; border-color: #C94257; color: #FFF6F6; box-shadow: 0 2px 0 #B2354C; }
+html[data-theme="kitty"] .shop-item { background: #FFFFFF; }
+html[data-theme="kitty"] .shop-item.is-eq { background: #FFF1F3; }
+html[data-theme="kitty"] .si-name { color: #5A3634; }
+html[data-theme="kitty"] .si-btn.primary { background: linear-gradient(180deg, #FFB8C4, #F58B9B); border-color: #C94257; color: #FFF6F6; box-shadow: 0 2px 0 #B2354C; }
+html[data-theme="kitty"] .si-btn.ghost { background: #FFF1F3; border-color: #F2B4BC; color: #A05060; }
+html[data-theme="kitty"] .me-card { background: #FFFFFF; border-color: #F2B4BC; }
+html[data-theme="kitty"] .me-card-title, html[data-theme="kitty"] .me-daily-title { color: #8E2434; }
+html[data-theme="kitty"] .me-hint, html[data-theme="kitty"] .me-daily-desc, html[data-theme="kitty"] .me-preview-coin { color: #9A7472; }
+html[data-theme="kitty"] .me-closet-frame { background: linear-gradient(180deg, #FFFDFD, #FFF0F2); border-color: #F5B8C2; }
+html[data-theme="kitty"] .me-closet-frame::before, html[data-theme="kitty"] .me-closet-frame::after { background: linear-gradient(180deg, #FA9AA8, #E86A7D); }
+html[data-theme="kitty"] .me-closet-stage { background: radial-gradient(circle at 50% 46%, #FFE4E8 0%, #FFD3DA 58%, rgba(255, 211, 218, 0) 70%); }
+html[data-theme="kitty"] .me-preview-name { color: #8E2434; }
+html[data-theme="kitty"] .me-nick-input, html[data-theme="kitty"] .me-backup-input { border-color: #F2B4BC; color: #5A3634; }
+html[data-theme="kitty"] .me-nick-input:focus { border-color: #E84D63; }
+html[data-theme="kitty"] .bg-shop-btn { background: linear-gradient(180deg, #FFD6DD, #F7A7B4); border-color: #D65068; color: #8E2434; box-shadow: 0 2px 0 #B2354C, 0 4px 8px rgba(180, 60, 80, .18); }
+html[data-theme="kitty"] .bg-coin-pill { background: linear-gradient(180deg, #FFFFFF, #FFE9EC); border-color: #E86A7D; color: #8E2434; box-shadow: 0 2px 0 #D65068, 0 4px 8px rgba(180, 60, 80, .18); }
+html[data-theme="kitty"] .bg-coin-lbl { color: #B06070; }
+html[data-theme="kitty"] .si-state { background: #FFF1F3; color: #A05060; }
+html[data-theme="kitty"] .si-state.on { background: #E84D63; color: #FFF6F6; }
+
+/* 좁은 화면(360px) 보정 */
+@media (max-width: 380px) {
+  .bg-shop-bar { width: min(100% - 32px, 340px); }
+  .bg-shop-btn { padding: 0 11px 0 7px; font-size: 13.5px; }
+  .shop-tab { font-size: 13.5px; }
+  .shop-pull-btn { font-size: 12.5px; }
+  .shop-body { padding-left: 11px; padding-right: 11px; }
+  .si-art { width: 56px; height: 56px; }
+  .gacha-cards-5 .gcard-art { width: 32px; height: 36px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .shop-machine-wrap.is-shaking .shop-machine-svg,
+  .gacha-card, .shop-gacha-result, .shop-panel.active { animation: none; }
+}

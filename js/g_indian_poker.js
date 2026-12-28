@@ -385,7 +385,9 @@
 
         var fig = el('div', 'ip-figure');
         var bust = el('div', 'ip-bust');
-        bust.innerHTML = NB.toy.toySvg('ip' + seat, toy);
+        var ipAva = (NB.avatar && NB.avatar.ofSeat) ? NB.avatar.ofSeat(seat) : null;
+        if (ipAva) bust.innerHTML = NB.avatar.svg(ipAva, { uid: 'ips' + seat, cls: 'av-bust' });
+        else bust.innerHTML = NB.toy.toySvg('ip' + seat, toy);
         fig.appendChild(bust);
 
         if (p.card) {

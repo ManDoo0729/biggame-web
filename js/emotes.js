@@ -34,12 +34,6 @@
     }
     return (r && r.you && r.you.name) || '나';
   }
-  function seatName(seat) {
-    var r = NB.room;
-    if (r && r.state && r.state.players && r.state.players[seat]) return r.state.players[seat].name || '플레이어';
-    if (r && r.players) for (var i = 0; i < r.players.length; i++) if (r.players[i].seat === seat) return r.players[i].name || '플레이어';
-    return '플레이어';
-  }
 
   /* ---------- 말풍선 표시 (터치 방해 0: 레이어 전체 pointer-events:none) ---------- */
   function anchorRect(seat) {

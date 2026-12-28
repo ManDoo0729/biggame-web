@@ -55,8 +55,8 @@
       players.forEach(function (p, i) {
         var ch = el('div', 'ox-scorechip' + (i === me ? ' me' : '') + (p.bot ? ' bot' : '') +
           (closed && p.correct ? ' correct' : '') + (closed && p.answered && !p.correct ? ' wrong' : ''));
-        var av = el('span', 'pavatar', (p.name || '?').slice(0, 1));
-        av.style.background = p.bot ? 'linear-gradient(140deg,#7C3AED,#4C1D95)' : NB.PLAYER_GRADS[i % 4];
+        var av = (NB.avatar && NB.avatar.playerChip) ? NB.avatar.playerChip(p, i) : el('span', 'pavatar', (p.name || '?').slice(0, 1));
+        if (!(NB.avatar && NB.avatar.ofSeat && NB.avatar.ofSeat(i))) av.style.background = p.bot ? 'linear-gradient(140deg,#7C3AED,#4C1D95)' : NB.PLAYER_GRADS[i % 4];
         ch.appendChild(av);
         var nm = el('span', 'ox-sname', (p.name || '?') + (i === me ? ' (나)' : ''));
         ch.appendChild(nm);
