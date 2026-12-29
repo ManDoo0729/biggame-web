@@ -25,12 +25,37 @@
   var GAMES = (window.GAMES = window.GAMES || {});
   var T = NB.TEXT;
 
+  /* v2.3.0 — 현재 판 간편 설정 (render 시작에서 view 값으로 갱신) */
+  var _aceMode = 'high';   // 'low' → A 자리를 '1' 로 표기 / 'high' → 'A'
+  var _bet = 'gold';       // 'gold' | 'chip'
+  var _chipVal = 10;       // 칩 모드: 1개 = 앤티(기본 10)
+
   function suitOf(c) { return c ? c.charAt(0) : 'S'; }
   function rankOf(c) { return c ? c.slice(1) : '?'; }
   function suitSym(s) { return s === 'H' ? '♥' : (s === 'D' ? '♦' : (s === 'C' ? '♣' : '♠')); }
   function isRed(s) { return s === 'H' || s === 'D'; }
   function isJoker(c) { return !!c && rankOf(c) === '★'; }
-  function isLongRank(c) { return !!c && rankOf(c).length > 1; }
+  function displayRank(c) {
+    var r = rankOf(c);
+    if (r === 'A' && _aceMode === 'low') return '1';
+    return r;
+  }
+  function isLongRank(c) { return displayRank(c).length > 1; }
+  function isChipMode() { return _bet === 'chip'; }
+  function chipUnitVal(view) { return Math.max(1, parseInt((view && view.ante) || 10, 10) || 10); }
+  /* 칩 모드 금액 → 칩 개수 표기 (30 → '3개', 나눠떨어지지 않으면 '1.5개') */
+  function chipCount(amount) {
+    var v = (Number(amount) || 0) / _chipVal;
+    if (Math.abs(v - Math.round(v)) < 0.001) return Math.round(v) + '개';
+    return (Math.round(v * 10) / 10) + '개';
+  }
+  function curTxt(amount) { return isChipMode() ? chipCount(amount) : String(amount); }
+  /* 결과·변동 표기: 골드 '+20칩' / 칩 '칩 +2개' */
+  function curSigned(amount) {
+    if (!isChipMode()) return signed(amount) + '칩';
+    return '칩 ' + (amount > 0 ? '+' : (amount < 0 ? '−' : '')) + chipCount(Math.abs(amount));
+  }
+  function curPotTxt(amount) { return isChipMode() ? ('칩 ' + chipCount(amount)) : ((amount || 0) + '칩'); }
 
   function cardFace(el, card, opts) {
     opts = opts || {};
@@ -46,7 +71,7 @@
       jart.innerHTML = (NB.jokerArt ? NB.jokerArt(s === 'H' ? 'color' : 'white') : '');
       box.appendChild(jart);
     }
-    box.appendChild(el('span', 'ip-rank', rankOf(card)));
+    box.appendChild(el('span', 'ip-rank', displayRank(card)));
     box.appendChild(el('span', 'ip-suit', suitSym(s)));
     box.appendChild(el('span', 'ip-suit-br', suitSym(s)));
     return box;
@@ -61,20 +86,88 @@
 
   var KIND_CLS = { fold: 'fold', check: 'check', call: 'call', raise: 'raise', allin: 'allin', add: 'raise' };
 
-  /* 행동 기록 → 짧은 말풍선 문구 (실제 금액 그대로, 느낌표·괄호 없이) */
+  /* 행동 기록 → 짧은 말풍선 문구 (실제 금액 그대로, 느낌표·괄호 없이)
+     v2.3.0 — 칩 모드는 금액을 칩 개수('콜 +2개' 등)로 적는다. */
   function ipActText(a) {
     if (!a) return '';
     if (a.kind === 'fold') return T.common.fold;
     if (a.kind === 'check') return T.common.check;
-    if (a.kind === 'call') return T.indian_poker.callPrefix + (a.put || 0);
-    if (a.kind === 'add') return T.indian_poker.addPrefix + (a.inc || 0);
-    if (a.kind === 'raise') return T.indian_poker.raisePrefix + (a.inc || 0);
-    if (a.kind === 'allin') return T.indian_poker.allinPrefix + (a.bet || a.put || 0);
+    var chip = isChipMode();
+    if (a.kind === 'call') return T.indian_poker.callPrefix + (chip ? chipCount(a.put || 0) : (a.put || 0));
+    if (a.kind === 'add') return T.indian_poker.addPrefix + (chip ? chipCount(a.inc || 0) : (a.inc || 0));
+    if (a.kind === 'raise') return T.indian_poker.raisePrefix + (chip ? chipCount(a.inc || 0) : (a.inc || 0));
+    if (a.kind === 'allin') return T.indian_poker.allinPrefix + (chip ? chipCount(a.bet || a.put || 0) : (a.bet || a.put || 0));
     return '';
   }
   NB.ipActText = ipActText;
 
   function signed(n) { return (n > 0 ? '+' : (n < 0 ? '−' : '')) + Math.abs(n); }
+
+  /* ---------------- v2.3.0 실물 칩 던지기 도우미 ---------------- */
+  function makeChipDom(cls, label) {
+    var c = document.createElement('i');
+    c.className = 'ip-cchip3d ' + (cls || '');
+    if (label !== undefined && label !== null && label !== '') {
+      var s = document.createElement('span');
+      s.className = 'ip-cchip-val';
+      s.textContent = String(label);
+      c.appendChild(s);
+    }
+    return c;
+  }
+
+  /* 팟(pot) 알약 바의 화면 중심 — 칩이 날아가 안착할 목표 */
+  function potCenter() {
+    if (document.querySelector) {
+      var t = document.querySelector('.ip-bb-pot');
+      if (t && t.getBoundingClientRect) {
+        var r = t.getBoundingClientRect();
+        if (r.width) return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+      }
+      var st = document.querySelector('.ip-stage');
+      if (st && st.getBoundingClientRect) {
+        var r2 = st.getBoundingClientRect();
+        if (r2.width) return { x: r2.left + r2.width / 2, y: r2.top + r2.height * 0.55 };
+      }
+    }
+    return { x: (window.innerWidth || 390) / 2, y: (window.innerHeight || 844) * 0.55 };
+  }
+
+  /* 칩이 손을 떠나 팟으로 포물선을 그리며 회전해 안착하는 오버레이 (재렌더에도 살아남는다) */
+  function tossOverlay(fromRect, count) {
+    if (!document || !document.body) return;
+    var layer = document.createElement('div');
+    layer.className = 'ip-toss-layer';
+    document.body.appendChild(layer);
+    var to = potCenter();
+    var sx = fromRect && fromRect.width ? (fromRect.left + fromRect.width / 2) : ((window.innerWidth || 390) - 40);
+    var sy = fromRect && fromRect.height ? (fromRect.top + fromRect.height / 2) : ((window.innerHeight || 844) - 150);
+    var nShow = Math.max(1, Math.min(6, Math.round(count) || 1));
+    for (var i = 0; i < nShow; i++) {
+      var chip = makeChipDom('ip-toss-chip' + (i % 2 ? ' alt' : ''), (nShow <= 4 && count <= 6) ? String(count) : '');
+      chip.style.left = sx + 'px';
+      chip.style.top = sy + 'px';
+      layer.appendChild(chip);
+      var dx = to.x - sx + (i - (nShow - 1) / 2) * 7;
+      var dy = to.y - sy + (i % 2 ? -4 : 3);
+      var arc = Math.min(130, Math.max(46, Math.abs(dx) * 0.26 + 40));
+      var dur = 420 + i * 26;
+      var spin = (dx > 0 ? 1 : -1) * 340;
+      if (chip.animate) {
+        try {
+          var anim = chip.animate([
+            { transform: 'translate(-50%,-50%) translate(0px,0px) rotate(0deg) scale(1.14)', opacity: 0.95 },
+            { transform: 'translate(-50%,-50%) translate(' + (dx * 0.5).toFixed(1) + 'px,' + (dy * 0.5 - arc).toFixed(1) + 'px) rotate(' + (spin * 0.5) + 'deg) scale(1.0)', opacity: 1, offset: 0.52 },
+            { transform: 'translate(-50%,-50%) translate(' + dx.toFixed(1) + 'px,' + dy.toFixed(1) + 'px) rotate(' + spin + 'deg) scale(0.9)', opacity: 1 },
+          ], { duration: dur, delay: i * 32, easing: 'cubic-bezier(.33,.55,.45,1)', fill: 'forwards' });
+          anim.onfinish = (function (ch) { return function () { if (ch.parentNode) ch.parentNode.removeChild(ch); }; })(chip);
+        } catch (e) { chip.style.opacity = '0'; }
+      } else {
+        chip.style.display = 'none';
+      }
+    }
+    setTimeout(function () { if (layer.parentNode) layer.parentNode.removeChild(layer); }, 980);
+  }
 
   GAMES.indian_poker = {
     usesToyTable: true,
@@ -92,6 +185,9 @@
       ui._seenHand = 0;
       ui._ipNextAt = 0;
       ui._ipOpt = null;
+      ui._chipHand = null;
+      ui._chipHandKey = '';
+      ui._potBounceAt = 0;
     },
 
     stripExtra: function (st, p, i) {
@@ -115,31 +211,33 @@
       } else if (f.k === 'add' && f.seat !== undefined && f.seat !== null) {
         /* v1.8.2 — 공개 카운트다운 중 추가 베팅: '추가 +N' 말풍선 + 칩 비행 */
         var addAllin = !!f.allin;
-        var addTxt = addAllin ? (T.indian_poker.allinPrefix + (f.amount || f.put || 0)) : (T.indian_poker.addPrefix + (f.inc || f.amount || 0));
+        var addTxt = addAllin ? (T.indian_poker.allinPrefix + (isChipMode() ? chipCount(f.amount || f.put || 0) : (f.amount || f.put || 0))) : (T.indian_poker.addPrefix + (isChipMode() ? chipCount(f.inc || f.amount || 0) : (f.inc || f.amount || 0)));
         NB.toy.say(ui, f.seat, handKey, addTxt, addAllin ? 'allin' : 'add');
         ui._ipFly = { seat: f.seat, at: Date.now(), n: f.inc || f.put || f.amount || 1, kind: addAllin ? 'allin' : 'add' };
+        if (isChipMode()) { try { NB.sfx.play('chipToss'); setTimeout(function () { try { NB.sfx.play('chipClink'); } catch (eCk) {} }, 400); } catch (eCt) {} }
       } else if ((f.k === 'call' || f.k === 'raise' || f.k === 'allin') && f.seat !== undefined && f.seat !== null) {
         var txt = '';
         var kind = f.k;
         if (f.k === 'call') {
           if (f.act === 'allin') {
-            txt = T.indian_poker.allinPrefix + (f.put || f.amount || 0);
+            txt = T.indian_poker.allinPrefix + (isChipMode() ? chipCount(f.put || f.amount || 0) : (f.put || f.amount || 0));
             kind = 'allin';
           } else if (f.act === 'check' || !f.put) {
             txt = T.common.check;
             kind = 'check';
           } else {
-            txt = T.indian_poker.callPrefix + (f.put || f.amount || 0);
+            txt = T.indian_poker.callPrefix + (isChipMode() ? chipCount(f.put || f.amount || 0) : (f.put || f.amount || 0));
             kind = 'call';
           }
         } else if (f.k === 'raise') {
-          txt = f.allin ? (T.indian_poker.allinPrefix + (f.amount || 0)) : (T.indian_poker.raisePrefix + (f.inc || f.amount || 0));
+          txt = f.allin ? (T.indian_poker.allinPrefix + (isChipMode() ? chipCount(f.amount || 0) : (f.amount || 0))) : (T.indian_poker.raisePrefix + (isChipMode() ? chipCount(f.inc || f.amount || 0) : (f.inc || f.amount || 0)));
           kind = f.allin ? 'allin' : 'raise';
         } else {
-          txt = T.indian_poker.allinPrefix + (f.put || f.amount || 0);
+          txt = T.indian_poker.allinPrefix + (isChipMode() ? chipCount(f.put || f.amount || 0) : (f.put || f.amount || 0));
         }
         NB.toy.say(ui, f.seat, handKey, txt, kind);
         ui._ipFly = { seat: f.seat, at: Date.now(), n: f.put || f.inc || f.amount || 1, kind: kind };
+        if (isChipMode() && kind !== 'check') { try { NB.sfx.play('chipToss'); setTimeout(function () { try { NB.sfx.play('chipClink'); } catch (eCk2) {} }, 400); } catch (eCt2) {} }
       }
     },
 
@@ -241,6 +339,11 @@
       var revealCd = !handOver && view.revealCountdown ? view.revealCountdown : null;
       var myTurn = view.phase === 'playing' && !handOver && !pending && !revealCd && view.turn === me;
       var myP = me !== null && me !== undefined ? players[me] : null;
+      /* v2.3.0 — 이번 판의 간편 설정 3종 (카드 표기 1/A · 골드/칩 · 칩 단위) */
+      _aceMode = (view.aceMode === 'low') ? 'low' : 'high';
+      _bet = (view.betCurrency === 'chip') ? 'chip' : 'gold';
+      _chipVal = chipUnitVal(view);
+      var chipCur = isChipMode();
       var reveal = !!view.reveal && !!(view.myCard);
       var n = Math.max(1, players.length);
       var handNo = view.handNo || 0;
@@ -254,6 +357,66 @@
         if (handNo > 0) ui._dealAt = Date.now();
       }
       var dealFresh = ui._dealAt && (Date.now() - ui._dealAt) < 1200;
+
+      /* v2.3.0 — 베팅 금액 파생값을 먼저 계산해 둔다 (칩 던지기·손 칩 고르기에서 공용) */
+      var toCall = view.toCall || 0;
+      var canRaise = !!view.canRaise;
+      var mr = view.minRaise || view.ante || 10;
+      var maxRaise = (view.maxRaiseBy !== undefined && view.maxRaiseBy !== null) ? Math.max(0, view.maxRaiseBy)
+        : Math.max(0, (myP ? (myP.chips || 0) : 0) - toCall);
+
+      /* ---- 칩 모드: 오른쪽 칩 스택에서 던질 칩 개수(hand)의 기본값과 범위 ---- */
+      var chipModeTurn = chipCur && myTurn && !!myP;
+      var chipModeReopen = chipCur && !handOver && !!revealCd && !!view.canReopen && !!myP && !myP.folded && !myP.out && (myP.chips || 0) > 0;
+      var chipActive = chipModeTurn || chipModeReopen;
+      var chipMaxAdd = 0, chipBase = 1, chipMin = 1, chipMax = 1;
+      if (chipModeTurn) {
+        chipMaxAdd = toCall + maxRaise;
+        var callChips0 = Math.max(0, Math.round(toCall / _chipVal));
+        var mrChips0 = Math.max(1, Math.round(mr / _chipVal));
+        chipMin = Math.max(1, callChips0);
+        chipBase = toCall > 0 ? Math.max(1, callChips0) : mrChips0;
+        chipMax = Math.max(1, Math.floor(chipMaxAdd / _chipVal));
+        if (chipMax < chipMin) chipMax = chipMin;
+      } else if (chipModeReopen) {
+        chipMaxAdd = (view.reopenMax !== undefined && view.reopenMax !== null) ? Math.max(0, view.reopenMax) : (myP.chips || 0);
+        chipBase = Math.max(1, Math.round((view.reopenMin || _chipVal) / _chipVal));
+        chipMin = 1;
+        chipMax = Math.max(1, Math.floor(chipMaxAdd / _chipVal));
+      }
+      var chipKey = handNo + '|' + (view.seq || 0) + '|' + (chipModeReopen ? 'r' : (chipModeTurn ? 't' : 'n')) + '|' + chipMin + '|' + chipMax;
+      if (ui._chipHandKey !== chipKey) {
+        ui._chipHandKey = chipKey;
+        ui._chipHand = null;
+      }
+      function stepHand(delta) {
+        var cur = (ui._chipHand === null || ui._chipHand === undefined) ? chipBase : ui._chipHand;
+        var nH = cur + delta;
+        if (chipModeTurn) {
+          var callC = Math.max(0, Math.round(toCall / _chipVal));
+          var mrC = Math.max(1, Math.round(mr / _chipVal));
+          if (nH < chipMin) nH = chipMin;
+          if (nH > chipMax) nH = chipMax;
+          if (toCall <= 0) {
+            if (nH < mrC) nH = mrC;
+          } else {
+            var amtH = nH * _chipVal;
+            if (nH > callC && amtH < chipMaxAdd && (amtH - toCall) < mr) {
+              nH = delta < 0 ? Math.max(chipMin, callC) : Math.min(chipMax, callC + mrC);
+            }
+            if (nH < callC) nH = callC;
+          }
+        } else {
+          nH = Math.max(1, Math.min(chipMax, nH));
+        }
+        ui._chipHand = nH;
+        try { ctx.sfx('tap'); } catch (eSh) {}
+        try { NB.haptic(8); } catch (eSh2) {}
+        ctx.rerender();
+      }
+      var handChips = (ui._chipHand === null || ui._chipHand === undefined) ? chipBase : ui._chipHand;
+      if (handChips < chipMin) handChips = chipMin;
+      if (handChips > chipMax) handChips = chipMax;
 
       /* 쇼다운 첫 공개 순간에만 3D 플립 애니메이션 */
       var justRevealed = false;
@@ -296,14 +459,15 @@
         return null;
       }
 
-      /* v1.7.1 — 작은 원목 이름/칩 알약 1개: [● 이름  🪙 180] (한 줄) */
+      /* v1.7.1 — 작은 원목 이름/칩 알약 1개: [● 이름  🪙 180] (한 줄)
+         v2.3.0 — 칩 모드는 금동전 대신 실물 칩 아이콘 + 'N개' */
       function namePlate(p, isMe, seat) {
         var plate = el('div', 'ip-plate' + (isMe ? ' me' : ''));
         plate.appendChild(el('span', 'ip-pdot'));
         plate.appendChild(el('span', 'ip-pname', (p && p.name ? p.name : '플레이어') + (isMe ? ' (나)' : '') + (p && p.isDealer ? ' · D' : '')));
         var chips = el('span', 'ip-pchips');
-        chips.appendChild(el('span', 'ip-coin'));
-        chips.appendChild(el('b', '', String(p ? p.chips : 0)));
+        chips.appendChild(el('span', 'ip-coin' + (chipCur ? ' ip-coin-chip' : '')));
+        chips.appendChild(el('b', '', chipCur ? curTxt(p ? p.chips : 0) : String(p ? p.chips : 0)));
         plate.appendChild(chips);
         return plate;
       }
@@ -327,7 +491,7 @@
         box.appendChild(rcBar);
       }
 
-      var wrap = el('div', 'ip-wrap ip-fp ip-cnt-' + n + (n === 2 ? ' is-2p tt-cnt-1' : ''));
+      var wrap = el('div', 'ip-wrap ip-fp ip-cnt-' + n + (n === 2 ? ' is-2p tt-cnt-1' : '') + (chipCur ? ' ip-cchipcur' : ''));
       board.appendChild(wrap);
 
       /* ---- 상단: [‹ 나가기] · [N/M] 판수 알약 · [⏱ Ns] 타이머 알약 (v1.9.1) ---- */
@@ -401,9 +565,11 @@
 
         var fly = ui._ipFly;
         if (fly && fly.seat === seat && fly.n > 0 && (Date.now() - fly.at) < 1100) {
-          var flyEl = el('div', 'ip-fly');
-          for (var fc = 0; fc < 3; fc++) {
-            var chip = el('i', 'ip-fly-chip ' + ['coral', 'mint', 'lavender'][fc]);
+          var flyEl = el('div', 'ip-fly' + (chipCur ? ' ip-fly-chipmode' : ''));
+          var flyN = chipCur ? Math.max(1, Math.min(5, Math.round((fly.n || 1) / _chipVal) || 1)) : 3;
+          for (var fc = 0; fc < flyN; fc++) {
+            var chipCls = chipCur ? ('ip-fly-chip ip-fly-cchip' + (fc % 2 ? ' alt2' : ' alt1')) : ('ip-fly-chip ' + ['coral', 'mint', 'lavender'][fc]);
+            var chip = el('i', chipCls);
             chip.style.setProperty('--fd', (fc * 0.07) + 's');
             flyEl.appendChild(chip);
           }
@@ -441,22 +607,26 @@
       var pot = el('div', 'ip-center-pot');
       var barRow = el('div', 'ip-betbar');
       var bbMe = el('div', 'ip-bb ip-bb-me');
-      bbMe.appendChild(el('span', 'ip-bb-lbl', T.indian_poker.mineWord));
-      bbMe.appendChild(el('b', 'ip-bb-val', String(myBetVal)));
+      bbMe.appendChild(el('span', 'ip-bb-lbl', chipCur ? '내 칩 ' : T.indian_poker.mineWord));
+      bbMe.appendChild(el('b', 'ip-bb-val', chipCur ? curTxt(myBetVal) : String(myBetVal)));
       var bbPot = el('div', 'ip-bb ip-bb-pot');
       bbPot.appendChild(el('span', 'ip-bb-lbl', T.indian_poker.potWord));
-      bbPot.appendChild(el('b', 'ip-bb-val', String(potVal)));
+      bbPot.appendChild(el('b', 'ip-bb-val', chipCur ? curTxt(potVal) : String(potVal)));
       var bbOp = el('div', 'ip-bb ip-bb-op');
-      bbOp.appendChild(el('span', 'ip-bb-lbl', n === 2 ? T.indian_poker.oppWord : T.indian_poker.bestWord));
-      bbOp.appendChild(el('b', 'ip-bb-val', String(oppBetMax)));
+      bbOp.appendChild(el('span', 'ip-bb-lbl', chipCur ? (n === 2 ? '상대 칩 ' : '최고 칩 ') : (n === 2 ? T.indian_poker.oppWord : T.indian_poker.bestWord)));
+      bbOp.appendChild(el('b', 'ip-bb-val', chipCur ? curTxt(oppBetMax) : String(oppBetMax)));
       barRow.appendChild(bbMe);
       barRow.appendChild(bbPot);
       barRow.appendChild(bbOp);
       pot.appendChild(barRow);
+      /* v2.3.0 — 칩이 팟에 안착한 직후 테이블 알약 바가 톡 튕기는 미세 바운스 */
+      if (ui._potBounceAt && (Date.now() - ui._potBounceAt) < 520 && (Date.now() >= ui._potBounceAt - 90)) {
+        barRow.classList.add('ip-pot-bounce');
+      }
       /* 콜이 필요할 때만 바 바로 아래 작게 '콜 +N' 한 줄 — 내 차례에는 하단 [콜 +N] 버튼이
          같은 금액을 보여 주므로 중복해서 띄우지 않는다 (v1.7.1) */
       if (!myTurn && oppTurnNeed > 0) {
-        pot.appendChild(el('div', 'ip-need ip-need-opp', T.indian_poker.callPrefix + oppTurnNeed));
+        pot.appendChild(el('div', 'ip-need ip-need-opp', T.indian_poker.callPrefix + (chipCur ? chipCount(oppTurnNeed) : oppTurnNeed)));
       }
       scene.appendChild(pot);
 
@@ -497,6 +667,166 @@
         scene.appendChild(cdBox);
         wrap.classList.add('ip-cd-on'); /* 카운트다운 카드·레이즈 버튼이 뜨는 동안 중앙 알약 바를 아래로 비켜 놓는다 */
         try { GAMES.indian_poker.paintRevealCd(view); } catch (eRc) {}
+      }
+
+      /* ---- v2.3.0 칩 모드: 오른쪽 내 칩 스택 + 끌어서 팟으로 던지기 ---- */
+      var trayEl = null;
+      function inTableZone(x, y) {
+        var stEl = wrap.querySelector ? wrap.querySelector('.ip-stage') : null;
+        if (!stEl || !stEl.getBoundingClientRect) return false;
+        var r = stEl.getBoundingClientRect();
+        if (!r.width || x < r.left || x > r.right || y < r.top || y > r.bottom) return false;
+        /* 오른쪽 칩 트레이 세로 띠에서 손을 떼면 취소 (제자리에서 놓침) */
+        if (x > r.right - 58 && y > r.bottom - 210) return false;
+        return true;
+      }
+
+      function doThrow(chips, fromRect) {
+        if (!myP) return;
+        if (ui._lockAt && (Date.now() - ui._lockAt) < 480) return;
+        var amt = Math.round(chips) * _chipVal;
+        var payload = null, txt = '', kind = '';
+        if (revealCd) {
+          if (!(view.canReopen && !reopenHold)) {
+            ctx.toast(T.indian_poker.chipCantThrow || '지금은 추가 베팅할 수 없어요', '', 1400);
+            return;
+          }
+          var rmax = (view.reopenMax !== undefined && view.reopenMax !== null) ? Math.max(0, view.reopenMax) : (myP.chips || 0);
+          var rmin = (view.reopenMin !== undefined && view.reopenMin !== null) ? Math.max(1, view.reopenMin) : _chipVal;
+          if (amt < rmin) { ctx.toast(T.indian_poker.chipShort || '칩이 부족해요', '', 1300); return; }
+          if (amt >= rmax) {
+            payload = { type: 'allin' };
+            txt = T.indian_poker.allinPrefix + chipCount((myP.bet || 0) + rmax);
+            kind = 'allin';
+            amt = rmax;
+          } else {
+            payload = { type: 'raise', by: amt };
+            txt = T.indian_poker.addPrefix + chipCount(amt);
+            kind = 'add';
+          }
+        } else if (myTurn) {
+          if (amt < toCall) {
+            ctx.toast(T.indian_poker.chipShortPrefix || '칩이 ', '', 1400);
+            try { ctx.sfx('wrong'); } catch (eW) {}
+            return;
+          }
+          var extra = amt - toCall;
+          var maxTotal = toCall + maxRaise;
+          if (canRaise && maxRaise > 0 && extra >= maxRaise) {
+            payload = { type: 'raise', by: maxRaise };
+            txt = T.indian_poker.allinPrefix + chipCount((myP.bet || 0) + toCall + maxRaise);
+            kind = 'allin';
+            amt = maxTotal;
+          } else if (extra <= 0) {
+            payload = { type: 'call' };
+            txt = toCall <= 0 ? T.common.check : (T.indian_poker.callPrefix + chipCount(toCall));
+            kind = toCall <= 0 ? 'check' : 'call';
+            amt = toCall;
+          } else if (extra < mr) {
+            ctx.toast((T.indian_poker.raiseMinPrefix || '최소 ') + chipCount(toCall + mr) + (T.indian_poker.raiseMinSuffix || '부터 걸 수 있어요'), '', 1500);
+            return;
+          } else {
+            payload = { type: 'raise', by: extra };
+            txt = T.indian_poker.raisePrefix + chipCount(extra);
+            kind = 'raise';
+          }
+        } else {
+          return;
+        }
+        if (!payload) return;
+        ui._lockAt = Date.now();
+        var nowT = Date.now();
+        ui._ipOpt = { seat: me, hand: handNo, seq: view.seq, text: txt, kind: kind, at: nowT,
+          clearOthers: (kind === 'raise' || kind === 'allin' || kind === 'add') };
+        if (revealCd) {
+          ui._ipReopenAt = { seq: view.seq, hand: handNo, at: nowT, amt: amt, allin: kind === 'allin', text: txt };
+        }
+        NB.toy.say(ui, me, 'h' + handNo, txt, kind);
+        ui._potBounceAt = nowT + 430;
+        ui._chipHand = null;
+        try { ctx.sfx('chipToss'); } catch (eS) {}
+        try { NB.haptic(14); } catch (eS2) {}
+        var nShowChips = Math.max(1, Math.round(amt / _chipVal));
+        tossOverlay(fromRect || (trayEl && trayEl.getBoundingClientRect ? trayEl.getBoundingClientRect() : null), nShowChips);
+        setTimeout(function () {
+          try { NB.sfx.play('chipClink'); } catch (eS3) {}
+          try { NB.haptic(10); } catch (eS4) {}
+          try { if (NB.rerenderNow) NB.rerenderNow(); } catch (eS5) {}
+        }, 470);
+        ctx.send(payload);
+        ctx.rerender();
+      }
+
+      if (chipCur && view.phase === 'playing' && !handOver && myP && !myP.out) {
+        var trayCls = 'ip-ctray' + (chipActive ? ' active' : '') + ((!chipActive || myP.folded) ? ' dim' : '');
+        trayEl = el('div', trayCls);
+        trayEl.setAttribute('role', 'group');
+        trayEl.setAttribute('aria-label', T.indian_poker.trayAria || '내 칩 스택');
+        var trayBadge = el('div', 'ip-tray-badge');
+        trayBadge.appendChild(el('span', 'ip-tray-lbl', '내 칩'));
+        trayBadge.appendChild(el('b', 'ip-tray-num', curTxt(myP.chips || 0)));
+        trayEl.appendChild(trayBadge);
+        var stackBox = el('div', 'ip-tray-stack');
+        var myChipN = Math.max(0, Math.round((myP.chips || 0) / _chipVal));
+        var showN = Math.max(1, Math.min(7, myChipN || 1));
+        for (var tci = 0; tci < showN; tci++) {
+          var tChip = makeChipDom('ip-tray-chip' + (tci % 2 ? ' alt' : ''), (tci === showN - 1 && myChipN > 0 && chipActive) ? String(handChips) : '');
+          stackBox.appendChild(tChip);
+        }
+        trayEl.appendChild(stackBox);
+        trayEl.appendChild(el('div', 'ip-tray-hint', chipActive ? (T.indian_poker.trayHint || '끌어서 팟에 던지기') : (myP.folded ? '다이' : (T.indian_poker.trayWait || '내 차례에'))));
+        scene.appendChild(trayEl);
+        if (chipActive && !myP.folded) {
+          (function (tEl) {
+            tEl.addEventListener('pointerdown', function (ev) {
+              if (ui._lockAt && (Date.now() - ui._lockAt) < 480) return;
+              if (ev.preventDefault) ev.preventDefault();
+              var sx0 = ev.clientX, sy0 = ev.clientY;
+              var hand = el('div', 'ip-drag-hand');
+              var nShowD = Math.max(1, Math.min(5, handChips));
+              for (var di = 0; di < nShowD; di++) {
+                hand.appendChild(makeChipDom('ip-drag-chip' + (di % 2 ? ' alt' : ''), di === nShowD - 1 ? String(handChips) : ''));
+              }
+              hand.style.left = sx0 + 'px';
+              hand.style.top = sy0 + 'px';
+              if (document.body) document.body.appendChild(hand);
+              tEl.classList.add('grabbing');
+              try { ctx.sfx('chipLift'); } catch (eL0) {}
+              try { NB.haptic(8); } catch (eL1) {}
+              var lastX = sx0, lastY = sy0;
+              function onMove(mv) {
+                var x = mv.clientX, y = mv.clientY;
+                lastX = x; lastY = y;
+                hand.style.transform = 'translate(' + (x - sx0) + 'px,' + (y - sy0) + 'px)';
+                var dist = Math.sqrt((x - sx0) * (x - sx0) + (y - sy0) * (y - sy0));
+                var ready = dist >= 30 && inTableZone(x, y);
+                if (ready) hand.classList.add('ready'); else hand.classList.remove('ready');
+              }
+              function onUp(up) {
+                try {
+                  window.removeEventListener('pointermove', onMove);
+                  window.removeEventListener('pointerup', onUp);
+                  window.removeEventListener('pointercancel', onUp);
+                } catch (eL2) {}
+                tEl.classList.remove('grabbing');
+                var ux = (up && up.clientX) || lastX, uy = (up && up.clientY) || lastY;
+                var dist = Math.sqrt((ux - sx0) * (ux - sx0) + (uy - sy0) * (uy - sy0));
+                var ready = dist >= 30 && inTableZone(ux, uy);
+                if (hand.parentNode) hand.parentNode.removeChild(hand);
+                if (ready) {
+                  doThrow(handChips, { left: ux - 20, top: uy - 20, width: 40, height: 40 });
+                } else {
+                  try { ctx.sfx('tap'); } catch (eL3) {}
+                }
+              }
+              try {
+                window.addEventListener('pointermove', onMove);
+                window.addEventListener('pointerup', onUp);
+                window.addEventListener('pointercancel', onUp);
+              } catch (eL4) {}
+            });
+          })(trayEl);
+        }
       }
 
       /* ---- 하단: 내 숨겨진 카드 + 내 이름표 ---- */
@@ -601,7 +931,7 @@
             var fdv = deltas[String(seat)];
             if (fdv === undefined || fdv === null) fdv = 0;
             fdel.appendChild(el('span', 'ip-fold-delta' + (seat === me ? ' me' : '') + (fdv > 0 ? ' plus' : (fdv < 0 ? ' minus' : '')),
-              (seat === me ? '나' : (fp.name || '?')) + ' ' + signed(fdv)));
+              (seat === me ? '나' : (fp.name || '?')) + ' ' + (chipCur ? curSigned(fdv) : signed(fdv))));
           });
           foldPanel.appendChild(fdel);
           var fnext = NB.btn.make(T.common.next, 'btn ip-fold-next' + (fSecs > 0 ? '' : ' primary'), {
@@ -634,16 +964,16 @@
 
         var headTxt;
         if (!winners.length) headTxt = '무효 판';
-        else if (iWon && draw) headTxt = '🤝 무승부 · 판돈 나눔 ' + signed(myDelta) + '칩';
-        else if (iWon) headTxt = '🏆 승리! ' + signed(myDelta) + '칩';
-        else if (draw) headTxt = '🤝 무승부 · ' + signed(myDelta) + '칩';
-        else headTxt = '😣 패배 ' + signed(myDelta) + '칩';
+        else if (iWon && draw) headTxt = '🤝 무승부 · 판돈 나눔 ' + curSigned(myDelta);
+        else if (iWon) headTxt = '🏆 승리! ' + curSigned(myDelta);
+        else if (draw) headTxt = '🤝 무승부 · ' + curSigned(myDelta);
+        else headTxt = '😣 패배 ' + curSigned(myDelta);
         panel.appendChild(el('div', 'ip-res-title', headTxt));
 
         var winNames = winners.map(function (s) { return (players[s] && players[s].name) || '?'; }).join(', ');
         var reasonTxt = res.reason === '모두 폴드'
           ? (winNames ? winNames + ' 승 (폴드)' : '모두 폴드')
-          : (winNames ? '쇼다운 · ' + winNames + ' 최고 카드 +' + (res.pot || 0) + '칩' : (res.reason || ''));
+          : (winNames ? '쇼다운 · ' + winNames + ' 최고 카드 +' + curPotTxt(res.pot || 0) : (res.reason || ''));
         panel.appendChild(el('div', 'ip-res-reason', reasonTxt));
 
         var cardRow = el('div', 'ip-res-cards');
@@ -672,7 +1002,7 @@
           var dv = deltas[String(seat)];
           if (dv === undefined) dv = 0;
           var dEl = el('span', 'ip-res-delta' + (seat === me ? ' me' : '') + (dv > 0 ? ' plus' : (dv < 0 ? ' minus' : '')),
-            (seat === me ? '나' : (p.name || '?')) + ' ' + signed(dv) + '칩');
+            (seat === me ? '나' : (p.name || '?')) + ' ' + curSigned(dv));
           deltaRow.appendChild(dEl);
         });
         panel.appendChild(deltaRow);
@@ -733,11 +1063,14 @@
       function adjSfx(kind) { try { ctx.sfx(kind || 'tap'); } catch (eAd) {} }
       function adjHaptic() { try { NB.haptic(12); } catch (eAd2) {} }
 
-      /* 2단 레이즈 조절 바 — o = { min, max, onConfirm } */
+      /* 2단 레이즈 조절 바 — o = { min, max, onConfirm }
+         v2.3.0 — 칩 모드에서는 금액을 칩 개수 단위(1개씩)로 보여 주고 확정 시 실제 금액으로 돌려준다. */
       function buildAdjustPanel(panel, o) {
-        var maxAmt = Math.max(1, Math.round(o.max || 1));
-        var minAmt = Math.max(1, Math.round(o.min || 1));
+        var scale = chipCur ? _chipVal : 1;
+        var maxAmt = Math.max(1, Math.round((o.max || 1) / scale));
+        var minAmt = Math.max(1, Math.round((o.min || 1) / scale));
         var lo = Math.min(minAmt, maxAmt);
+        var step = chipCur ? 1 : unit;
         var amt = (ui._raiseAmt === null || ui._raiseAmt === undefined || isNaN(ui._raiseAmt)) ? lo : Math.round(ui._raiseAmt);
         if (amt < lo) amt = lo;
         if (amt > maxAmt) amt = maxAmt;
@@ -750,26 +1083,27 @@
           adjSfx('tap');
           ctx.rerender();
         }
+        function amtShow(a) { return chipCur ? (a + '개') : String(a); }
 
-        /* 숫자 조절 줄: [-10] · 큰 현재 금액 숫자 · [+10] */
+        /* 숫자 조절 줄: [-10] · 큰 현재 금액 숫자 · [+10] (칩 모드는 [-1] · 'N개' · [+1]) */
         var numRow = el('div', 'ip-adj-row ip-adj-num');
-        var minus = NB.btn.make('-' + unit, 'btn chip ip-adj-btn ip-adj-minus', {
-          aria: unit + T.indian_poker.chipMinusSuffix,
+        var minus = NB.btn.make('-' + step, 'btn chip ip-adj-btn ip-adj-minus', {
+          aria: step + T.indian_poker.chipMinusSuffix,
           disabled: amt <= lo,
-          onClick: function () { if (minus.disabled) return; setAmt(amt - unit); },
+          onClick: function () { if (minus.disabled) return; setAmt(amt - step); },
         });
         numRow.appendChild(minus);
         var valBox = el('div', 'ip-adj-val');
         valBox.setAttribute('role', 'status');
         valBox.setAttribute('aria-live', 'polite');
-        var valEl = el('b', 'ip-adj-amt', String(amt));
+        var valEl = el('b', 'ip-adj-amt', amtShow(amt));
         valEl.setAttribute('id', 'ip-adj-amt');
         valBox.appendChild(valEl);
         numRow.appendChild(valBox);
-        var plus = NB.btn.make('+' + unit, 'btn chip ip-adj-btn ip-adj-plus', {
-          aria: unit + T.indian_poker.chipPlusSuffix,
+        var plus = NB.btn.make('+' + step, 'btn chip ip-adj-btn ip-adj-plus', {
+          aria: step + T.indian_poker.chipPlusSuffix,
           disabled: amt >= maxAmt,
-          onClick: function () { if (plus.disabled) return; setAmt(amt + unit); },
+          onClick: function () { if (plus.disabled) return; setAmt(amt + step); },
         });
         numRow.appendChild(plus);
         /* v1.9.1 — [+30] 제거: 맨 오른쪽에 [올인] 하나만 */
@@ -794,13 +1128,14 @@
         });
         footRow.appendChild(back);
         var isAll = amt >= maxAmt;
-        var confirm = NB.btn.make(isAll ? T.indian_poker.allinBet : (amt + T.indian_poker.betSuffix), 'btn ip-adj-confirm' + (isAll ? ' allin' : ''), {
+        var confirmLabel = isAll ? T.indian_poker.allinBet : (chipCur ? (amt + '개 베팅') : (amt + T.indian_poker.betSuffix));
+        var confirm = NB.btn.make(confirmLabel, 'btn ip-adj-confirm' + (isAll ? ' allin' : ''), {
           id: 'ip-adj-confirm',
           data: { amt: amt, allin: isAll ? '1' : '0' },
           aria: isAll ? T.indian_poker.allinConfirmAria : (amt + T.indian_poker.chipBetConfirmSuffix),
           onClick: function () {
             if (confirm.disabled) return;
-            o.onConfirm(amt, isAll, panel);
+            o.onConfirm(amt * scale, isAll, panel);
           },
         });
         footRow.appendChild(confirm);
@@ -828,15 +1163,21 @@
           if (ui._lockAt && (Date.now() - ui._lockAt) < 500) return;
           lockReopen();
           var totalBet = (myP.bet || 0) + amt;
-          var rtxt = isAllin ? (T.indian_poker.allinPrefix + totalBet) : (T.indian_poker.addPrefix + amt);
+          var rtxt = isAllin ? (T.indian_poker.allinPrefix + (chipCur ? chipCount(totalBet) : totalBet))
+            : (T.indian_poker.addPrefix + (chipCur ? chipCount(amt) : amt));
           var rkind = isAllin ? 'allin' : 'add';
           ui._ipReopenAt = { seq: view.seq, hand: handNo, at: Date.now(), amt: amt, allin: isAllin, text: rtxt };
           ui._ipOpt = { seat: me, hand: handNo, seq: view.seq, text: rtxt, kind: rkind, at: Date.now(), clearOthers: true };
-          ui._ipFly = { seat: me, at: Date.now(), n: amt, kind: rkind };
+          if (!chipCur) ui._ipFly = { seat: me, at: Date.now(), n: amt, kind: rkind };
           NB.toy.say(ui, me, 'h' + handNo, rtxt, rkind);
           ui._raiseOpen = false;
           ui._raiseAmt = null;
-          adjSfx('place');
+          ui._chipHand = null;
+          if (chipCur) {
+            ui._potBounceAt = Date.now() + 430;
+            tossOverlay(cdBox && cdBox.getBoundingClientRect ? cdBox.getBoundingClientRect() : null, Math.max(1, Math.round(amt / _chipVal)));
+          }
+          adjSfx(chipCur ? 'chipToss' : 'place');
           adjHaptic();
           ctx.rerender();
           ctx.send({ type: isAllin ? 'allin' : 'raise', by: amt });
@@ -862,7 +1203,7 @@
         cdBox.classList.add('ip-cd-has-raise');
         var rcCtrl = el('div', 'ip-ctrl ip-ctrl-reopen ip-cd-ctl');
         var rrow2 = el('div', 'ip-reopen-row ip-reopen-single');
-        var openBtn = NB.btn.make(T.indian_poker.btnRaise, 'btn ip-btn ip-btn-raise ip-reopen-btn', {
+        var openBtn = NB.btn.make(chipCur ? (T.indian_poker.btnChipAdd || '칩 더 던지기') : T.indian_poker.btnRaise, 'btn ip-btn ip-btn-raise ip-reopen-btn', {
           disabled: !canAny || (myP.chips || 0) <= 0,
           aria: T.indian_poker.raiseAria,
           onClick: function () {
@@ -870,7 +1211,9 @@
             adjSfx('tap');
             ui._raiseOpen = true;
             var rmax = (view.reopenMax !== undefined && view.reopenMax !== null) ? view.reopenMax : (myP.chips || 0);
-            ui._raiseAmt = NB.clamp(Math.max(1, view.reopenMin || unit), 1, Math.max(1, rmax));
+            ui._raiseAmt = chipCur
+              ? NB.clamp(Math.max(1, Math.round((view.reopenMin || _chipVal) / _chipVal)), 1, Math.max(1, Math.floor(rmax / _chipVal)))
+              : NB.clamp(Math.max(1, view.reopenMin || unit), 1, Math.max(1, rmax));
             ctx.rerender();
           },
         });
@@ -885,13 +1228,97 @@
         return;
       }
       if (!myP) return;
-      var toCall = view.toCall || 0;
-      var canRaise = !!view.canRaise;
-      var mr = view.minRaise || view.ante || 10;
-      /* v1.9.6 — 올인 상한은 백엔드가 계산한 maxRaiseBy(활성 플레이어 중 가장 적은 총 스택 기준)와 100% 일치 */
-      var maxRaise = (view.maxRaiseBy !== undefined && view.maxRaiseBy !== null)
-        ? Math.max(0, view.maxRaiseBy)
-        : Math.max(0, (myP.chips || 0) - toCall);
+
+      /* ---- v2.3.0 칩 모드 하단: 1줄 [다이] [체크/콜 칩N개] [올인] · 2줄 [−1] [던질 칩 N개] [+칩] [칩 N개 던지기] ---- */
+      if (chipCur) {
+        if (ui._raiseOpen) { ui._raiseOpen = false; ui._raiseAmt = null; }
+        var chipCtrl = el('div', 'ip-ctrl ip-ctrl-main ip-ctrl-chip');
+        var chipRow = el('div', 'ip-btns ip-btns3');
+        var dieBtn = NB.btn.make(T.indian_poker.chipDie || '다이', 'btn ip-btn ip-btn-fold', {
+          aria: T.indian_poker.foldAria,
+          onClick: function () {
+            if (dieBtn.disabled || !lock(chipCtrl)) return;
+            optimistic(T.common.fold, 'fold');
+            ctx.send({ type: 'fold' });
+          },
+        });
+        chipRow.appendChild(dieBtn);
+        var callLabelC = toCall <= 0 ? T.indian_poker.btnCheck
+          : ((toCall >= (myP.chips || 0) ? T.indian_poker.btnCallAllin : T.indian_poker.btnCall) + ' 칩 ' + chipCount(toCall));
+        var callBtnC = NB.btn.make(callLabelC, 'btn ip-btn ' + (toCall <= 0 ? 'ip-btn-check' : 'ip-btn-call'), {
+          aria: toCall <= 0 ? T.indian_poker.btnCheck : (T.indian_poker.callPrefix + chipCount(toCall)),
+          onClick: function () {
+            if (callBtnC.disabled || !lock(chipCtrl)) return;
+            if (toCall > 0) {
+              ui._potBounceAt = Date.now() + 430;
+              var fromR = callBtnC.getBoundingClientRect ? callBtnC.getBoundingClientRect() : null;
+              tossOverlay(fromR, Math.max(1, Math.round(toCall / _chipVal)));
+              try { ctx.sfx('chipToss'); } catch (eC0) {}
+              setTimeout(function () { try { NB.sfx.play('chipClink'); } catch (eC1) {} }, 430);
+            }
+            optimistic(toCall <= 0 ? T.common.check : (T.indian_poker.callPrefix + chipCount(toCall)), toCall <= 0 ? 'check' : 'call');
+            ctx.send({ type: 'call' });
+          },
+        });
+        chipRow.appendChild(callBtnC);
+        var canAllinC = (canRaise && maxRaise > 0) || (toCall > 0 && (myP.chips || 0) > 0);
+        var allinBtnC = NB.btn.make(T.common.allin, 'btn ip-btn ip-btn-raise ip-allin-btn', {
+          disabled: !canAllinC,
+          aria: T.indian_poker.allinAria,
+          onClick: function () {
+            if (allinBtnC.disabled || !lock(chipCtrl)) return;
+            if (canRaise && maxRaise > 0) {
+              var totalAll = (myP.bet || 0) + toCall + maxRaise;
+              ui._potBounceAt = Date.now() + 430;
+              tossOverlay(allinBtnC.getBoundingClientRect ? allinBtnC.getBoundingClientRect() : null, Math.max(1, Math.round((toCall + maxRaise) / _chipVal)));
+              try { ctx.sfx('chipToss'); } catch (eA0) {}
+              setTimeout(function () { try { NB.sfx.play('chipClink'); } catch (eA1) {} }, 430);
+              optimistic(T.indian_poker.allinPrefix + chipCount(totalAll), 'allin');
+              ctx.send({ type: 'raise', by: maxRaise });
+            } else {
+              optimistic(T.indian_poker.allinPrefix + chipCount(myP.bet || 0), 'allin');
+              ctx.send({ type: 'call' });
+            }
+          },
+        });
+        chipRow.appendChild(allinBtnC);
+        chipCtrl.appendChild(chipRow);
+
+        var handRow = el('div', 'ip-handrow');
+        var tcChips = Math.max(0, Math.round(toCall / _chipVal));
+        var minHandC = toCall > 0 ? Math.max(1, tcChips) : Math.max(1, Math.round(mr / _chipVal));
+        var minusB = NB.btn.make('−1', 'btn chip ip-hand-btn ip-hand-minus', {
+          aria: T.indian_poker.handMinusAria || '칩 1개 빼기',
+          disabled: handChips <= minHandC,
+          onClick: function () { if (minusB.disabled) return; stepHand(-1); },
+        });
+        handRow.appendChild(minusB);
+        var handPill = el('div', 'ip-hand-pill');
+        handPill.appendChild(el('span', 'ip-hand-lbl', T.indian_poker.handLbl || '던질 칩'));
+        var handNum = el('b', 'ip-hand-num', handChips + '개');
+        handNum.setAttribute('id', 'ip-hand-num');
+        handPill.appendChild(handNum);
+        handRow.appendChild(handPill);
+        var plusB = NB.btn.make('+칩', 'btn chip ip-hand-btn ip-hand-plus', {
+          aria: T.indian_poker.handPlusAria || '칩 1개 더하기',
+          disabled: handChips >= chipMax,
+          onClick: function () { if (plusB.disabled) return; stepHand(1); },
+        });
+        handRow.appendChild(plusB);
+        var throwB = NB.btn.make((T.indian_poker.throwPrefix || '칩 ') + handChips + (T.indian_poker.throwSuffix || '개 던지기'), 'btn ip-hand-throw', {
+          id: 'ip-throw-btn',
+          aria: T.indian_poker.throwAria || '고른 칩을 팟에 던지기',
+          onClick: function () {
+            if (throwB.disabled) return;
+            var rB = throwB.getBoundingClientRect ? throwB.getBoundingClientRect() : null;
+            doThrow(handChips, rB);
+          },
+        });
+        handRow.appendChild(throwB);
+        chipCtrl.appendChild(handRow);
+        controls.appendChild(chipCtrl);
+        return;
+      }
 
       /* 2단: 레이즈 조절 바 */
       if (ui._raiseOpen && canRaise && maxRaise > 0) {
@@ -961,7 +1388,7 @@
         ui._ipOpt = { seat: me, hand: handNo, seq: view.seq, text: text, kind: kind, at: Date.now(),
           clearOthers: (kind === 'raise' || kind === 'allin' || kind === 'add') };
         NB.toy.say(ui, me, 'h' + handNo, text, kind);
-        try { ctx.sfx(kind === 'fold' ? 'tap' : (kind === 'check' ? 'tap' : 'place')); } catch (e) {}
+        try { ctx.sfx(kind === 'fold' ? 'tap' : (kind === 'check' ? 'tap' : (isChipMode() ? 'chipToss' : 'place'))); } catch (e) {}
         try { NB.haptic(12); } catch (e2) {}
         ctx.rerender();
       }

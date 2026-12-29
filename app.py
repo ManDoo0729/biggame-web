@@ -46,7 +46,7 @@ import economy  # noqa: E402
 import gacha  # noqa: E402
 import shop_data  # noqa: E402
 
-APP_VERSION = "2.2.0"
+APP_VERSION = "2.3.0"
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 DATA_DIR = os.environ.get("DATA_DIR", BASE_DIR)
 DB_PATH = os.path.join(DATA_DIR, "neon_board.db")
@@ -2505,6 +2505,12 @@ def web_css(filename):
 @app.get("/js/<path:filename>")
 def web_js(filename):
     return _web_file(os.path.join(BASE_DIR, "js"), filename)
+
+
+@app.get("/img/<path:filename>")
+def web_img(filename):
+    # v2.3.0 — 틀린그림찾기 고급 일러스트(img/spot/*.webp) 정적 서빙
+    return _web_file(os.path.join(BASE_DIR, "img"), filename, "public, max-age=86400")
 
 
 @app.get("/favicon.ico")

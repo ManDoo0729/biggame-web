@@ -1,8 +1,13 @@
 """인디언 포커 — 상대 카드만 보고 베팅하는 심리전 카드 게임 (2~4인, AI 지원).
 
-각자 1장의 카드를 받되 자기 카드는 보이지 않는다. 앞사람 카드(A, 2~10, J, Q, K · 조커 설정)를 보며
+각자 1장의 카드를 받되 자기 카드는 보이지 않는다. 앞사람 카드를 보며
 폴드 / 콜 / 레이즈 / 올인으로 칩을 걸고, 생존자 모두의 베팅이 같아졌을 때만 쇼다운으로
 가장 높은 카드가 판돈을 가져간다. 정해진 판 수(또는 한 명만 남을 때까지)를 치러 칩이 가장 많은 사람이 승리.
+
+v2.3.0 — 간편 설정 3가지:
+  · deckMode   : 숫자만(1~10 두 세트 20장) / 숫자+영어(A~K 52장) / 모든 카드(조커 2장 포함 54장)
+  · aceMode    : A 가장 낮음(랭크 1 · 카드 표기 '1') / A 가장 높음(랭크 14 · 카드 표기 'A')
+  · betCurrency: 골드(기존) / 칩(실물 카지노 칩 — 프론트 연출·표기)
 """
 import random
 from collections import Counter
@@ -24,33 +29,58 @@ MINS = 4
 # ---- 카드 덱: A, 2~10, J, Q, K × 4무늬 = 52장 (+ 설정 시 조커 2장) ----
 SUITS = ["S", "H", "D", "C"]
 RANK_ORDER = ["2", "3", "4", "5", "6", "7", "8", "9", "10", "J", "Q", "K", "A"]
-ACE_HIGH = True        # A 를 가장 높은 카드로 (False 면 A=1 · 2~K=13)
-JOKER_DEFAULT = False  # 조커 포함 기본 OFF (대기방 설정에서 켜고 끌 수 있음)
+ACE_HIGH = True        # 레거시 상수(기본 A 최고) — 새 설정은 aceMode("low" / "high")
+JOKER_DEFAULT = False  # 조커 포함 기본 OFF (모든 카드 = deckMode "all")
 JOKER_CARDS = ["S★", "H★"]
 _RANK_VALS = {r: i + 2 for i, r in enumerate(["2", "3", "4", "5", "6", "7", "8", "9", "10", "J", "Q", "K"])}
-_RANK_VALS["A"] = 14 if ACE_HIGH else 1
-MAX_RANK = max(_RANK_VALS.values())
-JOKER_RANK = MAX_RANK + 1   # 조커는 어떤 카드보다도 세다(조커끼리 동점이면 판돈을 나눈다)
+_RANK_VALS["A"] = 14
+MAX_RANK = 14
+JOKER_RANK = 15   # 조커는 어떤 카드보다도 세다(랭크 15 · 조커끼리 동점이면 판돈을 나눈다)
+
+# v2.3.0 — 카드 구성 3종 · A 크기 2종 · 베팅 화폐 2종
+DECK_NUMBERS = "numbers"   # 숫자만 1~10 두 세트(20장) — 에이스 자리는 A 크기 설정에 따라 '1' 또는 'A'
+DECK_LETTERS = "letters"   # A, 2~10, J, Q, K × 4무늬 (52장)
+DECK_ALL = "all"           # 숫자+영어 + 조커 2장 (54장)
+DECK_MODES = (DECK_NUMBERS, DECK_LETTERS, DECK_ALL)
+NUMBER_RANKS = ["A", "2", "3", "4", "5", "6", "7", "8", "9", "10"]
+NUMBER_SUITS = ["S", "H"]
+ACE_MODE_LOW = "low"       # A 가장 낮음 — 랭크 1 · 카드 표기 '1'
+ACE_MODE_HIGH = "high"     # A 가장 높음 — 랭크 14 · 카드 표기 'A'
+ACE_MODES = (ACE_MODE_LOW, ACE_MODE_HIGH)
+BET_GOLD = "gold"
+BET_CHIP = "chip"
+BET_CURRENCIES = (BET_GOLD, BET_CHIP)
 
 RULES = [
-    "각자 카드 1장 — 내 카드만 보이지 않아요",
-    "A·K·Q·J 순 · A가 가장 높아요 (무늬 무관)",
-    "설정에서 조커 2장(가장 센 카드)을 넣어요",
-    "폴드(포기) · 체크 · 콜 +N · 레이즈로 베팅해요",
-    "베팅이 같아지면 3·5·10초 뒤 카드를 공개해요",
-    "예고 중 '추가 베팅'으로 다시 걸 수 있어요",
+    "각자 카드 1장 — 내 카드만 가려요",
+    "카드: 숫자만(1~10)·숫자+영어·조커 2장",
+    "A 크기: 낮음(1) 또는 높음(A) 선택",
+    "A·K·Q·J 순 · 조커가 가장 세요 (무늬 무관)",
+    "폴드·체크·콜·레이즈로 골드/칩 베팅해요",
+    "베팅 같아지면 3·5·10초 뒤 공개 · 추가 베팅 가능",
     "폴드하면 건 칩만 잃어요 (추가 벌칙 없음)",
-    "높은 카드가 판돈 독식 · 끝까지 남거나 칩 최다 우승!",
+    "높은 카드 독식 · 끝까지 남거나 칩 최다 우승!",
 ]
 SETTINGS = [
+    # v2.3.0 — 간편 설정 3가지 (대기방 상단에 바로 · group: core)
+    {"id": "deckMode", "label": "카드 구성", "type": "choice", "group": "core",
+     "options": [{"v": DECK_NUMBERS, "label": "숫자만 (1~10)"}, {"v": DECK_LETTERS, "label": "숫자+영어 (A~K)"}, {"v": DECK_ALL, "label": "모든 카드 (조커 2장)"}],
+     "default": DECK_LETTERS},
+    {"id": "aceMode", "label": "A 크기", "type": "choice", "group": "core",
+     "options": [{"v": ACE_MODE_LOW, "label": "가장 낮음 (1)"}, {"v": ACE_MODE_HIGH, "label": "가장 높음 (A)"}],
+     "default": ACE_MODE_HIGH},
+    {"id": "betCurrency", "label": "베팅 화폐", "type": "choice", "group": "core",
+     "options": [{"v": BET_GOLD, "label": "골드"}, {"v": BET_CHIP, "label": "칩"}],
+     "default": BET_GOLD},
+    # ↓ 접이식 '더보기 (고급 설정)' (group: more)
     # v1.9.6 — 기본은 '1등 빼고 다 탈락할 때까지'(survival) · 5판/7판은 그 판 수 뒤 칩 최다 승리
-    {"id": "rounds", "label": "게임 길이", "type": "choice", "options": [{"v": "survival", "label": "끝까지 (기본)"}, {"v": 5, "label": "5판"}, {"v": 7, "label": "7판"}], "default": "survival"},
-    {"id": "ante", "label": "기본 칩(앤티)", "type": "choice", "options": [{"v": 5, "label": "5칩"}, {"v": 10, "label": "10칩 (기본)"}, {"v": 20, "label": "20칩"}], "default": 10},
-    {"id": "startChips", "label": "시작 칩", "type": "choice", "options": [{"v": 100, "label": "100칩"}, {"v": 200, "label": "200칩 (기본)"}, {"v": 300, "label": "300칩"}], "default": 200},
-    {"id": "joker", "label": "조커 포함", "type": "toggle", "default": JOKER_DEFAULT},
+    {"id": "rounds", "label": "게임 길이", "type": "choice", "group": "more", "options": [{"v": "survival", "label": "끝까지 (기본)"}, {"v": 5, "label": "5판"}, {"v": 7, "label": "7판"}], "default": "survival"},
+    {"id": "ante", "label": "기본 칩(앤티)", "type": "choice", "group": "more", "options": [{"v": 5, "label": "5칩"}, {"v": 10, "label": "10칩 (기본)"}, {"v": 20, "label": "20칩"}], "default": 10},
+    {"id": "startChips", "label": "시작 칩", "type": "choice", "group": "more", "options": [{"v": 100, "label": "100칩"}, {"v": 200, "label": "200칩 (기본)"}, {"v": 300, "label": "300칩"}], "default": 200},
+    {"id": "joker", "label": "조커 포함", "type": "toggle", "group": "more", "default": JOKER_DEFAULT},
     # v1.9.6 — 카드 공개 전 대기 기본 10초 (3 / 5 / 10)
-    {"id": "revealSecs", "label": "카드 공개 대기 시간", "type": "choice", "options": [{"v": 3, "label": "3초"}, {"v": 5, "label": "5초"}, {"v": 10, "label": "10초 (기본)"}], "default": 10},
-    {"id": "resultTime", "label": "결과 확인 시간", "type": "choice", "options": [{"v": 5, "label": "5초"}, {"v": 3, "label": "3초 (기본)"}, {"v": 0, "label": "수동 (다음 판 버튼)"}], "default": 3},
+    {"id": "revealSecs", "label": "카드 공개 대기 시간", "type": "choice", "group": "more", "options": [{"v": 3, "label": "3초"}, {"v": 5, "label": "5초"}, {"v": 10, "label": "10초 (기본)"}], "default": 10},
+    {"id": "resultTime", "label": "결과 확인 시간", "type": "choice", "group": "more", "options": [{"v": 5, "label": "5초"}, {"v": 3, "label": "3초 (기본)"}, {"v": 0, "label": "수동 (다음 판 버튼)"}], "default": 3},
 ]
 MAX_RAISES = 4
 SHOW_DELAY = 0.9      # 마지막 베팅 → 쇼다운/판돈 정산까지의 호흡(초)
@@ -78,28 +108,73 @@ def _record_act(st, seat, kind, put=0, inc=0, bet=0):
     return ent
 
 
-def _rank(card):
+def _rank(card, ace_mode=ACE_MODE_HIGH):
     if not card:
         return 0
     r = card[1:]
     if r == "★":
         return JOKER_RANK
+    if r == "A":
+        return 1 if ace_mode == ACE_MODE_LOW else 14
     return _RANK_VALS.get(r, 0)
 
 
-def _card_label(c):
+def _rank_label(card, ace_mode=ACE_MODE_HIGH):
+    """카드 앞면에 찍히는 글자 — A 크기 설정이 낮음이면 A 자리를 '1'로 표기."""
+    if not card:
+        return "?"
+    r = card[1:]
+    if r == "A" and ace_mode == ACE_MODE_LOW:
+        return "1"
+    return r
+
+
+def _card_label(c, ace_mode=ACE_MODE_HIGH):
     if not c:
         return "?"
     suit = {"S": "♠", "H": "♥", "D": "♦", "C": "♣"}.get(c[0], "?")
-    return suit + c[1:]
+    return suit + _rank_label(c, ace_mode)
 
 
 def _cfg(st):
     return st.get("settings") or {}
 
 
+def _deck_mode(st):
+    v = _cfg(st).get("deckMode", DECK_LETTERS)
+    return v if v in DECK_MODES else DECK_LETTERS
+
+
+def _ace_mode(st):
+    v = _cfg(st).get("aceMode", ACE_MODE_HIGH)
+    return v if v in ACE_MODES else ACE_MODE_HIGH
+
+
+def _bet_currency(st):
+    v = _cfg(st).get("betCurrency", BET_GOLD)
+    return v if v in BET_CURRENCIES else BET_GOLD
+
+
 def _joker_on(st):
-    return bool(_cfg(st).get("joker", JOKER_DEFAULT))
+    return _deck_mode(st) == DECK_ALL
+
+
+def _top_rank(st):
+    """이 판에서 가장 강한 카드의 랭크 (AI 승률 추정용)."""
+    if _joker_on(st):
+        return JOKER_RANK
+    am = _ace_mode(st)
+    if _deck_mode(st) == DECK_NUMBERS:
+        return 14 if am == ACE_MODE_HIGH else 10
+    return 14 if am == ACE_MODE_HIGH else 13
+
+
+def _deck_size(deck_mode):
+    if deck_mode == DECK_NUMBERS:
+        return len(NUMBER_SUITS) * len(NUMBER_RANKS)   # 20장 (두 세트)
+    if deck_mode == DECK_ALL:
+        return 54
+    return 52
 
 
 def _result_secs(st):
@@ -166,17 +241,40 @@ def _round_limit(st):
     return n if n > 0 else 0
 
 
-def _make_deck(rng, with_joker=False):
-    d = [f"{s}{r}" for s in SUITS for r in RANK_ORDER]
-    if with_joker:
-        d = d + list(JOKER_CARDS)
+def _make_deck(rng, with_joker=False, deck_mode=None, ace_mode=None):
+    """덱 구성.
+    · deck_mode=None (레거시): A~K 4무늬 52장 + with_joker 면 조커 2장
+    · numbers: 숫자만 1~10 두 세트(♠·♥) 20장 — 에이스 자리는 aceMode 에 따라 '1'/'A' 로 표시
+    · letters: A~K 4무늬 52장 · all: 52장 + 조커 2장 = 54장
+    카드 id 는 aceMode 와 무관하게 'SA' 로 두고, 표기·랭크만 aceMode 로 바꾼다."""
+    if deck_mode == DECK_NUMBERS:
+        d = [f"{s}{r}" for s in NUMBER_SUITS for r in NUMBER_RANKS]
+    else:
+        d = [f"{s}{r}" for s in SUITS for r in RANK_ORDER]
+        if deck_mode == DECK_ALL or (deck_mode is None and with_joker):
+            d = d + list(JOKER_CARDS)
     rng.shuffle(d)
     return d
 
 
+def _sync_legacy_joker(settings, raw=None):
+    """v2.3.0 — 옛 'joker' 토글과 새 deckMode 를 한 방향으로 맞춘다.
+    · deckMode 가 있으면 그 값이 기준 (joker = deckMode=='all')
+    · 옛 요청({"joker": True})만 있으면 deckMode='all' 로 승격"""
+    raw = raw if isinstance(raw, dict) else {}
+    if "deckMode" in raw:
+        settings["joker"] = (settings.get("deckMode") == DECK_ALL)
+    elif raw.get("joker") is True:
+        settings["deckMode"] = DECK_ALL
+        settings["joker"] = True
+    else:
+        settings["joker"] = (settings.get("deckMode") == DECK_ALL)
+    return settings
+
+
 def new_game(players, rng, settings=None):
     st = new_state("indian_poker", players)
-    st["settings"] = norm_settings(SETTINGS, settings)
+    st["settings"] = _sync_legacy_joker(norm_settings(SETTINGS, settings), settings)
     n = len(players)
     start = int(_cfg(st).get("startChips", 200))
     st["chips"] = [start] * n
@@ -245,7 +343,7 @@ def _start_hand(st, now, secs, rng):
     if len(active) <= 1:
         _finish_match(st, now)
         return
-    deck = _make_deck(rng, _joker_on(st))
+    deck = _make_deck(rng, with_joker=_joker_on(st), deck_mode=_deck_mode(st), ace_mode=_ace_mode(st))
     st["cards"] = [None] * n
     st["bets"] = [0] * n
     st["folded"] = [False] * n
@@ -375,10 +473,11 @@ def _showdown(st, now, rng):
         return
     # 사이드 팟: 올인으로 건 칩이 서로 다르면 단계별로 팟을 나눠 자격 있는 사람끼리만 경쟁한다.
     levels = sorted(set(contrib[i] for i in participants if contrib[i] > 0))
+    am = _ace_mode(st)
     if not levels:
         # 아무도 칩을 안 건 특수한 경우(앤티 0 등) → 판돈 0, 최고 카드 승자만 기록
-        best = max(_rank(st["cards"][i]) for i in participants)
-        w = [i for i in participants if _rank(st["cards"][i]) == best]
+        best = max(_rank(st["cards"][i], am) for i in participants)
+        w = [i for i in participants if _rank(st["cards"][i], am) == best]
         _finalize_hand(st, {}, w, 0, contrib, now, "쇼다운 최고 카드")
         return
     dealer = int(st.get("dealer", 0))
@@ -399,8 +498,8 @@ def _showdown(st, now, rng):
     shares = {}
     winners_seq = []
     for amt, elig in pots:
-        best = max(_rank(st["cards"][i]) for i in elig)
-        w = [i for i in elig if _rank(st["cards"][i]) == best]
+        best = max(_rank(st["cards"][i], am) for i in elig)
+        w = [i for i in elig if _rank(st["cards"][i], am) == best]
         for wi, sh in _split_pot(amt, w, dealer, n).items():
             shares[wi] = shares.get(wi, 0) + sh
             if wi not in winners_seq:
@@ -597,8 +696,9 @@ def _ai_reopen_odds(st, seat, rng):
     n = len(st["players"])
     opp_cards = [st["cards"][i] for i in range(n)
                  if i != seat and not st["out"][i] and not st["folded"][i] and st["cards"][i]]
-    max_opp = max((_rank(c) for c in opp_cards), default=0)
-    top = JOKER_RANK if _joker_on(st) else MAX_RANK
+    _am = _ace_mode(st)
+    max_opp = max((_rank(c, _am) for c in opp_cards), default=0)
+    top = _top_rank(st)
     strength = max(0.0, (top - max_opp) / float(top - 1)) if max_opp > 0 else 0.9
     skill = bot_skill(st)
     noise = (1.0 - skill) * 0.22
@@ -779,9 +879,10 @@ def bot_move(st, seat, now, secs, rng):
     """상대들의 보이는 카드로 내 카드의 승률을 추정해 베팅한다 (내 카드는 모름)."""
     n = len(st["players"])
     opp_cards = [st["cards"][i] for i in range(n) if i != seat and not st["out"][i] and not st["folded"][i] and st["cards"][i]]
-    max_opp = max((_rank(c) for c in opp_cards), default=0)
+    _am = _ace_mode(st)
+    max_opp = max((_rank(c, _am) for c in opp_cards), default=0)
     # 내 카드는 아직 공개 전 — 남은 카드 중 상대 최고 카드보다 높을 확률로 강도를 추정
-    top = JOKER_RANK if _joker_on(st) else MAX_RANK
+    top = _top_rank(st)
     strength = max(0.0, (top - max_opp) / float(top - 1)) if max_opp > 0 else 0.9
     skill = bot_skill(st)
     noise = (1 - skill) * 0.55
@@ -916,6 +1017,12 @@ def view(st, seat):
     v["resultSecs"] = _result_secs(st)
     v["canNext"] = bool(st["hand_over"] and st["phase"] == "playing")
     v["joker"] = _joker_on(st)
+    # v2.3.0 — 간편 설정 3종을 뷰에 노출 (카드 표기 '1'/'A' · 골드/칩 표기 · 덱 크기)
+    v["deckMode"] = _deck_mode(st)
+    v["aceMode"] = _ace_mode(st)
+    v["betCurrency"] = _bet_currency(st)
+    v["deckSize"] = _deck_size(_deck_mode(st))
+    v["chipValue"] = ante
     v["pending"] = bool(st.get("pending"))
     v["endDue"] = st.get("end_due", 0.0)
     rc = st.get("reveal_cd")

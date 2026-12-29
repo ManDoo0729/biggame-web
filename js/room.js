@@ -585,7 +585,11 @@
     if (!schema.length) {
       gsWrap.appendChild(el('p', 'empty-note', T.room.rulesNone));
     }
-    schema.forEach(function (item) {
+    /* v2.3.0 — 간편 설정: schema 에 group('core' | 'more')이 있으면
+       핵심 설정(group: core)을 먼저 보여 주고 나머지는 접이식 '더보기 · 고급 설정'에 묻는다.
+       group 이 없는 게임은 예전처럼 그대로 나열한다. */
+    var hasGroups = schema.some(function (it) { return !!it.group; });
+    function renderSettingBlock(item) {
       var box = el('div', 'setting-block');
       var head = el('div', 'setting-head');
       head.appendChild(el('span', 'setting-label', item.label || item.id));
@@ -615,8 +619,37 @@
         row.appendChild(c);
       });
       box.appendChild(row);
-      gsWrap.appendChild(box);
-    });
+      return box;
+    }
+    if (!hasGroups) {
+      schema.forEach(function (item) { gsWrap.appendChild(renderSettingBlock(item)); });
+    } else {
+      var coreItems = schema.filter(function (it) { return it.group === 'core'; });
+      var hasDeck = schema.some(function (it) { return it.id === 'deckMode'; });
+      /* 옛 'joker' 토글은 deckMode('모든 카드')와 같은 뜻이라 deckMode 가 있으면 숨긴다 */
+      var moreItems = schema.filter(function (it) {
+        if (it.group === 'core') return false;
+        if (hasDeck && it.id === 'joker') return false;
+        return true;
+      });
+      coreItems.forEach(function (item) { gsWrap.appendChild(renderSettingBlock(item)); });
+      if (moreItems.length) {
+        var det = el('details', 'setting-more');
+        if (NB._settingMoreOpen && NB._settingMoreOpen[meta.id]) det.setAttribute('open', 'open');
+        var sum = el('summary', 'setting-more-head');
+        sum.appendChild(el('span', 'setting-more-title', '더보기 · 고급 설정'));
+        sum.appendChild(el('span', 'setting-more-count', moreItems.length + '개'));
+        det.appendChild(sum);
+        var moreBody = el('div', 'setting-more-body');
+        moreItems.forEach(function (item) { moreBody.appendChild(renderSettingBlock(item)); });
+        det.appendChild(moreBody);
+        det.addEventListener('toggle', function () {
+          NB._settingMoreOpen = NB._settingMoreOpen || {};
+          NB._settingMoreOpen[meta.id] = !!(det.open || (det.getAttribute && det.getAttribute('open') !== null));
+        });
+        gsWrap.appendChild(det);
+      }
+    }
     $('settings-note').textContent = isHost ? T.room.settingsInstant : T.room.settingsHostOnly;
 
     /* ---- 룰 보기 ---- */

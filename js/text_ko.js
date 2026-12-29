@@ -9,7 +9,7 @@
   'use strict';
   var NB = (window.NB = window.NB || {});
 
-  NB.APP_VERSION = '2.2.0';
+  NB.APP_VERSION = '2.3.0';
 
   var NB_TEXT = {
     common: {
@@ -390,7 +390,26 @@
       potWord: '총 칩 ',
       mineWord: '내 ',
       oppWord: '상대 ',
-      bestWord: '최고 '
+      bestWord: '최고 ',
+      /* v2.3.0 — 간편 설정 & 실물 칩 던지기 모드 */
+      chipDie: '다이',
+      chipMineWord: '내 칩 ',
+      chipOppWord: '상대 칩 ',
+      chipBestWord: '최고 칩 ',
+      btnChipAdd: '칩 더 던지기',
+      trayAria: '내 칩 스택 — 끌어서 팟에 던지기',
+      trayHint: '끌어서 팟에 던지기',
+      trayWait: '내 차례에',
+      handLbl: '던질 칩',
+      handMinusAria: '칩 1개 빼기',
+      handPlusAria: '칩 1개 더하기',
+      throwPrefix: '칩 ',
+      throwSuffix: '개 던지기',
+      throwAria: '고른 칩 수만큼 팟에 던지기',
+      chipShort: '칩이 부족해요',
+      chipCantThrow: '지금은 추가 베팅할 수 없어요',
+      raiseMinPrefix: '최소 ',
+      raiseMinSuffix: '부터 걸 수 있어요'
     },
     onecard: {
       draw: '뽑기',
@@ -549,6 +568,18 @@
 
   /* ---------------- 업데이트 공지 게시판 (패치노트) ---------------- */
   var CHANGELOG = [
+    {
+      version: "2.3.0", date: "2026.12.29", title: "《빅게임》 v2.3.0 칩 던지기 · 고급 일러스트",
+      items: [
+        "🃏 인디언 포커 간편 설정 3종 정리",
+        "🎴 숫자만·숫자+영어·조커 모든 카드",
+        "🔢 A 크기 설정 — 낮음(1) · 높음(A)",
+        "🪙 실물 칩 모드 — 끌어서 팟에 던지기",
+        "🖼 틀린그림찾기 고급 일러스트 6편",
+        "🎯 다른 곳 5곳 체크 링 · 흔들림 피드백",
+        "🎮 이제 18가지 게임 모두 그대로!",
+      ],
+    },
     {
       version: "2.2.0", date: "2026.12.29", title: "《빅게임》 v2.2.0 아발로네 · 로스트 시티",
       items: [

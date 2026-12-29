@@ -115,6 +115,15 @@
         tone(230, 0.09, 'sine', 0.045, 0.09, 140);
       },
       cardSlide: function () { noise(0.07, 0.055, 0, 2100); tone(380, 0.08, 'triangle', 0.04, 0, 560); },
+      /* v2.3.0 — 인디언 포커 실물 칩: 집어 들기 · 휙 던지기 · 팟에 짤그랑 안착 */
+      chipLift: function () { noise(0.03, 0.05, 0, 2800); tone(980, 0.045, 'triangle', 0.04, 0, 720); },
+      chipToss: function () { noise(0.07, 0.06, 0, 1800); tone(620, 0.09, 'triangle', 0.045, 0, 320); },
+      chipClink: function () {
+        var fs = [2380, 3120, 1830, 2740];
+        for (var i = 0; i < fs.length; i++) tone(fs[i], 0.09, 'sine', 0.055 - i * 0.008, i * 0.022, fs[i] * 0.82);
+        noise(0.05, 0.08, 0.01, 3200);
+        tone(430, 0.06, 'triangle', 0.045, 0, 260);
+      },
     };
     return {
       play: function (name) { try { if (bank[name] && !muted()) bank[name](); } catch (e) {} },

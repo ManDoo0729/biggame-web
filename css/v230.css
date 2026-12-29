@@ -1,0 +1,258 @@
+/* 미니멀 테이블 — 빅게임 v2.3.0 (css/v230.css)
+   담당:
+     1) 대기방 간편 설정 — 접이식 '더보기 · 고급 설정' (details.setting-more)
+     2) 인디언 포커 — 간편 설정 3종 표기 · 실물 카지노 칩 스택/드래그 던지기/안착 연출
+     3) 틀린그림찾기 — 고급 일러스트 A/B · 금색/초록 체크 링 · 흔들림 피드백 */
+
+/* ============================================================
+   1) 대기방 — 접이식 '더보기 · 고급 설정'
+   ============================================================ */
+.setting-more {
+  margin-top: 10px; border-radius: 13px; overflow: hidden;
+  border: 1.5px solid #ECD9BB; background: #FFFBF2;
+}
+.setting-more-head {
+  list-style: none; display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  min-height: 46px; padding: 0 12px; cursor: pointer;
+  font-family: var(--font-head); font-weight: 800; font-size: 12.5px; color: #6B4420;
+  -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none;
+}
+.setting-more-head::-webkit-details-marker { display: none; }
+.setting-more-head::after {
+  content: '▾'; font-size: 13px; color: #A57A4A; transition: transform .2s ease; flex: none;
+}
+.setting-more[open] .setting-more-head::after { transform: rotate(180deg); }
+.setting-more-title { flex: 1 1 auto; }
+.setting-more-count {
+  flex: none; font-family: var(--font-num); font-weight: 700; font-size: 10.5px; color: #8A6A48;
+  background: #FFF1D6; border: 1px solid #E2BF92; border-radius: 999px; padding: 1px 7px;
+}
+.setting-more-body { padding: 0 8px 8px; }
+.setting-more-body .setting-block { margin-top: 4px; }
+html[data-mood="night"] .setting-more { background: #35324C; border-color: #56516F; }
+html[data-mood="night"] .setting-more-head { color: #F0E2CC; }
+html[data-mood="night"] .setting-more-head::after { color: #B7AB9C; }
+html[data-mood="night"] .setting-more-count { background: #4A4568; border-color: #6A5C86; color: #D8CCF5; }
+html[data-theme="kitty"] .setting-more { border-color: #F2C9CD; background: #FFF8F8; }
+html[data-theme="kitty"] .setting-more-head { color: #5A3634; }
+html[data-theme="kitty"] .setting-more-count { background: #FFE9EC; border-color: #F2C9CD; color: #9A4A52; }
+html[data-theme="kitty"][data-mood="night"] .setting-more { background: #3E2A33; border-color: #6B4752; }
+html[data-theme="kitty"][data-mood="night"] .setting-more-head { color: #FFE8EA; }
+
+/* ============================================================
+   2) 인디언 포커 v2.3.0 — 실물 칩 모드 (betCurrency: 'chip')
+   ============================================================ */
+/* 이름표의 동전 아이콘 → 작은 카지노 칩 아이콘 */
+.ip-fp .ip-coin { position: relative; }
+.ip-fp .ip-coin.ip-coin-chip {
+  background: repeating-conic-gradient(#FFFFFF 0 16deg, #C9423E 16deg 45deg);
+  border: 1.5px solid #FFF7F4; box-shadow: 0 1px 2px rgba(80,30,20,.35);
+}
+.ip-fp .ip-coin.ip-coin-chip::after {
+  content: ''; position: absolute; inset: 2.5px; border-radius: 50%;
+  background: radial-gradient(circle at 36% 30%, #FF9B8C, #C9423E 72%);
+  border: 1px solid rgba(255,255,255,.85);
+}
+
+/* 알약 바: '내 칩 1개 | 총 칩 3개 | 상대 칩 1개' 도 한 줄에 들어오게 살짝 조인다 */
+.ip-fp.ip-cchipcur .ip-bb { padding: 6px 11px; font-size: 12px; gap: 3px; }
+.ip-fp.ip-cchipcur .ip-bb b { font-size: 16px; }
+.ip-fp.ip-cchipcur.is-2p .ip-bb { padding: 7px 13px; font-size: 13px; }
+.ip-fp.ip-cchipcur.is-2p .ip-bb b { font-size: 18px; }
+@media (max-width: 380px) {
+  .ip-fp.ip-cchipcur .ip-bb { padding: 5px 8px; font-size: 11px; }
+  .ip-fp.ip-cchipcur .ip-bb b { font-size: 14.5px; }
+}
+
+/* 3D 원통 카지노 칩 (에지 스트라이프 + 내부 링 + 입체 그림자) */
+.ip-cchip3d {
+  position: relative; display: inline-grid; place-items: center;
+  width: 40px; height: 40px; border-radius: 50%; flex: none;
+  background: radial-gradient(circle at 34% 28%, #FF9C8C 0%, #E2534E 46%, #B33232 78%, #8E2225 100%);
+  border: 2.5px solid #FFF6F0;
+  box-shadow: 0 2px 0 rgba(80,30,20,.35), 0 3px 5px rgba(60,20,10,.24),
+    inset 0 -3px 5px rgba(60,0,0,.30), inset 0 2px 2px rgba(255,255,255,.55);
+}
+.ip-cchip3d::before {
+  content: ''; position: absolute; inset: 3px; border-radius: 50%;
+  background: repeating-conic-gradient(#FFFFFF 0 15deg, rgba(255,255,255,0) 15deg 45deg);
+  -webkit-mask: radial-gradient(circle, transparent 0 66%, #000 67%);
+  mask: radial-gradient(circle, transparent 0 66%, #000 67%);
+  opacity: .9; pointer-events: none;
+}
+.ip-cchip3d::after {
+  content: ''; position: absolute; inset: 9px; border-radius: 50%;
+  border: 2px dashed rgba(255,255,255,.82);
+  background: radial-gradient(circle at 40% 32%, rgba(255,255,255,.26), rgba(255,255,255,0) 60%);
+  box-shadow: inset 0 0 0 2px rgba(70,10,10,.14);
+  pointer-events: none;
+}
+.ip-cchip3d.alt {
+  background: radial-gradient(circle at 34% 28%, #7FB3FF 0%, #3B6FD1 46%, #254C9E 78%, #1B3878 100%);
+}
+.ip-cchip3d .ip-cchip-val {
+  position: relative; z-index: 2; font-family: var(--font-num); font-weight: 800;
+  font-size: 13px; line-height: 1; color: #FFFDF8; text-shadow: 0 1px 2px rgba(50,10,10,.65);
+}
+
+/* 오른쪽 내 칩 트레이(스택) */
+.ip-fp .ip-ctray {
+  position: absolute; right: 4px; bottom: 30px; z-index: 7;
+  display: flex; flex-direction: column; align-items: center; gap: 3px;
+  width: 58px; padding: 6px 3px 6px; border-radius: 16px;
+  background: linear-gradient(180deg, rgba(255,249,236,.94), rgba(246,232,208,.94));
+  border: 2px solid var(--ip-plate-bd);
+  box-shadow: 0 3px 0 rgba(140,105,60,.18), 0 6px 12px rgba(110,80,40,.16);
+  touch-action: none; user-select: none; -webkit-user-select: none;
+  transition: transform .15s ease, box-shadow .15s ease;
+}
+html[data-mood="night"] .ip-fp .ip-ctray {
+  background: linear-gradient(180deg, rgba(58,54,84,.95), rgba(45,42,66,.95));
+}
+.ip-fp .ip-ctray.dim { opacity: .8; }
+.ip-fp .ip-ctray.active { cursor: grab; }
+.ip-fp .ip-ctray.active:active, .ip-fp .ip-ctray.grabbing {
+  transform: scale(.96); box-shadow: 0 1px 0 rgba(140,105,60,.18);
+}
+.ip-fp .ip-tray-badge {
+  display: flex; align-items: baseline; gap: 2px; white-space: nowrap;
+  font-family: var(--font-head); font-weight: 800; font-size: 9.5px; color: var(--ip-sub);
+}
+.ip-fp .ip-tray-badge b { font-family: var(--font-num); font-size: 13px; color: var(--ip-ink); }
+.ip-fp .ip-tray-stack { display: flex; flex-direction: column-reverse; align-items: center; }
+.ip-fp .ip-tray-stack .ip-cchip3d { width: 36px; height: 36px; }
+.ip-fp .ip-tray-stack .ip-cchip3d .ip-cchip-val { font-size: 12px; }
+.ip-fp .ip-tray-stack .ip-cchip3d + .ip-cchip3d { margin-bottom: -25px; }
+.ip-fp .ip-tray-stack .ip-cchip3d:last-child { margin-bottom: 0; }
+.ip-fp .ip-tray-hint {
+  font-size: 8.5px; font-weight: 800; color: var(--ip-sub); text-align: center;
+  line-height: 1.15; word-break: keep-all;
+}
+
+/* 끌고 있는 칩(손가락을 따라옴) */
+.ip-drag-hand { position: fixed; z-index: 9999; pointer-events: none; width: 0; height: 0; left: 0; top: 0; }
+.ip-drag-hand .ip-drag-chip { position: absolute; left: -20px; top: -32px; width: 40px; height: 40px; }
+.ip-drag-hand .ip-drag-chip:nth-child(2) { left: -13px; top: -23px; }
+.ip-drag-hand .ip-drag-chip:nth-child(3) { left: -6px; top: -14px; }
+.ip-drag-hand .ip-drag-chip:nth-child(4) { left: 1px; top: -5px; }
+.ip-drag-hand .ip-drag-chip:nth-child(5) { left: 8px; top: 4px; }
+.ip-drag-hand.ready .ip-drag-chips, .ip-drag-hand.ready .ip-drag-chip {
+  filter: drop-shadow(0 0 9px rgba(255,196,90,.95));
+}
+.ip-drag-hand.ready .ip-drag-chip:last-child { transform: scale(1.06); }
+
+/* 던져서 팟으로 날아가는 칩 오버레이 */
+.ip-toss-layer { position: fixed; inset: 0; z-index: 9998; pointer-events: none; overflow: hidden; }
+.ip-toss-layer .ip-toss-chip { position: fixed; width: 40px; height: 40px; will-change: transform; }
+
+/* 팟 알약 바 미세 바운스 */
+@keyframes ipPotBounce {
+  0% { transform: translateY(0) scale(1); }
+  30% { transform: translateY(-4px) scale(1.06); }
+  60% { transform: translateY(1px) scale(.985); }
+  100% { transform: translateY(0) scale(1); }
+}
+.ip-fp .ip-betbar.ip-pot-bounce { animation: ipPotBounce .46s cubic-bezier(.25,.8,.35,1) both; }
+
+/* 상대·AI 가 던지는 칩 (기존 .ip-fly 경로를 그대로 타되 칩 모양만 카지노 칩) */
+.ip-fp .ip-fly-chip.ip-fly-cchip {
+  width: 26px; height: 26px; border-radius: 50%; left: -13px; top: -13px;
+  border: 2px solid #FFF6F0; box-shadow: 0 2px 4px rgba(60,20,10,.35);
+  background: radial-gradient(circle at 35% 30%, #FF9C8C, #D8463F 70%);
+}
+.ip-fp .ip-fly-chip.ip-fly-cchip.alt2 { background: radial-gradient(circle at 35% 30%, #7FB3FF, #3568C9 70%); }
+
+/* 칩 모드 하단 컨트롤: [다이 | 체크/콜 칩N개 | 올인] + [−1 | 던질 칩 N개 | +칩 | 칩 N개 던지기] */
+.ip-ctrl.ip-ctrl-chip { gap: 6px; }
+.ip-handrow { display: flex; align-items: center; gap: 6px; width: 100%; }
+.ip-handrow .ip-hand-btn {
+  flex: 0 0 auto; min-width: 46px; min-height: 42px; padding: 0 10px; border-radius: 14px;
+  font-family: var(--font-head); font-weight: 800; font-size: 13px; color: #5B4635;
+  background: linear-gradient(180deg, #FBE9C8, #EFCF96); border: 2px solid #F6E7CC;
+  box-shadow: 0 2px 0 #C49A63; touch-action: manipulation;
+}
+.ip-handrow .ip-hand-btn:active:not(:disabled) { transform: translateY(1px); box-shadow: 0 1px 0 #C49A63; }
+.ip-handrow .ip-hand-btn:disabled { opacity: .42; }
+/* #controls 는 #board 밖(형제)이라 .ip-fp 변수(--ip-*)가 닿지 않는다 → 칩 손 줄·트레이용 기본값 */
+#screen-game.ip-min .controls { --ip-ink: #5B4635; --ip-sub: #92785C; --ip-plate-bg: #FFF9EC; --ip-plate-bd: #E8D2AE; }
+html[data-mood="sunset"] #screen-game.ip-min .controls { --ip-ink: #4B3626; --ip-sub: #7D6047; --ip-plate-bg: #FCEED8; --ip-plate-bd: #E2BF92; }
+html[data-mood="night"] #screen-game.ip-min .controls { --ip-ink: #F0E9DB; --ip-sub: #B7AB9C; --ip-plate-bg: #35324C; --ip-plate-bd: #56516F; }
+.ip-hand-pill {
+  flex: 1 1 auto; min-width: 0; display: flex; align-items: center; justify-content: center; gap: 5px;
+  min-height: 42px; padding: 0 8px; border-radius: 14px;
+  background: var(--ip-plate-bg); border: 2px solid var(--ip-plate-bd);
+  box-shadow: inset 0 2px 0 rgba(255,255,255,.55); white-space: nowrap;
+}
+.ip-hand-lbl { font-family: var(--font-head); font-weight: 800; font-size: 11px; color: var(--ip-sub); }
+.ip-hand-pill b { font-family: var(--font-num); font-weight: 800; font-size: 17px; color: var(--ip-ink); }
+.ip-handrow .ip-hand-throw {
+  flex: 1.55 1 0; min-width: 0; min-height: 42px; padding: 0 8px; border-radius: 14px;
+  font-family: var(--font-head); font-weight: 800; font-size: 13.5px; white-space: nowrap;
+  color: #3F2A0D; background: linear-gradient(180deg, #FFE29A, #F2BA4E);
+  border: 2px solid #FFF3D6; box-shadow: 0 3px 0 #B98233, 0 4px 8px rgba(110,80,40,.16);
+  text-shadow: none; touch-action: manipulation;
+}
+.ip-handrow .ip-hand-throw:active:not(:disabled) { transform: translateY(2px); box-shadow: 0 1px 0 #B98233; }
+.ip-btns .ip-btn.ip-allin-btn { background: linear-gradient(180deg, #F8DDD6, #ECB8AA); color: #8A3A2E; }
+@media (max-height: 700px) {
+  .ip-fp .ip-ctray { bottom: 20px; }
+  .ip-handrow .ip-hand-btn { min-height: 38px; }
+  .ip-hand-pill { min-height: 38px; }
+  .ip-handrow .ip-hand-throw { min-height: 38px; }
+}
+@media (max-width: 360px) {
+  .ip-fp .ip-ctray { width: 52px; right: 2px; }
+  .ip-fp .ip-tray-stack .ip-cchip3d { width: 32px; height: 32px; }
+  .ip-handrow .ip-hand-btn { min-width: 40px; padding: 0 7px; font-size: 12px; }
+  .ip-hand-lbl { display: none; }
+  .ip-handrow .ip-hand-throw { font-size: 12.5px; }
+}
+
+/* ============================================================
+   3) 틀린그림찾기 v2.3.0 — 고급 일러스트 A/B
+   ============================================================ */
+.sd-themepill {
+  flex: 1 1 auto; min-width: 0; text-align: center;
+  font-family: var(--font-head); font-weight: 800; font-size: 11.5px; color: var(--ink);
+  padding: 3px 9px; border-radius: 999px; background: var(--card); border: 1px solid var(--line);
+  box-shadow: var(--shadow); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.sd2-wrap .sd-head { padding-right: 46px; } /* 우상단 떠 있는 이모티콘 버튼과 'N/5곳 발견' 칩이 겹치지 않게 */
+.sd2-pics .sd-pic { will-change: transform; }
+.sd-img {
+  display: block; width: 100%; height: auto; aspect-ratio: 1000 / 667;
+  object-fit: cover; pointer-events: none; user-select: none; -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+.sd-overlay { position: absolute; inset: 0; pointer-events: none; line-height: 0; }
+.sd-overlay-svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.sd-pic.sd-img-err { min-height: 120px; background: linear-gradient(135deg, #F6EFE2, #EFE2CC); }
+.sd-pic.sd-img-err .sd-img { visibility: hidden; }
+.sd-pic.sd-img-err::after {
+  content: '🖼 그림을 불러오는 중…'; position: absolute; inset: 0; display: grid; place-items: center;
+  font-family: var(--font-head); font-weight: 700; font-size: 12px; color: var(--muted);
+}
+.sd-mark { transform-box: fill-box; transform-origin: center; animation: sdRing 0.5s cubic-bezier(.2,.85,.25,1.08) both; }
+.sd-mark .sd-badge { transform-box: fill-box; transform-origin: center; animation: sdBadgePop 0.55s cubic-bezier(.2,.9,.3,1.25) both; }
+.sd-mark .sd-glow { transform-box: fill-box; transform-origin: center; animation: sdGlowPulse 1.9s ease-in-out infinite; }
+@keyframes sdBadgePop { 0% { transform: scale(0); } 60% { transform: scale(1.22); } 100% { transform: scale(1); } }
+@keyframes sdGlowPulse { 0%, 100% { opacity: .38; } 50% { opacity: .78; } }
+.sd-hint .sd-hint-glow { transform-box: fill-box; transform-origin: center; animation: sdHint 1s ease-in-out infinite; }
+.sd-pics.cooling .sd-pic, .sd-pics.ended .sd-pic { cursor: default; }
+.sd-pic.shake { animation: sdShake 0.4s cubic-bezier(.36,.07,.19,.97) both; }
+@keyframes sdShake {
+  0%, 100% { transform: translateX(0); }
+  15% { transform: translateX(-5px) rotate(-0.4deg); }
+  35% { transform: translateX(4px) rotate(0.35deg); }
+  55% { transform: translateX(-3px); }
+  75% { transform: translateX(2px); }
+}
+.sd-pic::after {
+  /* 찾은 곳이 생기면 사진 위에 얇은 골드 하이라이트가 살짝 도는 느낌 */
+  content: ''; position: absolute; inset: 0; pointer-events: none; border-radius: inherit;
+  box-shadow: inset 0 0 0 1px rgba(255,255,255,.25);
+}
+.sd-wrap.sd2-wrap { gap: 6px; }
+@media (max-height: 740px) {
+  .sd-themepill { font-size: 10px; padding: 2px 6px; }
+}
