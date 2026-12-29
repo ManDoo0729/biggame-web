@@ -413,3 +413,66 @@
   .mt-stage-art { width: 84px; height: 84px; }
   .mt-sdot { width: 12px; height: 12px; }
 }
+
+/* ============================================================
+   v2.5.0 — 머핀 타임 초간단 UI (카드 한 줄 요약 · 큰 액션 버튼 · 흐림/강조)
+   ============================================================ */
+/* 카드 표면: 초간단 한 줄 요약을 더 또렷하게 */
+.mt-card .mt-c-desc {
+  font-size: 8.5px; line-height: 9.8px; max-height: 19.6px; font-weight: 800; color: #1f2937; letter-spacing: -.2px;
+}
+.mt-card.mt-big .mt-c-desc { font-size: 10px; line-height: 11.5px; height: 28px; max-height: 28px; }
+.mt-card.mt-big .mt-c-art { flex: 1 1 0; min-height: 0; }
+.mt-card.mt-big .mt-c-art svg { width: 48px; height: 48px; }
+.mt-card .mt-c-name { font-size: 9.5px; }
+
+/* 지금 쓸 수 있는 카드 = 노란 테두리 강조 · 못 쓰는 카드 = 살짝 흐리게 */
+.mt-hcard.mt-playable { box-shadow: 0 0 0 3px #FFE14D, 0 0 0 4.5px #111, 0 4px 10px rgba(0, 0, 0, .3); border-radius: 12px; }
+.mt-hcard.mt-dim .mt-card { opacity: .55; }
+.mt-hcard.sel { transform: translateY(-12px) scale(1.07); z-index: 6; }
+.mt-hcard.sel.mt-dim .mt-card { opacity: .92; }
+
+/* 큰 액션 버튼 (🃏 뽑기) */
+.mt-actbig {
+  flex: 0 0 auto; display: inline-flex; align-items: center; justify-content: center;
+  height: 48px; padding: 0 13px; border-radius: 13px; border: 3px solid #111;
+  background: linear-gradient(180deg, #FFE66B, #FFC107); color: #111;
+  font-family: var(--font-head); font-weight: 900; font-size: 14px; line-height: 1; white-space: nowrap;
+  box-shadow: 0 4px 0 #111; touch-action: manipulation; -webkit-tap-highlight-color: transparent;
+}
+.mt-actbig:active { transform: translateY(3px); box-shadow: 0 1px 0 #111; }
+.mt-msg { font-size: 12px; font-weight: 900; }
+
+/* 함정 슬롯 역할 배지 · 카운터 찬스 큰 버튼 */
+.mt-tslot .mt-tslot-tag, .mt-tslot.filled .mt-tslot-tag {
+  font-size: 8.5px; font-weight: 900; background: #e23b2e; color: #fff; border-radius: 999px; padding: 0 6px; border: 1.5px solid #111;
+}
+.mt-cbtn { min-height: 40px; }
+.mt-passbtn { min-height: 40px; padding: 0 12px; font-size: 12px; }
+
+/* 선택 카드 시트: 초간단 요약 크게 + [자세히 ?] 접기 */
+.mt-sheet-short { font-family: var(--font-head); font-weight: 900; font-size: 14px; line-height: 1.2; color: #111; }
+.mt-sheet-detailbtn {
+  align-self: flex-start; padding: 3px 9px; border-radius: 999px; border: 2px solid #111; background: #fff;
+  font-weight: 900; font-size: 10.5px; box-shadow: 0 2px 0 #111; touch-action: manipulation; -webkit-tap-highlight-color: transparent;
+}
+.mt-sheet-detailbtn.on { background: #FFE14D; }
+.mt-detail { gap: 4px; }
+.mt-detail-short { margin: 0; font-family: var(--font-head); font-weight: 900; font-size: 15px; }
+.mt-detail-full { margin: 0; font-size: 12.5px; line-height: 1.5; color: #333; }
+
+/* 손패 가독성: 카드 수에 맞춰 폭을 줄여 겹침 없이 한눈에 (8장 이상은 mt-many 겹침 유지) */
+.mt-hand { gap: 3px; justify-content: center; }
+.mt-hand:not(.mt-many) .mt-hcard {
+  flex: 0 0 var(--mt-cw, 80px); width: var(--mt-cw, 80px); height: calc(var(--mt-cw, 80px) * 1.5); margin-left: 0;
+}
+.mt-hand:not(.mt-many) .mt-hcard + .mt-hcard { margin-left: 0; }
+.mt-hand:not(.mt-many) .mt-card { width: 100%; height: 100%; }
+.mt-hand:not(.mt-many) .mt-card .mt-c-top { height: 18px; font-size: 8.5px; }
+.mt-hand:not(.mt-many) .mt-card .mt-c-art svg { width: calc(var(--mt-cw, 80px) * .48); height: calc(var(--mt-cw, 80px) * .48); }
+.mt-hand.mt-tight .mt-card .mt-c-name { font-size: 8.5px; padding: 0 2px; }
+.mt-hand.mt-tight .mt-card .mt-c-desc { font-size: 8px; line-height: 9.2px; max-height: 18.4px; padding: 1px 2px 2px; }
+
+/* 가운데 무대: 무대 아트를 살짝 줄여 손패·함정 슬롯 숨통 */
+.mt-stage { gap: 4px; padding: 2px 6px; }
+.mt-stage-art { width: 94px; height: 94px; }

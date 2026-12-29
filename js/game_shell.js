@@ -581,7 +581,7 @@
     var la = st.lastAction || null;
     return [
       res.code, NB.mySeat, st.round, st.phase, st.turn, st.top, st.suit, st.drawCount, st.lastAttack,
-      st.deckCount, st.myOne ? 1 : 0, (st.hand || []).join(','), ps.join(';'),
+      st.deckCount, st.myOne ? 1 : 0, (st.hand || []).join(','), (st.new || []).join(','), st.bustLimit, ps.join(';'),
       la ? (la.type + ':' + (la.card || '') + ':' + ((la.cards || []).join(',')) + ':' + la.seat) : ''
     ].join('|');
   }

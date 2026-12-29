@@ -9,7 +9,7 @@
   'use strict';
   var NB = (window.NB = window.NB || {});
 
-  NB.APP_VERSION = '2.4.0';
+  NB.APP_VERSION = '2.5.0';
 
   var NB_TEXT = {
     common: {
@@ -434,7 +434,21 @@
       onecardDone: '원카드 선언 완료! 방어 성공',
       penalty2: '원카드 누락 — 벌칙 +2장!',
       declareAria: '원카드! 선언',
-      catchAria: '원카드! 잡기'
+      catchAria: '원카드! 잡기',
+      /* v2.5.0 — 원카드 7대 업그레이드 */
+      sort: '정돈',
+      sortAria: '카드 정돈 — 문양별 A부터 K 순서로 정렬',
+      sortDone: '카드 정돈!',
+      newTag: 'NEW',
+      skillJ: '다음턴 제외',
+      skillK: '한 번 더!',
+      skillQ: '방향 전환',
+      skillQ2: '방향만 반전',
+      skill7: '문양 변경',
+      skillJoker: '문양 변경',
+      skillAtk: '공격 +',
+      bustDone: '버스트! 20장 초과 — 탈락',
+      nearBust: '버스트 직전!'
     },
     emote: {
       fabAria: '이모티콘 · 퀵채팅',
@@ -563,36 +577,42 @@
       helpFoot: '함정·행동이 발동하면 5초 안에 카운터로 끼어들 수 있어요!',
       counterChance: '카운터 찬스!',
       noCounterCard: '지금 막을 수 있는 카운터가 없어요',
-      pass: '패스',
-      passedWait: '패스했어요 — 다른 사람의 응답을 기다리는 중…',
-      resolving: '효과를 처리하는 중…',
+      pass: '넘기기',
+      passedWait: '넘기기 완료 — 기다리는 중…',
+      resolving: '처리 중…',
       drawAria: '뽑기 더미에서 1장 뽑기',
       drawPile: '뽑기',
       discardPile: '버림',
       noStack: '효과 카드가 여기에 표시돼요',
       trapEmpty: '함정 빈칸',
-      msgMini: '⚡ 미니게임 진행 중! 아래에서 참여하세요',
-      msgWindow: '⚡ 카운터 찬스! 응답을 기다리는 중',
-      msgDeclared: '🧁 선언됨! 다음 내 차례까지 정확히 10장을 지켜라!',
-      msgCanDeclare: '10장 완성! 노란 [머핀 타임!] 버튼을 눌러 선언!',
-      msgInstall: '빨강 함정 설치(선택) 후 뽑기 또는 행동 카드 사용!',
-      msgMain: '뽑기 더미를 탭하거나 파랑 행동 카드를 사용하세요',
-      msgWait: ' 님 차례… 기다리는 중',
+      msgMini: '⚡ 미니게임! 아래에서 선택',
+      msgWindow: '⚡ 카운터 찬스!',
+      msgDeclared: '🧁 10장 유지 중!',
+      msgCanDeclare: '10장! 머핀 타임! 누르기',
+      msgInstall: '함정 놓기 또는 뽑기',
+      msgMain: '뽑거나 행동 카드 내기',
+      msgWait: ' 차례…',
       declareAria: '머핀 타임! 선언',
       declareNow: '지금 선언!',
       myHand: '내 손패',
       installHint: '함정은 손패 계산 제외',
       replaceHint: '함정이 3장 꽉 찼어요 — 바꿔 버릴 함정을 고르세요',
-      installBtn: '내 앞에 설치',
+      installBtn: '함정 놓기',
       trapOnlyTurn: '내 차례에만 함정을 설치할 수 있어요',
       trapAlready: '이번 차례에는 이미 함정을 설치했어요',
       trapWait: '카운터·미니게임이 끝난 뒤 설치할 수 있어요',
       pickTarget: '대상 고르기',
+      detail: '자세히 ?',
+      actDraw: '🃏 뽑기',
+      longPressHint: '카드를 길게 눌러도 자세히 볼 수 있어요',
+      trapShort: '함정',
+      actionShort: '행동 · 내기',
+      counterShort: '막기 · 끼어들기',
       whoTarget: '누구에게 쓸까요?',
-      miniGo: '⚡ 미니게임 도전!',
-      useBtn: '사용하기',
+      miniGo: '⚡ 미니게임!',
+      useBtn: '내기',
       actionOnlyTurn: '내 차례에 사용할 수 있어요',
-      counterNow: '지금 끼어들기!',
+      counterNow: '막기!',
       counterHint: '카운터 찬스가 열리면 자기 차례가 아니어도 끼어들 수 있어요!',
       cancel: '닫기',
       miniTitle: '미니게임',
@@ -611,10 +631,10 @@
       watching: '이 미니게임의 참가자가 아니에요 — 구경하는 중…',
       answerIs: '정답: ',
       soonContinue: '잠시 후 계속됩니다…',
-      stageDeclared: '선언됨! 다음 내 차례까지 10장 유지!',
-      stageDeclare: '10장 완성! 머핀 타임!을 외쳐라!',
-      stageNear: '거의 다 왔다! ',
-      stageGo: '10장을 모아 머핀 타임! '
+      stageDeclared: '선언됨! 10장 유지!',
+      stageDeclare: '10장! 머핀 타임! 누르기',
+      stageNear: '거의 다! ',
+      stageGo: '머핀 타임까지 '
     },
     theme: {
       title: '테마',
@@ -638,6 +658,19 @@
 
   /* ---------------- 업데이트 공지 게시판 (패치노트) ---------------- */
   var CHANGELOG = [
+    {
+      version: "2.5.0", date: "2026.12.30", title: "《빅게임》 v2.5.0 원카드 업그레이드 · 머핀 초간단",
+      items: [
+        "🃏 원카드 — 뽑은 카드에 NEW 배지",
+        "💥 원카드 21장 넘으면 즉시 버스트!",
+        "🧹 정돈 버튼 — 문양별 A→K 정렬",
+        "🔍 원카드 중앙 카드·더미 크게 확대",
+        "🎬 카드 모션 부드럽게 · Q·J·K 이름",
+        "🧁 머핀 타임 초간단 — 카드 한 줄 요약",
+        "🔴🟦🟩 함정·행동·카운터 큰 버튼 정리",
+        "⚡ 미니게임·함정 100종 그대로 · 19가지!",
+      ],
+    },
     {
       version: "2.4.0", date: "2026.12.29", title: "《빅게임》 v2.4.0 머핀 타임 신규!",
       items: [

@@ -13,7 +13,7 @@ BASE_TIMER = 25
 MINS = 3
 SETTINGS = [
     {"id": "handSize", "label": "시작 손패", "type": "choice", "options": [{"v": 5, "label": "5장 (빠름)"}, {"v": 7, "label": "7장 (기본)"}, {"v": 9, "label": "9장"}], "default": 7},
-    {"id": "bustLimit", "label": "버스트", "type": "choice", "options": [{"v": 15, "label": "15장 초과 (기본)"}, {"v": 20, "label": "20장 초과"}, {"v": 0, "label": "없음"}], "default": 15},
+    {"id": "bustLimit", "label": "버스트", "type": "choice", "options": [{"v": 20, "label": "20장 초과 (기본)"}, {"v": 15, "label": "15장 초과"}, {"v": 0, "label": "없음"}], "default": 20},
     {"id": "stackSame", "label": "같은 숫자 한 번에 내기", "type": "toggle", "default": True},
 ]
 RULES = [
@@ -26,7 +26,7 @@ RULES = [
     "2인전 Q는 한 번 더 없음! 차례는 상대에게 가요",
     "같은 숫자 카드는 한 번에 내기 — 공격은 합산돼요",
     "1장 남으면 '원카드!' · 놓치면 상대가 잡아 +2장",
-    "손을 먼저 비우면 승리 · 16장 넘으면 버스트!",
+    "손을 먼저 비우면 승리 · 21장 넘으면 버스트!",
 ]
 
 SUITS = ["S", "H", "D", "C"]
@@ -36,7 +36,7 @@ RANK_ORDER = {r: i for i, r in enumerate(RANKS)}
 SUIT_ORDER = {s: i for i, s in enumerate(SUITS)}
 JOKER_B = "JB"  # 흑백 조커 +5
 JOKER_C = "JC"  # 컬러 조커 +7
-BUST_LIMIT = 15
+BUST_LIMIT = 20   # v2.5.0 — 20장 초과(21장 이상) 즉시 버스트 패배
 
 
 def valid_count(n):
@@ -120,8 +120,10 @@ def new_game(players, rng, settings=None):
     st["turn"] = 0
     st["last_attack"] = 0
     st["last_action"] = None
-    for i in range(n):
-        st["players"][i]["hand"] = oc_sort(st["players"][i]["hand"])
+    # v2.5.0 — 뽑은 카드 NEW 배지용: 좌석별 '이번에 새로 받은 카드' 목록
+    st["new"] = [[] for _ in range(n)]
+    st["bust_order"] = []
+    # v2.5.0 — 손패는 받은 순서 그대로(정돈 버튼으로 문양·숫자 순 정렬). 초기 손패도 섞인 순서 유지
     return st
 
 
@@ -145,7 +147,10 @@ def _draw_cards(st, i, k, rng):
                 break
         hand.append(st["deck"].pop())
         got.append(hand[-1])
-    st["players"][i]["hand"] = oc_sort(hand)
+    # v2.5.0 — 받은 순서 유지(정돈 버튼이 문양별 A→K 로 정렬) + 이번에 뽑은 카드 기록
+    if not isinstance(st.get("new"), list) or len(st["new"]) != len(st["players"]):
+        st["new"] = [[] for _ in range(len(st["players"]))]
+    st["new"][i] = list(got)
     if len(hand) != 1:
         st["onecard"][i] = False
         st["warn"][i] = 0.0
@@ -206,6 +211,9 @@ def can_play_many(st, seat, cards):
     for c in cards[1:]:
         if is_joker(c) or card_rank(c) != rank0:
             return False
+        # v2.5.0 — 공격 누적을 받는 중에는 함께 내는 모든 카드가 같은 급 이상 공격이어야 한다
+        if st.get("drawCount", 0) > 0 and not (is_attack(c) and attack_n(c) >= int(st.get("last_attack", 0))):
+            return False
     return True
 
 
@@ -248,12 +256,20 @@ def _check_bust(st, seat, now):
     limit = int((st.get("settings") or {}).get("bustLimit", BUST_LIMIT))
     if limit > 0 and not p["out"] and len(p["hand"]) > limit:
         p["out"] = True
+        st.setdefault("bust_order", []).append(seat)
         fx(st, "bust", seat=seat)
         log(st, f"{p['name']} 카드 {limit}장 초과 — 버스트!")
     alive = [i for i, q in enumerate(st["players"]) if not q["out"]]
     if len(alive) <= 1:
         w = alive[0] if alive else seat
-        finish(st, w, [w] + [i for i in range(len(st["players"])) if i != w], now)
+        bo = st.get("bust_order") or []
+        order = [w] + list(reversed([x for x in bo if x != w])) + [i for i in range(len(st["players"])) if i != w and i not in bo]
+        seen = set()
+        ranking = [x for x in order if not (x in seen or seen.add(x))]
+        st["winners"] = [w]
+        if limit > 0:
+            st["over_label"] = f"버스트! {limit}장 초과 탈락 💥"
+        finish(st, w, ranking, now)
         fx(st, "win", seat=w)
         log(st, f"{st['players'][w]['name']} 최후의 생존자! 승리!")
         return True
@@ -269,6 +285,9 @@ def _play(st, seat, cards, suit_choice, now, secs, rng):
     st["discard"].extend(cards)
     st["onecard"][seat] = False
     st["warn"][seat] = 0.0
+    # v2.5.0 — 내가 카드를 냈으면 이번에 뽑아 NEW 가 붙어 있던 표시는 모두 해제
+    if isinstance(st.get("new"), list) and seat < len(st["new"]):
+        st["new"][seat] = []
 
     total_atk = 0
     if r in ("2", "A"):
@@ -296,6 +315,8 @@ def _play(st, seat, cards, suit_choice, now, secs, rng):
 
     fx(st, "play", seat=seat, card=last, cards=list(cards), count=len(cards),
        drawCount=st["drawCount"], suit=st["suit"], attack=total_atk, joker=r == "JOKER")
+    # v2.5.0 — 바닥 맨 위 카드의 스킬 이름 배지용: 마지막으로 낸 카드 묶음 (뽑기 후에도 유지)
+    st["top_play"] = {"seat": seat, "card": last, "cards": list(cards), "attack": st.get("drawCount", 0), "suit": st.get("suit")}
     alive_n = sum(1 for q in st["players"] if not q["out"])
     act = {
         "seat": seat,
@@ -317,6 +338,7 @@ def _play(st, seat, cards, suit_choice, now, secs, rng):
     label = " + ".join(cards)
     if len(p["hand"]) == 0:
         st["last_action"] = act
+        st["winners"] = [seat]
         finish(st, seat, [seat] + [i for i in range(len(st["players"])) if i != seat], now)
         fx(st, "win", seat=seat)
         if len(cards) > 1:
@@ -450,12 +472,14 @@ def _play_payload(card, hand):
     return _cards_payload([card], hand)
 
 
-def _group_with(hand, card, allow_multi=True):
-    """같은 숫자 카드를 함께 묶어 낸다 (조커는 단독, 이미 합법인 card 가 첫 카드)."""
+def _group_with(hand, card, allow_multi=True, min_atk=0):
+    """같은 숫자 카드를 함께 묶어 낸다 (조커는 단독, 이미 합법인 card 가 첫 카드).
+    min_atk > 0 이면 공격 누적 방어 중 — 그 급 이상 공격만 함께 낸다."""
     r = card_rank(card)
     if r == "JOKER" or not allow_multi:
         return [card]
-    same = [c for c in hand if card_rank(c) == r and not is_joker(c)]
+    same = [c for c in hand if card_rank(c) == r and not is_joker(c)
+            and (min_atk <= 0 or (is_attack(c) and attack_n(c) >= min_atk))]
     if len(same) <= 1:
         return [card]
     others = [c for c in same if c != card]
@@ -480,8 +504,10 @@ def bot_move(st, seat, now, secs, rng):
                 att.sort(key=lambda c: -attack_n(c))
             else:
                 att.sort(key=lambda c: attack_n(c))
-            cards = _group_with(hand, att[0], allow_multi)
-            action(st, seat, _cards_payload(cards, hand), now, secs, rng)
+            cards = _group_with(hand, att[0], allow_multi, need)
+            ok, _ = action(st, seat, _cards_payload(cards, hand), now, secs, rng)
+            if not ok:  # v2.5.0 — 만에 하나 거부되면 무한 대기 없이 뽑기로 넘어간다
+                action(st, seat, {"type": "draw"}, now, secs, rng)
             return
         action(st, seat, {"type": "draw"}, now, secs, rng)
         return
@@ -514,7 +540,10 @@ def bot_move(st, seat, now, secs, rng):
         # 쉬움 난이도 실수: 가끔 카드를 뽑고 넘김
         action(st, seat, {"type": "draw"}, now, secs, rng)
         return
-    action(st, seat, _cards_payload(cards, hand), now, secs, rng)
+    ok, err2 = action(st, seat, _cards_payload(cards, hand), now, secs, rng)
+    if not ok:  # v2.5.0 — 규칙상 거부된 선택이면 뽑기로 넘어가 턴이 멈추지 않게
+        action(st, seat, {"type": "draw"}, now, secs, rng)
+        return
     if len(p["hand"]) == 1 and not st["onecard"][seat]:
         st["onecard"][seat] = True
         st["warn"][seat] = 0.0
@@ -599,6 +628,8 @@ def view(st, seat):
     v["lastAction"] = st.get("last_action")
     v["dir"] = st.get("dir", 1)
     v["deckCount"] = len(st["deck"])
+    v["topPlay"] = st.get("top_play")
+    v["bustLimit"] = int((st.get("settings") or {}).get("bustLimit", BUST_LIMIT))
     v["yourSeat"] = seat
     # v2.0.0 — 게임 종료(phase == 'over') 시 모든 플레이어의 남은 손패를 공개한다
     over = st.get("phase") == "over"
@@ -620,7 +651,10 @@ def view(st, seat):
     if seat is not None and 0 <= seat < len(st["players"]):
         v["hand"] = list(st["players"][seat]["hand"])
         v["myOne"] = bool(st["onecard"][seat])
+        nc = st.get("new") or []
+        v["new"] = list(nc[seat]) if seat < len(nc) else []
     else:
         v["hand"] = []
         v["myOne"] = False
+        v["new"] = []
     return v

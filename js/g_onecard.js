@@ -71,6 +71,50 @@
     return Math.max(0, Math.ceil(sec || 0)) + 's';
   }
 
+  /* v2.5.0 — 카드 정돈(정렬): 문양 ♠→♥→♦→♣→조커, 각 문양 안 A→2→…→10→J→Q→K */
+  var OC_SUIT_ORDER = { S: 0, H: 1, D: 2, C: 3 };
+  var OC_RANKS = ['A', '2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K'];
+  var OC_RANK_ORDER = {};
+  (function () { for (var ri = 0; ri < OC_RANKS.length; ri++) OC_RANK_ORDER[OC_RANKS[ri]] = ri; })();
+  function ocSortHand(hand) {
+    var arr = (hand || []).slice();
+    arr.sort(function (a, b) {
+      var ja = isJoker(a), jb = isJoker(b);
+      if (ja || jb) {
+        if (ja && jb) return a < b ? -1 : (a > b ? 1 : 0);
+        return ja ? 1 : -1;
+      }
+      var sa = OC_SUIT_ORDER[cardSuit(a)], sb = OC_SUIT_ORDER[cardSuit(b)];
+      if (sa !== sb) return sa - sb;
+      var ra = OC_RANK_ORDER[cardRank(a)], rb = OC_RANK_ORDER[cardRank(b)];
+      if (ra !== rb) return ra - rb;
+      return a < b ? -1 : 1;
+    });
+    return arr;
+  }
+  function ocAttackTotal(cards) {
+    var t = 0;
+    for (var i = 0; i < cards.length; i++) t += attackN(cards[i]);
+    return t;
+  }
+  /* v2.5.0 — 바닥 맨 위 카드가 스킬/특수 카드면 카드 아래 작은 스킬 이름 배지로 보여 준다.
+     topPlay(마지막으로 낸 카드 묶음)가 지금 맨 위 카드와 같을 때만 — 다음 카드가 올라오면 자연스럽게 바뀜 */
+  function ocSkillOf(view) {
+    var tp = view && view.topPlay;
+    if (!tp || !view.top || tp.card !== view.top) return null;
+    var cs = (tp.cards && tp.cards.length) ? tp.cards : (tp.card ? [tp.card] : []);
+    if (!cs.length) return null;
+    var r = cardRank(cs[0]);
+    var n2 = ((view.players || []).length <= 2);
+    if (r === 'J') return { key: 'j', text: T.onecard.skillJ || '다음턴 제외' };
+    if (r === 'K') return { key: 'k', text: T.onecard.skillK || '한 번 더!' };
+    if (r === 'Q') return { key: 'q', text: n2 ? (T.onecard.skillQ2 || '방향만 반전') : (T.onecard.skillQ || '방향 전환') };
+    if (r === '7') return { key: '7', text: (T.onecard.skill7 || '문양 변경') };
+    if (r === '2' || r === 'A') return { key: 'atk', text: (T.onecard.skillAtk || '공격 +') + ocAttackTotal(cs) };
+    if (r === 'JOKER') return { key: 'joker', text: (T.onecard.skillAtk || '공격 +') + ocAttackTotal(cs) };
+    return null;
+  }
+
   /* ---------- 한 줄 손패 계산 (CSS 클래스 .n-sm/.n-md/.n-lg 와 1:1, DOM 읽기 없음) ---------- */
   function ocBoardAvail() {
     var vw = (typeof window !== 'undefined' && window.innerWidth) ? window.innerWidth : 390;
@@ -212,6 +256,8 @@
       ui._ocErrAt = 0;
       ui._oneMode = '';
       ui._oneLockUntil = 0;
+      ui._ocSort = false;
+      try { ui._ocSort = window.localStorage.getItem('nb_oc_sort') === '1'; } catch (eS) {}
     },
 
     actLabel: actLabel,
@@ -279,8 +325,13 @@
         var layer = document.getElementById('fx-layer');
         if (!layer || !NB.el) return;
         var W = window.innerWidth || 390, H = window.innerHeight || 844;
-        /* 중앙 테이블 위치는 화면 비율로만 계산 — getBoundingClientRect 로 레이아웃을 읽지 않는다 */
-        var pc = { x: W / 2, y: H * 0.44 };
+        /* v2.5.0 — 날아가는 카드도 중앙 카드와 같은 크기(2인전 80×108 · 다인전 72×96)로 자연스럽게
+           비행 → 회전 → 착지 오버슈트. 중앙 위치는 화면 비율로만 계산(getBoundingClientRect 없음) */
+        var nPl = (st && st.players && st.players.length) ? st.players.length : 2;
+        var is2pFx = nPl === 2;
+        var fw = is2pFx ? 80 : 72, fh = is2pFx ? 108 : 96;
+        /* 카드 더미 묶음은 화면 중앙 정렬 → 버린 더미(오른쪽 칸)의 중심은 중앙에서 오른쪽으로 (뽑기더미/2 + 간격/2) 만큼 치우친다 */
+        var pc = { x: W / 2 + (is2pFx ? 47 : 42), y: H * (is2pFx ? 0.505 : 0.485) };
         function setVars(node, x0, y0, x1, y1, xm, ym) {
           node.style.setProperty('--x0', x0 + 'px'); node.style.setProperty('--y0', y0 + 'px');
           node.style.setProperty('--x1', x1 + 'px'); node.style.setProperty('--y1', y1 + 'px');
@@ -289,12 +340,12 @@
         if (f.k === 'play' && f.card) {
           var cards = (f.cards && f.cards.length) ? f.cards : [f.card];
           var isMine = f.seat === NB.mySeat;
-          var x0 = W / 2 - 30, y0 = isMine ? H * 0.74 : H * 0.06;
-          var x1 = pc.x - 30, y1 = pc.y - 44;
-          var xm = x0 + (x1 - x0) * 0.55, ym = y0 + (y1 - y0) * 0.28 - 70;
+          var x0 = W / 2 - fw / 2, y0 = isMine ? H * 0.70 : H * 0.055;
+          var x1 = pc.x - fw / 2, y1 = pc.y - fh / 2;
+          var xm = x0 + (x1 - x0) * 0.55, ym = y0 + (y1 - y0) * 0.24 - 58;
           cards.forEach(function (c, idx) {
             var node = document.createElement('div');
-            node.className = 'oc-fly fly-play';
+            node.className = 'oc-fly fly-play' + (is2pFx ? ' is-2p' : '');
             node.setAttribute('aria-hidden', 'true');
             if (idx > 0) {
               node.style.animationDelay = (idx * 75) + 'ms';
@@ -304,22 +355,22 @@
             var cardEl = cardNode(document, c);
             cardEl.disabled = true;
             node.appendChild(cardEl);
-            setVars(node, x0, y0, x1 - idx * 4, y1 - idx * 4, xm, ym);
+            setVars(node, x0, y0, x1 - idx * 5, y1 - idx * 5, xm, ym);
             layer.appendChild(node);
-            setTimeout(function () { try { if (node.parentNode) node.parentNode.removeChild(node); } catch (e) {} }, 540 + idx * 80);
+            setTimeout(function () { try { if (node.parentNode) node.parentNode.removeChild(node); } catch (e) {} }, 620 + idx * 90);
           });
         } else if (f.k === 'draw' && f.seat === NB.mySeat) {
           var node2 = document.createElement('div');
-          node2.className = 'oc-fly fly-draw';
+          node2.className = 'oc-fly fly-draw' + (is2pFx ? ' is-2p' : '');
           node2.setAttribute('aria-hidden', 'true');
           var back = NB.el('div', 'oc-card card-back');
           node2.appendChild(back);
-          var hx = W / 2 - 30, hy = H * 0.78;
-          var px = pc.x - 30, py = pc.y - 44;
+          var hx = W / 2 - fw / 2, hy = H * 0.72;
+          var px = pc.x - fw / 2, py = pc.y - fh / 2;
           var mx = px + (hx - px) * 0.45, my = py + (hy - py) * 0.72 - 40;
           setVars(node2, hx, hy, px, py, mx, my);
           layer.appendChild(node2);
-          setTimeout(function () { try { if (node2.parentNode) node2.parentNode.removeChild(node2); } catch (e2) {} }, 460);
+          setTimeout(function () { try { if (node2.parentNode) node2.parentNode.removeChild(node2); } catch (e2) {} }, 520);
         }
       } catch (e) {}
     },
@@ -445,6 +496,10 @@
         D.pile.appendChild(D.discard);
         D.badges = el('div', 'oc-badges');
         D.badges.style.display = 'none';
+        /* v2.5.0 — 스킬 카드(Q·J·K·7·공격·조커) 아래 작은 스킬 이름 배지 */
+        D.skillPill = hiddenNode('div', 'oc-skill-pill');
+        D.skillText = el('span', 'oc-skill-txt', '');
+        D.skillPill.appendChild(D.skillText);
         D.suitPill = hiddenNode('div', 'oc-suit-pill');
         D.attackBadge = hiddenNode('div', 'oc-attack-badge');
         D.attackBadge.appendChild(el('span', 'oab-ico', '⚔️'));
@@ -452,6 +507,7 @@
         D.attackBadge.appendChild(D.attackNum);
         D.attackLbl = el('span', 'oab-lbl', '누적 0장');
         D.attackBadge.appendChild(D.attackLbl);
+        D.badges.appendChild(D.skillPill);
         D.badges.appendChild(D.suitPill);
         D.badges.appendChild(D.attackBadge);
         D.center.appendChild(D.pile);
@@ -477,6 +533,19 @@
         D.handHead.appendChild(D.headCount);
         D.handHead.appendChild(D.myBubSlot);
         D.handHead.appendChild(D.headRight);
+        /* v2.5.0 — 카드 정돈(문양별 A→K 정렬) 버튼 */
+        D.sortBtn = NB.btn.make(T.onecard.sort || '정돈', 'oc-sort-btn');
+        D.sortBtn.setAttribute('id', 'oc-sort');
+        D.sortBtn.setAttribute('aria-label', T.onecard.sortAria || '카드 정돈');
+        NB.press(D.sortBtn, function () {
+          if (!D.ctx) return;
+          try { D.ctx.sfx('tap'); } catch (eS1) {}
+          ui._ocSort = true;
+          try { window.localStorage.setItem('nb_oc_sort', '1'); } catch (eS2) {}
+          try { NB.toast(T.onecard.sortDone || '카드 정돈!', 'good', 900); } catch (eS3) {}
+          try { D.ctx.rerender(); } catch (eS4) {}
+        });
+        D.handHead.appendChild(D.sortBtn);
         D.handZone.appendChild(D.handHead);
         D.handEl = el('div', 'oc-hand n-sm');
         D.handEl.setAttribute('data-skey', 'hand');
@@ -590,6 +659,10 @@
         var any = false;
         for (var k = 0; k < cards.length; k++) if (canPlay(v, cards[k])) { any = true; break; }
         if (!any) return deadReason(v, cards[0]);
+        /* v2.5.0 — 공격 누적 방어 중에는 함께 내는 모든 카드가 같은 급 이상 공격이어야 한다 */
+        if (v.drawCount > 0) {
+          for (var k2 = 0; k2 < cards.length; k2++) if (!canPlay(v, cards[k2])) return T.onecard.errAttackOnly;
+        }
         return '';
       }
 
@@ -774,6 +847,9 @@
         la0 ? (la0.type + ':' + (la0.card || '') + ':' + ((la0.cards || []).join(',')) + ':' + (la0.seat === undefined ? '' : la0.seat)) : '',
         opt ? (opt.seat + ':' + opt.text + ':' + opt.kind + ':' + opt.seq) : '',
         ui._sel.join(','),
+        /* v2.5.0 — NEW 배지 목록 · 정돈 상태 · 버스트 한도 · 맨 위 카드 스킬 */
+        (view.new || []).join(','), ui._ocSort ? 1 : 0, view.bustLimit === undefined ? 20 : view.bustLimit,
+        view.topPlay ? (view.topPlay.seat + ':' + view.topPlay.card + ':' + (view.topPlay.cards || []).join(',')) : '',
         (NB.room && NB.room.turnSecs) || 0
       ].join('|');
       if (!fresh && D._rsig === sig) {
@@ -960,7 +1036,7 @@
           D.suitPill.className = 'oc-suit-pill ' + view.suit;
           D.suitPill.innerHTML = '';
           D.suitPill.appendChild(suitSvg(doc, view.suit));
-          D.suitPill.appendChild(el('b', 'osp-txt', (topIsJoker ? '문양: ' : '변경: ') + SUIT_SYM_TXT[view.suit]));
+          D.suitPill.appendChild(el('b', 'osp-txt', (topIsJoker ? '문양: ' : '변경: ') + (SUIT_SYM_TXT[view.suit] || '')));
         }
         D.suitPill.style.display = '';
       } else {
@@ -983,14 +1059,34 @@
         D._atkSig = '';
       }
       var badgesOn = (dcNow > 0) || suitChanged;
+      /* v2.5.0 — 스킬 카드 아래 작은 스킬 이름 배지 (Q·J·K·7·공격·조커) */
+      var skNow = ocSkillOf(view);
+      var skKey = skNow ? (skNow.key + '|' + skNow.text) : '';
+      if (skNow) {
+        D.skillPill.style.display = '';
+        if (D._skKey !== skKey) {
+          D._skKey = skKey;
+          D.skillPill.className = 'oc-skill-pill sk-' + skNow.key;
+          D.skillText.textContent = skNow.text;
+        }
+        badgesOn = true;
+      } else {
+        D.skillPill.style.display = 'none';
+        D._skKey = '';
+      }
       if (D._badgesOn !== badgesOn) {
         D._badgesOn = badgesOn;
         D.badges.style.display = badgesOn ? '' : 'none';
       }
 
       /* ---------- 6) 내 손패: 한 줄 고정 — 바뀔 때만 카드 노드를 만지고, 크기는 CSS 클래스가 정한다 ---------- */
-      if (fresh || D.handSig !== handAll.join(',')) {
-        D.handSig = handAll.join(',');
+      var dispHand = ui._ocSort ? ocSortHand(handAll) : handAll.slice();
+      var newList = view.new || [];
+      var newSig = newList.join(',');
+      var dispSig = dispHand.join(',');
+      if (fresh || D.handSig !== dispSig || D.newSig !== newSig) {
+        D.handSig = dispSig;
+        D.newSig = newSig;
         handAll.forEach(function (card) {
           var node = D.handMap[card];
           if (!node) {
@@ -1000,6 +1096,8 @@
             D.handMap[card] = node;
             node.__badge = null;
             node.__isSel = false;
+            node.__isNew = false;
+            node.__newTag = null;
             node.onclick = function () {
               var v = D.view;
               if (!v || v.phase !== 'playing') return;
@@ -1007,6 +1105,23 @@
               try { D.ctx.sfx('tap'); } catch (eC) {}
               if (D.refreshSelection) D.refreshSelection();
             };
+          }
+          /* v2.5.0 — 이번에 뽑은 카드 NEW 배지 (정돈 후에도 카드에 붙어 따라간다) */
+          var isNew = newList.indexOf(card) >= 0;
+          if (node.__isNew !== isNew) {
+            node.__isNew = isNew;
+            node.classList.toggle('is-new', isNew);
+            if (isNew) {
+              if (!node.__newTag) {
+                var tg = el('span', 'oc-new-tag', T.onecard.newTag || 'NEW');
+                tg.setAttribute('aria-hidden', 'true');
+                node.appendChild(tg);
+                node.__newTag = tg;
+              }
+            } else if (node.__newTag) {
+              if (node.__newTag.parentNode) node.__newTag.parentNode.removeChild(node.__newTag);
+              node.__newTag = null;
+            }
           }
         });
         Object.keys(D.handMap).forEach(function (card) {
@@ -1017,7 +1132,7 @@
           }
         });
         var frag = doc.createDocumentFragment();
-        handAll.forEach(function (card) { frag.appendChild(D.handMap[card]); });
+        dispHand.forEach(function (card) { frag.appendChild(D.handMap[card]); });
         D.handEl.appendChild(frag);
       }
       var handBase = is2p ? { w: 54, h: 74, fs: 27, gap: 5 } : { w: 46, h: 62, fs: 22, gap: 4 };
@@ -1027,6 +1142,10 @@
         D._ncls = ncls;
         D.handEl.className = 'oc-hand ' + ncls;
       }
+      if (D.sortBtn) {
+        var scls = 'oc-sort-btn' + (ui._ocSort ? ' on' : '');
+        if (D.sortBtn.className !== scls) D.sortBtn.className = scls;
+      }
 
       if (D.meSub) {
         var meSubTxt = handAll.length + '장';
@@ -1034,8 +1153,14 @@
       }
       var hcTxt = '내 손 ' + handAll.length + '장';
       if (D.headCount.textContent !== hcTxt) D.headCount.textContent = hcTxt;
+      var limNow = (view.bustLimit === undefined || view.bustLimit === null) ? 20 : view.bustLimit;
+      var nearBust = limNow > 0 && handAll.length >= limNow - 1;
+      if (D.headCount.className !== ('oc-hand-count' + (nearBust ? ' near-bust' : ''))) {
+        D.headCount.className = 'oc-hand-count' + (nearBust ? ' near-bust' : '');
+      }
       var footTxt = '';
       if (view.phase === 'playing' && handAll.length === 1 && view.myOne) footTxt = '원카드 ✓';
+      else if (view.phase === 'playing' && limNow > 0 && handAll.length >= limNow) footTxt = '버스트 직전! ' + limNow + '장 — 한 장만 더 받으면 탈락';
       if (D.foot.textContent !== footTxt) D.foot.textContent = footTxt;
 
       /* 선택·컨트롤 갱신 */
@@ -1053,4 +1178,6 @@
   GAMES.onecard._attackN = attackN;
   GAMES.onecard._canPlay = canPlay;
   GAMES.onecard._toggleSelect = ocToggleSelect;
+  GAMES.onecard._sortHand = ocSortHand;
+  GAMES.onecard._skillOf = ocSkillOf;
 })();

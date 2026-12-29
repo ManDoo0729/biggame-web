@@ -73,14 +73,43 @@
     muffin_quiz: '4지선다! 가장 빠르게 맞힌 사람이 2장 뽑아!'
   };
 
+  function shortOf(c) { return (c && (c.short || c.desc)) || ''; }
+
   function cardHtml(card, big) {
     var k = KIND_CLS[card.kind] || 'action';
     return '<div class="mt-card mt-k-' + k + (big ? ' mt-big' : '') + '" data-cid="' + card.id + '">' +
       '<div class="mt-c-top"><span>' + KIND_EN[k] + '</span><span class="mt-c-ico">' + KIND_ICON[k] + '</span></div>' +
       '<div class="mt-c-art">' + muffinSvg(k) + '</div>' +
       '<div class="mt-c-name">' + card.name + '</div>' +
-      '<div class="mt-c-desc">' + (card.desc || '') + '</div>' +
+      '<div class="mt-c-desc">' + shortOf(card) + '</div>' +
       '</div>';
+  }
+
+  /* v2.5.0 — 카드 길게 누르기: 원문 설명까지 자세히 보기 */
+  function openCardDetail(card) {
+    NB.openModal(function (box, close) {
+      NB.modalHead(box, card.name, close, '', '#E4572E');
+      box.style.background = '#FFFDF2';
+      var b = NB.el('div', 'modal-body mt-help-body mt-detail');
+      b.appendChild(NB.el('span', 'mt-sheet-kind ' + (KIND_CLS[card.kind] || 'action'), KIND_KO[card.kind] || ''));
+      b.appendChild(NB.el('p', 'mt-detail-short', shortOf(card)));
+      if (card.desc && card.desc !== shortOf(card)) b.appendChild(NB.el('p', 'mt-detail-full', card.desc));
+      box.appendChild(b);
+    });
+  }
+
+  /* v2.5.0 — 지금 바로 쓸 수 있는 카드인지 (못 쓰는 카드는 살짝 흐리게) */
+  function usableNow(c, view, myTurn, busyChain) {
+    if (!view || view.phase !== 'playing') return false;
+    if (c.kind === 'counter') {
+      var w = view.window;
+      if (!w || !w.iEligible || w.iPassed) return false;
+      var topK = (view.stack && view.stack.length) ? view.stack[view.stack.length - 1].kind : null;
+      return validFor(c, topK);
+    }
+    if (!myTurn || busyChain) return false;
+    if (c.kind === 'trap') return !view.installedThisTurn;
+    return c.kind === 'action';
   }
 
   function validFor(card, topKind) {
@@ -95,6 +124,7 @@
     if (view.mini) return 'mini';
     ui._mtSel = (ui._mtSel === uid) ? null : uid;
     ui._mtTargeting = false;
+    ui._mtDetail = false;
     try { ctx.sfx('tap'); } catch (e) {}
     ctx.rerender();
     return ui._mtSel === null ? 'cleared' : 'selected';
@@ -302,7 +332,7 @@
           b.setAttribute('data-uid', String(c.u));
           b.setAttribute('data-counter', '1');
           b.appendChild(el('span', '', '🛡 ' + c.name));
-          b.appendChild(el('small', '', c.desc || ''));
+          b.appendChild(el('small', '', shortOf(c)));
           b.onclick = function () { tapCounter(ui, ctx, view, c.u); };
           row.appendChild(b);
         });
@@ -346,7 +376,7 @@
       sct.appendChild(el('span', '', (players[view.stack[n - 1].seat] ? players[view.stack[n - 1].seat].name : '')));
       sc.appendChild(sct);
       sc.appendChild(el('div', 'mt-sc-name', view.stack[n - 1].name));
-      sc.appendChild(el('div', 'mt-sc-desc', view.stack[n - 1].desc || ''));
+      sc.appendChild(el('div', 'mt-sc-desc', shortOf(view.stack[n - 1])));
       stackBox.appendChild(sc);
       if (n > 1) stackBox.appendChild(el('div', 'mt-stackmore', '⚡ 체인 ×' + n));
     } else {
@@ -374,7 +404,7 @@
         tico.innerHTML = muffinSvg('trap');
         slot.appendChild(tico);
         slot.appendChild(el('span', 'mt-tslot-name', myTraps[ti].name));
-        slot.appendChild(el('span', 'mt-tslot-tag', '함정 대기중'));
+        slot.appendChild(el('span', 'mt-tslot-tag', txt('trapShort', '함정')));
       } else {
         slot.appendChild(el('span', '', '🔒 ?'));
         slot.appendChild(el('span', '', txt('trapEmpty', '함정 빈칸')));
@@ -407,22 +437,32 @@
     msg.id = 'mt-msg';
     var msgText = '';
     if (phase !== 'playing') msgText = T.common ? T.common.gameOver : '게임 종료';
-    else if (view.mini) msgText = txt('msgMini', '⚡ 미니게임 진행 중! 아래에서 참여하세요');
-    else if (view.window) msgText = txt('msgWindow', '⚡ 카운터 찬스! 응답을 기다리는 중');
-    else if (view.myDeclared && myHand.length === 10) msgText = txt('msgDeclared', '🧁 선언됨! 다음 내 차례까지 정확히 10장을 지켜라!');
-    else if (view.canDeclare) msgText = txt('msgCanDeclare', '10장 완성! 노란 [머핀 타임!] 버튼을 눌러 선언!');
+    else if (view.mini) msgText = txt('msgMini', '⚡ 미니게임! 아래에서 선택');
+    else if (view.window) msgText = txt('msgWindow', '⚡ 카운터 찬스!');
+    else if (view.myDeclared && myHand.length === 10) msgText = txt('msgDeclared', '🧁 10장 유지 중!');
+    else if (view.canDeclare) msgText = txt('msgCanDeclare', '10장! 머핀 타임! 누르기');
     else if (myTurn) {
       var hasTrap = false;
       for (var it = 0; it < myHand.length; it++) if (myHand[it].kind === 'trap') hasTrap = true;
-      if (!view.installedThisTurn && hasTrap && myTraps.length < 3) msgText = txt('msgInstall', '빨강 함정 설치(선택) 후 뽑기 또는 행동 카드 사용!');
-      else msgText = txt('msgMain', '뽑기 더미를 탭하거나 파랑 행동 카드를 사용하세요');
+      if (!view.installedThisTurn && hasTrap && myTraps.length < 3) msgText = txt('msgInstall', '함정 놓기 또는 뽑기');
+      else msgText = txt('msgMain', '뽑거나 행동 카드 내기');
     } else {
       var curName = players[view.turn] ? players[view.turn].name : '';
-      msgText = curName + txt('msgWait', ' 님 차례… 기다리는 중');
+      msgText = curName + txt('msgWait', ' 차례…');
     }
     msg.textContent = msgText;
 
     /* -- 머핀 타임! 버튼 (메시지 줄과 나란히 — 겹침 없이) -- */
+    var brow = el('div', 'mt-bottomrow');
+    brow.appendChild(msg);
+    /* v2.5.0 — 내 차례엔 큰 [🃏 뽑기] 버튼을 바로 보여 준다 */
+    if (myTurn && !busyChain) {
+      var drBig = el('button', 'mt-actbig draw', txt('actDraw', '🃏 뽑기'));
+      drBig.type = 'button';
+      drBig.id = 'mt-act-draw';
+      drBig.onclick = function () { tapDraw(ui, ctx, view); };
+      brow.appendChild(drBig);
+    }
     var decBtn = el('button', 'mt-muffin' + (view.canDeclare ? ' on' : '') + (view.myDeclared ? ' declared' : ''));
     decBtn.type = 'button';
     decBtn.id = 'mt-declare';
@@ -435,8 +475,6 @@
       decBtn.appendChild(el('small', '', view.canDeclare ? txt('declareNow', '지금 선언!') : (myHand.length + '/10')));
     }
     decBtn.onclick = function () { tapDeclare(ui, ctx, view); };
-    var brow = el('div', 'mt-bottomrow');
-    brow.appendChild(msg);
     brow.appendChild(decBtn);
     table.appendChild(brow);
     wrap.appendChild(table);
@@ -449,19 +487,33 @@
     hiL.appendChild(el('b', '', String(myHand.length)));
     hiL.appendChild(el('span', '', ' / 10'));
     hi.appendChild(hiL);
-    var hiR = el('span', 'mt-hi-right', txt('installHint', '함정 ' + myTraps.length + '/3 · 설치 카드는 손패 계산 제외'));
+    var hiR = el('span', 'mt-hi-right', txt('trapShort', '함정') + ' ' + myTraps.length + '/3');
     hi.appendChild(hiR);
     hz.appendChild(hi);
-    var handEl = el('div', 'mt-hand' + (myHand.length > 7 ? ' mt-many' : ''));
+    var handEl = el('div', 'mt-hand' + (myHand.length > 7 ? ' mt-many' : '') + (myHand.length >= 5 ? ' mt-tight' : ''));
     handEl.id = 'mt-hand';
+    /* v2.5.0 — 카드 수에 맞춰 폭을 줄여 겹침 없이 한눈에 (5~7장 46~70px · 8장 이상은 mt-many 겹침) */
+    if (myHand.length <= 7) {
+      var hcw = Math.max(46, Math.min(80, Math.floor((352 - 3 * (myHand.length - 1)) / Math.max(1, myHand.length))));
+      handEl.style.setProperty('--mt-cw', hcw + 'px');
+    }
     myHand.forEach(function (c) {
-      var hb = el('button', 'mt-hcard' + (sel === c.u ? ' sel' : '') + (myTurn && !busyChain ? '' : ' idle'));
+      var usable = usableNow(c, view, myTurn, busyChain);
+      var hb = el('button', 'mt-hcard' + (sel === c.u ? ' sel' : '') + (usable ? ' mt-playable' : ' mt-dim'));
       hb.type = 'button';
       hb.setAttribute('data-uid', String(c.u));
       hb.setAttribute('data-kind', c.kind);
-      hb.setAttribute('aria-label', c.name);
+      hb.setAttribute('aria-label', c.name + ' — ' + shortOf(c));
       hb.innerHTML = cardHtml(c, false);
-      hb.onclick = function () { tapHand(ui, ctx, view, c.u); };
+      /* v2.5.0 — 길게 누르면 원문 설명 자세히 보기 */
+      var lp = null, lpFired = false;
+      hb.onpointerdown = function () {
+        lpFired = false;
+        if (lp) clearTimeout(lp);
+        lp = setTimeout(function () { lp = null; lpFired = true; openCardDetail(c); }, 450);
+      };
+      hb.onpointerup = hb.onpointercancel = hb.onpointerleave = function () { if (lp) { clearTimeout(lp); lp = null; } };
+      hb.onclick = function () { if (lpFired) { lpFired = false; return; } tapHand(ui, ctx, view, c.u); };
       handEl.appendChild(hb);
     });
     hz.appendChild(handEl);
@@ -477,7 +529,15 @@
       var info = el('div', 'mt-sheet-info');
       info.appendChild(el('div', 'mt-sheet-name', selCard.name));
       info.appendChild(el('span', 'mt-sheet-kind ' + KIND_CLS[selCard.kind], KIND_KO[selCard.kind] + (selCard.mini ? ' · ⚡미니게임' : '')));
-      info.appendChild(el('div', 'mt-sheet-desc', selCard.desc || ''));
+      info.appendChild(el('div', 'mt-sheet-short', shortOf(selCard)));
+      if (selCard.desc && selCard.desc !== shortOf(selCard)) {
+        var detBtn = el('button', 'mt-sheet-detailbtn' + (ui._mtDetail ? ' on' : ''), txt('detail', '자세히 ?'));
+        detBtn.type = 'button';
+        detBtn.id = 'mt-sheet-detail';
+        detBtn.onclick = function () { ui._mtDetail = !ui._mtDetail; try { ctx.sfx('tap'); } catch (eD) {} ctx.rerender(); };
+        info.appendChild(detBtn);
+        if (ui._mtDetail) info.appendChild(el('div', 'mt-sheet-desc', selCard.desc));
+      }
       var btns = el('div', 'mt-sheet-btns');
       if (selCard.kind === 'trap') {
         if (myTurn && !busyChain && !view.installedThisTurn) {
@@ -769,7 +829,7 @@
   }
 
   GAMES.muffin_time = {
-    init: function (ui) { ui._mtSel = null; ui._mtTargeting = false; ui._mtReplace = false; ui._mtReflexLock = false; },
+    init: function (ui) { ui._mtSel = null; ui._mtTargeting = false; ui._mtReplace = false; ui._mtReflexLock = false; ui._mtDetail = false; },
     render: render,
     live: live,
     fx: fx,
@@ -787,5 +847,8 @@
     _muffinSvg: muffinSvg,
     _cardHtml: cardHtml,
     _validFor: validFor,
+    _shortOf: shortOf,
+    _usableNow: usableNow,
+    _openCardDetail: openCardDetail,
   };
 })();

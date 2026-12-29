@@ -163,18 +163,128 @@ COUNTER_SPECS = [
 ]
 
 
+# v2.5.0 — 카드 표면에 보이는 '초간단 한 줄 요약' (원문 설명 d 는 자세히 보기에서 그대로 유지)
+CARD_SHORT = {
+    # 빨강 함정 34
+    "t_draw_pinch": "남 뽑으면 1장 뺏기",
+    "t_draw_pirate": "남 뽑으면 2장 뺏기",
+    "t_draw_slip": "남 뽑으면 1장 버리기",
+    "t_draw_gift": "남 뽑으면 나 1장 뽑기",
+    "t_self_lucky": "내가 뽑으면 1장 더",
+    "t_self_bonus": "내가 뽑으면 1장 뺏기",
+    "t_stolen_parrot": "뺏기면 2장 되뺏기",
+    "t_stolen_revenge": "뺏기면 상대 2장 버리기",
+    "t_stolen_pocket": "뺏기면 1장 되뺏기",
+    "t_stolen_insure": "뺏기면 나 2장 뽑기",
+    "t_stolen_trap": "뺏기면 상대 함정 파괴",
+    "t_action_pinch": "남 행동 시 1장 뺏기",
+    "t_action_peek": "남 행동 시 나 2장 뽑기",
+    "t_action_swap": "남 행동 시 손패 교환",
+    "t_action_grab_trap": "남 함정 1장 빼앗기",
+    "t_counter_tax": "남 카운터 시 1장 버리기",
+    "t_counter_catch": "남 카운터 시 1장 뺏기",
+    "t_counter_bonus": "남 카운터 시 나 1장 뽑기",
+    "t_declare_pinch": "선언하면 2장 뺏기",
+    "t_declare_snatch": "선언하면 1장 버리기",
+    "t_declare_boom": "선언 시 함정 파괴+뺏기",
+    "t_discard_pickup": "남 버리면 나 1장 뽑기",
+    "t_discard_gap": "남 버리면 1장 뺏기",
+    "t_hand7_steal": "7장 되면 1장 뺏기",
+    "t_hand7_alert": "7장 되면 모두 1장 버리기",
+    "t_hand1_draw": "1장 되면 2장 뽑기",
+    "t_swap_steal": "손패 교환 시 1장 뺏기",
+    "t_swap_draw": "손패 교환 시 1장 뽑기",
+    "t_install_pinch": "남 함정 설치 시 1장 뺏기",
+    "t_install_crash": "남 함정 설치 시 파괴",
+    "t_target_spite": "표적되면 상대 1장 버리기",
+    "t_target_snap": "표적되면 1장 뺏기",
+    "t_mini_watch": "미니게임 시작 시 1장 뺏기",
+    "t_turn_morning": "내 차례 시작 시 1장 뽑기",
+    # 파랑 행동 46
+    "a_draw2": "2장 뽑기",
+    "a_draw3": "3장 뽑기",
+    "a_discard_draw3": "1장 버리고 3장 뽑기",
+    "a_gap_draw": "꼴찌 차이만큼 뽑기",
+    "a_all_draw1": "모두 1장 뽑기",
+    "a_rivals_draw": "나보다 많은 만큼 뽑기",
+    "a_lowest_draw": "꼴찌면 3장 뽑기",
+    "a_steal1": "대상에게서 1장 뺏기",
+    "a_steal2": "대상에게서 2장 뺏기",
+    "a_steal3": "대상에게서 3장 뺏기",
+    "a_steal_all": "모두에게서 1장씩 뺏기",
+    "a_steal_random": "무작위 1명 2장 뺏기",
+    "a_steal_leader": "1등에게서 2장 뺏기",
+    "a_steal_leader1": "1등 1장 뺏고 1장 뽑기",
+    "a_steal_declared": "선언자에게서 2장 뺏기",
+    "a_steal_trap": "대상 함정 1장 빼앗기",
+    "a_peek_trap": "대상 함정 1장 엿보기",
+    "a_destroy_trap": "대상 함정 1장 파괴",
+    "a_destroy_all_opp": "모두 함정 1장씩 파괴",
+    "a_destroy_all": "모든 함정 파괴",
+    "a_explode": "모든 함정 파괴·버리기",
+    "a_collect": "내 함정 모두 회수",
+    "a_collect_all": "함정 모두 주인에게",
+    "a_swap_hands": "대상과 손패 교환",
+    "a_swap_leader": "1등과 손패 교환",
+    "a_swap_traps": "대상과 함정 교환",
+    "a_give1": "대상에게 1장 넘기기",
+    "a_give2": "대상에게 2장 넘기기",
+    "a_give_all": "손패 전부 넘기기",
+    "a_redistribute": "손패 섞어 장수대로",
+    "a_fair": "손패 섞어 똑같이",
+    "a_discard1": "대상 1장 버리기",
+    "a_discard2": "대상 2장 버리기",
+    "a_all_discard1": "모두 1장씩 버리기",
+    "a_skip": "대상 다음 차례 스킵",
+    "a_extra": "한 번 더!",
+    "a_reverse": "방향 반전",
+    "a_smuggle": "1장 뽑고 1장 뺏기",
+    "a_tax": "부자에게서 1장씩 뺏기",
+    "a_per_trap": "함정 1장당 1장 뽑기",
+    "a_trap_rob": "함정 1장당 1장 뺏기",
+    "m_rps_battle": "전원 가위바위보! ⚡",
+    "m_rps_duel": "대상과 가위바위보! ⚡",
+    "m_reflex": "초록불 먼저 탭! ⚡",
+    "m_number": "1~5 눈치 숫자! ⚡",
+    "m_quiz": "4지선다 퀴즈! ⚡",
+    # 초록 카운터 20
+    "c_not_today": "전부 취소! 만능",
+    "c_wait": "행동 취소",
+    "c_no_chance": "행동 취소",
+    "c_trap_no": "함정 발동 취소",
+    "c_counter_no": "카운터 취소",
+    "c_mine": "취소하고 내가 가져오기",
+    "c_reflect": "행동 반사!",
+    "c_boomerang": "행동 반사!",
+    "c_iron": "행동 취소+1장 뽑기",
+    "c_steel": "행동 취소+2장 뽑기",
+    "c_fort": "전부 취소+1장 뽑기",
+    "c_snitch": "함정 취소+1장 버리기",
+    "c_report": "함정 취소+1장 뽑기",
+    "c_seize": "함정 취소+내가 가져오기",
+    "c_you_too": "취소+시전자 1장 버리기",
+    "c_take_two": "행동 취소+2장 버리기",
+    "c_counter_grab": "카운터 취소+내가 가져오기",
+    "c_counter_tax": "카운터 취소+1장 버리기",
+    "c_counter_bonus": "카운터 취소+1장 뽑기",
+    "c_guard": "전부 취소",
+}
+
+
 def _build_cards():
     cards = {}
     order = []
     for cid, name, desc, trig, ops, copies in TRAP_SPECS:
-        cards[cid] = {"id": cid, "k": "trap", "n": name, "d": desc, "trig": trig, "ops": ops, "copies": copies}
+        cards[cid] = {"id": cid, "k": "trap", "n": name, "d": desc, "s": CARD_SHORT.get(cid, desc),
+                      "trig": trig, "ops": ops, "copies": copies}
         order.append(cid)
     for cid, name, desc, mini, ops, copies, target in ACTION_SPECS:
-        cards[cid] = {"id": cid, "k": "action", "n": name, "d": desc, "ops": ops, "copies": copies,
-                      "target": target, "mini": mini}
+        cards[cid] = {"id": cid, "k": "action", "n": name, "d": desc, "s": CARD_SHORT.get(cid, desc),
+                      "ops": ops, "copies": copies, "target": target, "mini": mini}
         order.append(cid)
     for cid, name, desc, mode, valid, copies in COUNTER_SPECS:
-        cards[cid] = {"id": cid, "k": "counter", "n": name, "d": desc, "mode": mode, "valid": valid, "copies": copies}
+        cards[cid] = {"id": cid, "k": "counter", "n": name, "d": desc, "s": CARD_SHORT.get(cid, desc),
+                      "mode": mode, "valid": valid, "copies": copies}
         order.append(cid)
     return cards, order
 
@@ -215,7 +325,7 @@ def _n(st):
 
 def _card_view(inst):
     c = CARDS[inst["c"]]
-    out = {"u": inst["u"], "id": c["id"], "name": c["n"], "kind": c["k"], "desc": c["d"],
+    out = {"u": inst["u"], "id": c["id"], "name": c["n"], "kind": c["k"], "desc": c["d"], "short": c.get("s", c["d"]),
            "target": bool(c.get("target")), "mini": c.get("mini")}
     if c["k"] == "counter":
         out["valid"] = "action" if c.get("mode") == "reflect" else c.get("valid", "any")
@@ -1716,7 +1826,8 @@ def view(st, seat):
     # 내 손패 (전체 공개 — 나만)
     v["myHand"] = [_card_view(c) for c in st["players"][me]["hand"]] if me is not None else []
     v["myTraps"] = [
-        {"u": t["u"], "id": CARDS[t["c"]]["id"], "name": CARDS[t["c"]]["n"], "desc": CARDS[t["c"]]["d"]}
+        {"u": t["u"], "id": CARDS[t["c"]]["id"], "name": CARDS[t["c"]]["n"],
+         "desc": CARDS[t["c"]]["d"], "short": CARDS[t["c"]].get("s", CARDS[t["c"]]["d"])}
         for t in st["players"][me]["traps"]
     ] if me is not None else []
     v["deckCount"] = len(st["deck"])
@@ -1727,6 +1838,7 @@ def view(st, seat):
     v["stack"] = [
         {"seat": it["seat"], "kind": it["kind"], "kindName": KIND_KO.get(it["kind"], it["kind"]),
          "name": CARDS[it["card"]["c"]]["n"], "desc": CARDS[it["card"]["c"]]["d"],
+         "short": CARDS[it["card"]["c"]].get("s", CARDS[it["card"]["c"]]["d"]),
          "target": it.get("target")}
         for it in st.get("stack", [])
     ]
