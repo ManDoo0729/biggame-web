@@ -244,6 +244,48 @@
     return n;
   }
 
+  /* v2.5.1 — 원카드 룰 한눈에 보기 (공격 카드 → 방어 가능한 카드 표) */
+  function openHelp() {
+    var O = T.onecard;
+    var el = NB.el;
+    NB.openModal(function (card, close) {
+      NB.modalHead(card, O.helpTitle || '원카드 — 룰 한눈에 보기', close, '', '#15803D');
+      card.style.setProperty('--ac', '#15803D');
+      card.style.background = '#FFFBF2';
+      card.style.borderColor = '#E0C89E';
+      var body = el('div', 'modal-body oc-help-body');
+      body.appendChild(el('p', 'oc-help-lead', O.helpLead || ''));
+      body.appendChild(el('h4', 'oc-help-h', O.atkTitle || '공격 카드와 위력'));
+      var atkWrap = el('div', 'oc-help-atk');
+      (O.atkCards || []).forEach(function (t) { atkWrap.appendChild(el('span', 'oc-help-chip', t)); });
+      body.appendChild(atkWrap);
+      body.appendChild(el('h4', 'oc-help-h', O.defTitle || '어떤 카드로 공격하면 → 어떤 카드로 방어?'));
+      var tb = el('div', 'oc-help-table');
+      var head = el('div', 'oc-help-tr oc-help-th');
+      head.appendChild(el('span', 'oc-help-c1', (O.defHead && O.defHead[0]) || '공격 카드'));
+      head.appendChild(el('span', 'oc-help-c2', (O.defHead && O.defHead[1]) || '방어할 수 있는 카드'));
+      tb.appendChild(head);
+      (O.defRows || []).forEach(function (r) {
+        var tr = el('div', 'oc-help-tr');
+        tr.appendChild(el('b', 'oc-help-c1', r.atk));
+        var c2 = el('span', 'oc-help-c2');
+        c2.appendChild(el('span', 'oc-help-can', r.can));
+        if (r.note) c2.appendChild(el('span', 'oc-help-note', r.note));
+        tr.appendChild(c2);
+        tb.appendChild(tr);
+      });
+      body.appendChild(tb);
+      body.appendChild(el('p', 'oc-help-warn', O.def3 || ''));
+      body.appendChild(el('p', 'oc-help-foot', O.defNote || ''));
+      body.appendChild(el('h4', 'oc-help-h', O.specialTitle || '특수 카드'));
+      var ul = el('ul', 'oc-help-list');
+      (O.specials || []).forEach(function (x) { ul.appendChild(el('li', '', x)); });
+      body.appendChild(ul);
+      card.appendChild(body);
+    });
+  }
+  NB.onecardHelp = openHelp;
+
   GAMES.onecard = {
     usesToyTable: true,
 
@@ -413,9 +455,22 @@
         D.timerVal = el('b', 'oc-timer', ocClock(NB.room && NB.room.turnSecs ? NB.room.turnSecs : 0));
         D.timerVal.setAttribute('id', 'oc-timer');
         D.timerPill.appendChild(D.timerVal);
+        /* v2.5.1 — 우측 알약 묶음: 타이머 + 룰 보기(?) 버튼 */
+        D.topRight = el('div', 'oc-top-right');
+        D.helpBtn = el('button', 'oc-help-pill', '?');
+        D.helpBtn.type = 'button';
+        D.helpBtn.setAttribute('id', 'oc-help');
+        D.helpBtn.setAttribute('aria-label', T.onecard.helpAria || '원카드 룰 한눈에 보기');
+        NB.press(D.helpBtn, function () {
+          if (!D.ctx) return;
+          try { D.ctx.sfx('tap'); } catch (eH1) {}
+          openHelp();
+        });
+        D.topRight.appendChild(D.timerPill);
+        D.topRight.appendChild(D.helpBtn);
         D.topbar.appendChild(D.exitBtn);
         D.topbar.appendChild(D.turnPill);
-        D.topbar.appendChild(D.timerPill);
+        D.topbar.appendChild(D.topRight);
         D.root.appendChild(D.topbar);
 
         /* 스테이지: 상대 좌석 → 말풍선 한 줄 → 중앙 테이블 (모두 일반 흐름) */
@@ -494,6 +549,10 @@
         D.discard.appendChild(D.topHolder);
         D.pile.appendChild(D.deck);
         D.pile.appendChild(D.discard);
+        /* v2.5.1 — [원카드!] 버튼은 항상 테이블 중앙 카드 바로 아래 고정 자리(.oc-onecall)에 뜬다 */
+        D.oneCall = el('div', 'oc-onecall');
+        D.oneCall.style.display = 'none';
+        D.pile.appendChild(D.oneCall);
         D.badges = el('div', 'oc-badges');
         D.badges.style.display = 'none';
         /* v2.5.0 — 스킬 카드(Q·J·K·7·공격·조커) 아래 작은 스킬 이름 배지 */
@@ -537,12 +596,19 @@
         D.sortBtn = NB.btn.make(T.onecard.sort || '정돈', 'oc-sort-btn');
         D.sortBtn.setAttribute('id', 'oc-sort');
         D.sortBtn.setAttribute('aria-label', T.onecard.sortAria || '카드 정돈');
+        D.sortBtn.setAttribute('aria-pressed', 'false');
         NB.press(D.sortBtn, function () {
           if (!D.ctx) return;
           try { D.ctx.sfx('tap'); } catch (eS1) {}
-          ui._ocSort = true;
-          try { window.localStorage.setItem('nb_oc_sort', '1'); } catch (eS2) {}
-          try { NB.toast(T.onecard.sortDone || '카드 정돈!', 'good', 900); } catch (eS3) {}
+          /* v2.5.1 — 정돈은 토글: 한 번 더 누르면 받은 순서로 되돌린다 */
+          ui._ocSort = !ui._ocSort;
+          try {
+            if (ui._ocSort) window.localStorage.setItem('nb_oc_sort', '1');
+            else window.localStorage.removeItem('nb_oc_sort');
+          } catch (eS2) {}
+          try {
+            NB.toast(ui._ocSort ? (T.onecard.sortOnToast || '카드 정돈! ♠→♣ · A→K') : (T.onecard.sortOffToast || '받은 순서로 되돌림'), 'good', 900);
+          } catch (eS3) {}
           try { D.ctx.rerender(); } catch (eS4) {}
         });
         D.handHead.appendChild(D.sortBtn);
@@ -554,16 +620,16 @@
         D.handZone.appendChild(D.foot);
         D.root.appendChild(D.handZone);
 
-        /* ⑤ 하단 원목 알약 버튼: [뽑기] [N장 내기] [원카드!] */
+        /* ⑤ 하단 원목 알약 버튼: [뽑기] [내기] — [원카드!] 는 중앙 카드 아래 고정 자리 */
         D.btns = el('div', 'oc-btns');
         D.drawBtn = NB.btn.make(T.onecard.draw, 'btn ghost oc-draw-btn');
         D.submitBtn = NB.btn.make(T.onecard.submit, 'btn ghost oc-submit-btn');
         D.oneBtn = NB.btn.make(T.onecard.onecard, 'btn amber onecard-btn');
+        D.oneCall.appendChild(D.oneBtn);
         D.note = el('div', 'pill-note');
         D.note.style.flex = '1';
         D.btns.appendChild(D.drawBtn);
         D.btns.appendChild(D.submitBtn);
-        D.btns.appendChild(D.oneBtn);
         D.btns.appendChild(D.note);
         controls.appendChild(D.btns);
 
@@ -725,6 +791,7 @@
           D.drawBtn.style.display = 'none';
           D.submitBtn.style.display = 'none';
           D.oneBtn.style.display = 'none';
+          if (D.oneCall) D.oneCall.style.display = 'none';
           return;
         }
         /* v1.9.2 — 1장 남은 사람 + 상대 모두에게 동시에 [원카드!] 버튼
@@ -734,6 +801,7 @@
         var targets = ocCatchSeats(v, D.me);
         var showOne = needOne || targets.length > 0;
         D.oneBtn.style.display = showOne ? '' : 'none';
+        if (D.oneCall) D.oneCall.style.display = showOne ? '' : 'none';
         D.oneBtn.disabled = !showOne || (Date.now() < (ui._oneLockUntil || 0));
         if (showOne) {
           var mode = needOne ? 'declare' : 'catch';
@@ -1145,6 +1213,8 @@
       if (D.sortBtn) {
         var scls = 'oc-sort-btn' + (ui._ocSort ? ' on' : '');
         if (D.sortBtn.className !== scls) D.sortBtn.className = scls;
+        var saria = ui._ocSort ? 'true' : 'false';
+        if (D.sortBtn.getAttribute && D.sortBtn.getAttribute('aria-pressed') !== saria) D.sortBtn.setAttribute('aria-pressed', saria);
       }
 
       if (D.meSub) {
@@ -1180,4 +1250,5 @@
   GAMES.onecard._toggleSelect = ocToggleSelect;
   GAMES.onecard._sortHand = ocSortHand;
   GAMES.onecard._skillOf = ocSkillOf;
+  GAMES.onecard._openHelp = openHelp;
 })();

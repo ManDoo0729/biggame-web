@@ -49,7 +49,7 @@ import economy  # noqa: E402
 import gacha  # noqa: E402
 import shop_data  # noqa: E402
 
-APP_VERSION = "2.5.0"
+APP_VERSION = "2.5.1"
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 DATA_DIR = os.environ.get("DATA_DIR", BASE_DIR)
 DB_PATH = os.path.join(DATA_DIR, "neon_board.db")
@@ -930,6 +930,7 @@ def _build_room_response(conn, code, uid, now=None):
         "validCount": bool(mod.valid_count(len(pl))),
         "rev": r["rev"],
         "serverNow": now,
+        "ver": APP_VERSION,   # v2.5.1 — 클라이언트가 새 배포를 감지해 새로고침
     }
     # v1.9.3 — 지금 게임을 굴러가고 있는 인원(나갔거나 대기방으로 빠진 사람 제외)
     if r["status"] == "playing" and state.get("players"):
@@ -1357,7 +1358,7 @@ def api_rooms_list():
         )
     conn.commit()
     conn.close()
-    return jsonify({"ok": True, "rooms": out})
+    return jsonify({"ok": True, "rooms": out, "ver": APP_VERSION})   # v2.5.1 — 새 배포 감지용
 
 
 @app.get("/api/rooms/public")

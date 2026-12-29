@@ -224,6 +224,22 @@
         return lo;
       }
 
+      /* v2.5.1 — 알까기 후공(2P) 턴 시작 버그 수정:
+         상대가 쏜 돌 궤적 애니메이션이 끝나기 전에 서버가 다음 사람 차례(turn=me)로 넘겨 주면,
+         그 렌더 시점엔 ui._anim 이 아직 진행 중이라 myTurn=false 로 계산돼 ui._myTurn 이 false 로 굳어 버렸다
+         (그 뒤 애니메이션이 끝나도 다시 렌더가 없어 영원히 발사·드래그가 먹지 않음).
+         → 애니메이션이 끝나는 순간 내 차례가 되어 있으면 입력 잠금(ui._myTurn)을 풀어 준다. */
+      function unlockMyTurnIfReady() {
+        var lv = ui._lastView || view;
+        if (!lv || lv.phase !== 'playing' || lv.turn !== me) return;
+        ui._myTurn = true;
+        if (status) {
+          if (status.textContent !== '내 차례 — 내 돌을 뒤로 당겨 발사!') status.textContent = '내 차례 — 내 돌을 뒤로 당겨 발사!';
+          if (status.className !== 'ak-status mine') status.className = 'ak-status mine';
+          try { status.style.removeProperty('--tone'); } catch (e0) {}
+        }
+      }
+
       function currentStones(now) {
         var anim = ui._anim;
         if (anim && anim.shot && anim.shot.frames && anim.shot.frames.length > 1 && !ui._animDone) {
@@ -240,6 +256,7 @@
           if (el2 >= fallEnd + 0.12) {
             ui._animDone = true;
             ui._anim = null;
+            unlockMyTurnIfReady();
             return { stones: dispStones(ui._lastView ? ui._lastView.stones : view.stones), anim: null };
           }
           var t = Math.min(total, Math.max(0, el2));
