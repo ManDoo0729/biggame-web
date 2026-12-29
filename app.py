@@ -38,12 +38,15 @@ import game_alkkagi  # noqa: E402
 import game_spot_diff  # noqa: E402
 import game_ox_quiz  # noqa: E402
 import game_reaction  # noqa: E402
+# v2.2.0 — 신규 2인 전용 게임 2종 (아발로네 클래식 · 로스트 시티)
+import game_abalone  # noqa: E402
+import game_lost_cities  # noqa: E402
 # v2.1.0 — 코인 경제 · 상점 카탈로그 · 캡슐 가챠 (역할별 모듈 분리)
 import economy  # noqa: E402
 import gacha  # noqa: E402
 import shop_data  # noqa: E402
 
-APP_VERSION = "2.1.0"
+APP_VERSION = "2.2.0"
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 DATA_DIR = os.environ.get("DATA_DIR", BASE_DIR)
 DB_PATH = os.path.join(DATA_DIR, "neon_board.db")
@@ -53,6 +56,7 @@ app = Flask(__name__, static_folder=None)
 
 GAME_ORDER = [
     "quoridor", "indian_poker", "halli", "davinci", "black_white", "onecard", "gomoku",
+    "abalone", "lost_cities",
     "rummi", "connect4", "othello", "blackjack",
     "yacht", "alkkagi", "spot_diff", "ox_quiz", "reaction",
 ]
@@ -73,6 +77,8 @@ GAME_MODS = {
     "spot_diff": game_spot_diff,
     "ox_quiz": game_ox_quiz,
     "reaction": game_reaction,
+    "abalone": game_abalone,
+    "lost_cities": game_lost_cities,
 }
 GAME_MINS = {
     "halli": 3,
@@ -91,6 +97,8 @@ GAME_MINS = {
     "spot_diff": 3,
     "ox_quiz": 3,
     "reaction": 2,
+    "abalone": 5,
+    "lost_cities": 6,
 }
 BOT_LEVELS = [
     {"id": "easy", "label": "쉬움"},

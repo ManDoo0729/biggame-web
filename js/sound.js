@@ -98,6 +98,23 @@
       round: function () { tone(520, 0.09, 'triangle', 0.055); tone(660, 0.12, 'triangle', 0.05, 0.07); },
       raise: function () { noise(0.06, 0.07, 0, 1800); tone(720, 0.07, 'triangle', 0.055, 0, 980); },
       card: function () { noise(0.05, 0.07, 0, 1800); tone(420, 0.06, 'triangle', 0.045, 0, 620); },
+      /* v2.2.0 — 아발로네 구슬 굴림/탈락 · 알까기 바둑돌 낙하 (가벼운 유리/세라믹 · 묵직한 흑돌) */
+      marble: function () { noise(0.035, 0.05, 0, 2400); tone(640, 0.05, 'sine', 0.035, 0, 500); },
+      marbleRoll: function () { tone(360, 0.12, 'sine', 0.03, 0, 200); noise(0.09, 0.035, 0, 2600); },
+      marbleDrop: function () {
+        tone(1480, 0.05, 'sine', 0.06, 0, 900);
+        tone(2140, 0.07, 'triangle', 0.028, 0.008);
+        noise(0.03, 0.05, 0, 1800);
+        tone(520, 0.1, 'sine', 0.04, 0.035, 380);
+      },
+      stoneDrop: function () {
+        noise(0.06, 0.12, 0, 700);
+        tone(190, 0.13, 'sine', 0.09, 0, 90);
+        tone(660, 0.045, 'square', 0.03, 0.0, 520);
+        noise(0.045, 0.06, 0.09, 900);
+        tone(230, 0.09, 'sine', 0.045, 0.09, 140);
+      },
+      cardSlide: function () { noise(0.07, 0.055, 0, 2100); tone(380, 0.08, 'triangle', 0.04, 0, 560); },
     };
     return {
       play: function (name) { try { if (bank[name] && !muted()) bank[name](); } catch (e) {} },

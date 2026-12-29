@@ -12,6 +12,9 @@
   var STONE_R = 4.3;
   var GRID_N = 18;            /* 19×19 교차점 → 18칸 */
   var PULL_FULL = 34.0;       /* 최대 파워를 만드는 당김 거리(보드 단위) */
+  /* v2.2.0 — 판 밖으로 떨어진 돌의 낙하 연출 (속도 벡터 유지 + 중력 가속 + z축 느낌 축소·회전) */
+  var FALL_DUR = 0.78;        /* 떨어져 나간 순간 → 착지까지 (초) */
+  var FALL_GRAV = 150.0;      /* 화면 아래쪽 중력 가속 (보드 단위/초²) */
 
   function roundRect(c, x, y, w, h, r) {
     c.beginPath();
@@ -131,6 +134,8 @@
         ui._animKey = animSeqKey;
         ui._animDone = false;
         ui._anim = { shot: shots, start: (window.performance ? performance.now() : Date.now()), dur: shots.dur || 1.2 };
+        ui._akLand = {};
+        ui._akLandPulse = null;
       }
       ui._lastView = view;
 
@@ -225,7 +230,14 @@
           var el2 = (now - anim.start) / 1000;
           var frames = anim.shot.frames;
           var total = frames[frames.length - 1][0] || anim.dur || 0.1;
-          if (el2 >= total + 0.12) {
+          /* v2.2.0 — 떨어지는 돌(offs)의 낙하가 끝날 때까지 연출을 유지한다 */
+          var offs0 = anim.shot.offs || [];
+          var fallEnd = total;
+          for (var oi = 0; oi < offs0.length; oi++) {
+            var oe = (offs0[oi].t || 0) + FALL_DUR * 1.1;
+            if (oe > fallEnd) fallEnd = oe;
+          }
+          if (el2 >= fallEnd + 0.12) {
             ui._animDone = true;
             ui._anim = null;
             return { stones: dispStones(ui._lastView ? ui._lastView.stones : view.stones), anim: null };
@@ -411,6 +423,91 @@
         c.restore();
       }
 
+      /* v2.2.0 — 판 밖으로 떨어진 돌: 밀린 속도 벡터를 그대로 유지해 가장자리 밖으로 튕겨 나가고,
+         중력 가속으로 낙하하며 scale 1.0 → 0.55 · 살짝 기울어짐 · 그림자가 멀어지며 흐려짐 · 알파 페이드아웃.
+         착지 순간 묵직한 바둑돌/나무 바닥 착지음 + 미세한 화면 흔들림 + 링 이펙트. */
+      function drawFalling(c, cur, liveView) {
+        if (!cur.anim || !cur.anim.shot) return;
+        var offs = cur.anim.shot.offs || [];
+        if (!offs.length) return;
+        var seqKey = String(cur.anim.shot.seq !== undefined ? cur.anim.shot.seq : '0');
+        if (!ui._akLand) ui._akLand = {};
+        var stArr = liveView.stones || [];
+        var landT = FALL_DUR * 0.72;
+        for (var i = 0; i < offs.length; i++) {
+          var off = offs[i];
+          var dt = cur.anim.el - (off.t || 0);
+          if (dt < 0) continue;
+          if (dt > FALL_DUR * 1.12 + 0.15) continue;
+          var vx = off.vx || 0, vy = off.vy || 0;
+          var x0 = rot ? BOARD - off.x : off.x;
+          var y0 = rot ? BOARD - off.y : off.y;
+          var vx2 = rot ? -vx : vx;
+          var vy2 = rot ? -vy : vy;
+          var tused = Math.min(dt, FALL_DUR * 1.12);
+          var p = Math.min(1, dt / FALL_DUR);
+          var bx = x0 + vx2 * tused;
+          var by = y0 + vy2 * tused + 0.5 * FALL_GRAV * tused * tused;
+          var px = toPx(bx), py = toPx(by);
+          var idx = -1;
+          for (var j = 0; j < stArr.length; j++) if (stArr[j].id === off.id) { idx = j; break; }
+          var owner = idx >= 0 ? stArr[idx].owner : 1;
+          var sc = 1 - 0.45 * p;
+          var tilt = vx2 * 0.011 * p + (vx2 >= 0 ? 1 : -1) * 0.32 * p;
+          var alpha = p < 0.66 ? 1 : Math.max(0, (1 - p) / 0.34);
+          /* 그림자: 돌에서 멀어지며 커지고 흐려짐 */
+          var shx = toPx(x0 + vx2 * tused * 0.5);
+          var shy = toPx(y0 + vy2 * tused * 0.5 + 2 + 22 * p);
+          var shR = Rpx * (1.0 + 0.55 * p);
+          var shA = 0.30 * (1 - 0.85 * p);
+          if (shA > 0.006) {
+            var sg = c.createRadialGradient(shx, shy, shR * 0.25, shx, shy, shR * 1.2);
+            sg.addColorStop(0, 'rgba(40,22,6,' + (shA * 1.8).toFixed(3) + ')');
+            sg.addColorStop(0.6, 'rgba(40,22,6,' + shA.toFixed(3) + ')');
+            sg.addColorStop(1, 'rgba(40,22,6,0)');
+            c.beginPath();
+            c.ellipse(shx, shy, shR * 1.2, shR * 0.82, 0, 0, Math.PI * 2);
+            c.fillStyle = sg;
+            c.fill();
+          }
+          /* 돌 본체 — 스케일 축소 · 기울어짐 · 페이드아웃 */
+          if (alpha > 0.01) {
+            c.save();
+            c.globalAlpha = alpha;
+            c.translate(px, py);
+            c.rotate(tilt);
+            c.scale(sc, sc);
+            drawStone(c, 0, 0, owner, { scale: 1 });
+            c.restore();
+          }
+          /* 착지: 묵직한 착지음 + 미세 흔들림 + 링 이펙트 (돌마다 1회) */
+          var pid = seqKey + ':' + off.id;
+          if (dt >= landT && !ui._akLand[pid]) {
+            ui._akLand[pid] = 1;
+            try { NB.sfx.play('stoneDrop'); } catch (e0) {}
+            try { NB.haptic(10); } catch (e1) {}
+            var ltx = x0 + vx2 * landT;
+            var lty = y0 + vy2 * landT + 0.5 * FALL_GRAV * landT * landT;
+            ui._akLandPulse = { x: toPx(ltx), y: toPx(lty), at: cur.anim.el };
+          }
+        }
+        /* 착지 링 이펙트 */
+        var lp = ui._akLandPulse;
+        if (lp) {
+          var ld = cur.anim.el - lp.at;
+          if (ld >= 0 && ld < 0.32) {
+            var kk2 = ld / 0.32;
+            c.beginPath();
+            c.arc(lp.x, lp.y, Rpx * (0.5 + kk2 * 1.6), 0, Math.PI * 2);
+            c.strokeStyle = 'rgba(255,244,214,' + (0.78 * (1 - kk2)).toFixed(2) + ')';
+            c.lineWidth = 2.4 * (1 - kk2) + 0.6;
+            c.stroke();
+          } else if (ld >= 0.32) {
+            ui._akLandPulse = null;
+          }
+        }
+      }
+
       function draw(now) {
         if (!c2d) return;
         var c = c2d;
@@ -431,6 +528,15 @@
               shakeX += Math.sin(now * 0.09 + ii) * amp;
               shakeY += Math.cos(now * 0.11 + ii) * amp;
             }
+          }
+        }
+        /* v2.2.0 — 떨어진 돌 착지 순간의 미세한 화면 흔들림 (0.16초 감쇠 · 과하지 않게) */
+        if (cur.anim && ui._akLandPulse) {
+          var ldS = cur.anim.el - ui._akLandPulse.at;
+          if (ldS >= 0 && ldS < 0.16) {
+            var la = 2.1 * (1 - ldS / 0.16);
+            shakeX += Math.sin(now * 0.16) * la;
+            shakeY += Math.cos(now * 0.19) * la * 0.7;
           }
         }
         c.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -587,12 +693,21 @@
             c.stroke();
           }
         }
+        /* v2.2.0 — 판 밖으로 떨어져 나가는 돌들 (가장 위 레이어) */
+        drawFalling(c, cur, liveView);
         c.restore();
       }
 
       function needsLoop() {
         if (ui._drag && ui._drag.active) return true;
-        if (ui._anim && ui._anim.shot && ui._anim.shot.frames && ui._anim.shot.frames.length > 1 && !ui._animDone) return true;
+        if (ui._anim && ui._anim.shot && !ui._animDone) {
+          var fr = ui._anim.shot.frames || [];
+          if (fr.length > 1) return true;
+          var offsN = ui._anim.shot.offs || [];
+          var nowMs = window.performance ? performance.now() : Date.now();
+          var elN = (nowMs - ui._anim.start) / 1000;
+          for (var ni = 0; ni < offsN.length; ni++) if (elN < (offsN[ni].t || 0) + FALL_DUR * 1.12) return true;
+        }
         return false;
       }
 

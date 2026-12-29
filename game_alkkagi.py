@@ -254,12 +254,14 @@ def _simulate(stones, idx, dx, dy, power, friction, trace=None):
                 if not s["alive"]:
                     continue
                 if s["x"] < -R * 0.55 or s["x"] > BOARD + R * 0.55 or s["y"] < -R * 0.55 or s["y"] > BOARD + R * 0.55:
+                    # v2.2.0 — 떨어져 나가는 순간의 속도 벡터(vx, vy)를 함께 기록 (클라이언트 낙하 연출용)
+                    evx, evy = s["vx"], s["vy"]
+                    ex, ey = s["x"], s["y"]
                     s["alive"] = False
                     s["vx"] = 0.0
                     s["vy"] = 0.0
-                    ox = max(-6.0, min(BOARD + 6.0, s["x"]))
-                    oy = max(-6.0, min(BOARD + 6.0, s["y"]))
-                    offs.append({"id": s["id"], "x": round(ox, 1), "y": round(oy, 1), "t": round(t, 2)})
+                    offs.append({"id": s["id"], "x": round(ex, 1), "y": round(ey, 1), "t": round(t, 2),
+                                 "vx": round(evx, 1), "vy": round(evy, 1)})
             if not _any_moving():
                 break
         t += DT

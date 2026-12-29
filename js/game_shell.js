@@ -200,6 +200,9 @@
       if (res.game === 'spot_diff' || res.game === 'ox_quiz' || res.game === 'reaction') wantPoll = 800;
       /* v1.9.5 — 흑과 백: 라운드 결과 연출(1.7초)이 끝나는 순간 다음 라운드로 바로 넘어가게 */
       if (res.game === 'black_white' && st.stage === 'reveal') wantPoll = 450;
+      /* v2.2.0 — 아발로네 · 로스트 시티: 상대 차례·봇 응수를 빠르게, 라운드 결과 카운트다운도 촘촘히 */
+      if ((res.game === 'abalone' || res.game === 'lost_cities') && st.phase === 'playing' && st.turn !== NB.mySeat) wantPoll = 600;
+      if (res.game === 'lost_cities' && st.stage === 'round_end') wantPoll = 600;
       if (NB.pollKind !== 'game') setPoll('game', wantPoll);
       else if (NB.pollMs !== wantPoll) setPoll('game', wantPoll);
     }
@@ -724,6 +727,8 @@
       scrEl.classList.toggle('oc-min', st.game === 'onecard');
       scrEl.classList.toggle('gk-min', st.game === 'gomoku');
       scrEl.classList.toggle('bw-min', st.game === 'black_white');
+      scrEl.classList.toggle('ab-min', st.game === 'abalone');
+      scrEl.classList.toggle('lc-min', st.game === 'lost_cities');
     }
     renderTurnBanner(st);
     var rc = $('game-round');

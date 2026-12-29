@@ -9,7 +9,7 @@
   'use strict';
   var NB = (window.NB = window.NB || {});
 
-  NB.APP_VERSION = '2.1.0';
+  NB.APP_VERSION = '2.2.0';
 
   var NB_TEXT = {
     common: {
@@ -470,8 +470,63 @@
       /* v2.0.0 — 결과 시트 안 [복기 보기] 토글 */
       reviewToggle: '복기 보기',
       reviewClose: '복기 접기'
-    }
-    ,
+    },
+    /* v2.2.0 — 아발로네 클래식 (흑백 구슬 밀치기) */
+    abalone: {
+      myTurn: '내 차례',
+      oppTurn: '상대 차례',
+      oppThinking: ' 생각 중…',
+      turnLbl: '차례',
+      capturedLbl: '잡음',
+      hintPick: '내 구슬을 탭해 1~3개 고르세요',
+      hintMove: '화살표를 탭하거나 그 방향으로 드래그!',
+      hintNoMove: '이 줄은 움직일 수 없어요 — 다른 구슬을 고르세요',
+      sumito: 'SUMITO'
+    },
+    /* v2.2.0 — 로스트 시티 (5색 탐험 카드) */
+    lost_cities: {
+      roundWord: '라운드 ',
+      roundEndSuffix: ' 종료',
+      nextRound: '다음 라운드 ▶',
+      me: '나',
+      opp: '상대',
+      oppName: '상대',
+      meTotal: '내 점수',
+      myHand: '내 손패',
+      ptWord: '점',
+      totalWord: '합계',
+      handWord: '손 ',
+      handUnit: '장',
+      deckWord: '뽑기 덱',
+      emptyPile: '비어 있음',
+      emptyCol: '탐험 시작',
+      dropHere: '여기에 놓기',
+      hintDraw: '카드를 1장 뽑으세요 — 뽑기 덱 또는 버림 더미',
+      hintPick: '내 손패에서 카드를 골라 주세요',
+      hintSelected: '',
+      hintTargets: '빛나는 탐험줄에 놓거나 버림 더미에 버리세요',
+      hintDiscardOnly: '버림 더미에 버리세요',
+      needDraw: '이미 카드를 냈어요 — 1장 뽑아 주세요',
+      pickFirst: '먼저 손패에서 카드를 골라 주세요',
+      cantPlayThere: '그 카드는 이 탐험줄에 놓을 수 없어요',
+      statusRoundEnd: '라운드 종료 — 결과를 확인하세요',
+      thinking: ' 차례…',
+      autoStartPre: '잠시 후 자동으로 시작 · ',
+      autoStartPost: '초',
+      overReviewTitle: '라운드별 점수 (나 : 상대)',
+      helpTitle: '로스트 시티 — 룰 한눈에 보기',
+      helpAria: '룰 한눈에 보기',
+      helpLead: '5색 카드 60장으로 탐험 점수를 겨루는 2인 게임!',
+      help1: '한 턴에 ① 카드 1장 내기, ② 카드 1장 뽑기 순서로 진행해요',
+      help2: '내 탐험줄에는 그 색의 마지막 숫자보다 큰 숫자만 오름차순으로 놓아요',
+      help3: '악수(×2) 카드는 숫자를 놓기 전에만 · 최대 3장까지 놓아요',
+      help4: '아무 색 버림더미에 앞면으로 버릴 수 있고, 방금 버린 카드는 바로 못 뽑아요',
+      help5: '뽑기 덱 또는 5색 버림더미 맨 위에서 1장 뽑아요',
+      help6: '뽑기 덱의 마지막 카드를 뽑으면 라운드 종료 · 기본은 3라운드 합산!',
+      helpScore: '빈 탐험줄 = 0점 · 악수만 놓으면 -40 / -60 / -80점',
+      helpScore2: '카드를 놓았으면 (숫자 합계 − 20) × (1 + 악수 수)',
+      helpScore3: '그 줄에 카드가 총 8장 이상이면 +20 보너스 (배수 안 함)'
+    },
     theme: {
       title: '테마',
       bear: '곰 테마',
@@ -494,6 +549,17 @@
 
   /* ---------------- 업데이트 공지 게시판 (패치노트) ---------------- */
   var CHANGELOG = [
+    {
+      version: "2.2.0", date: "2026.12.29", title: "《빅게임》 v2.2.0 아발로네 · 로스트 시티",
+      items: [
+        "⚫ 아발로네 클래식 — 흑백 구슬 밀치기 신규",
+        "🃏 로스트 시티 — 5색 탐험 카드 신규",
+        "💧 구슬·바둑돌 떨어지는 낙하 연출 강화",
+        "🎯 수미토 배지 · 6칸 탈락 트레이 · 봇",
+        "🃏 오름차순 탐험 · ×2 베팅 · 8장보너스",
+        "📖 룰 도움말 · 이제 18가지 게임!",
+      ],
+    },
     {
       version: "2.1.0", date: "2026.12.29", title: "《빅게임》 v2.1.0 코인 · 뽑기 · 상점 · 내 캐릭터",
       items: [
