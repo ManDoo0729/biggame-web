@@ -41,12 +41,14 @@ import game_reaction  # noqa: E402
 # v2.2.0 — 신규 2인 전용 게임 2종 (아발로네 클래식 · 로스트 시티)
 import game_abalone  # noqa: E402
 import game_lost_cities  # noqa: E402
+# v2.4.0 — 19번째 게임 《머핀 타임》 (2~8인 코믹 카드 배틀)
+import game_muffin_time  # noqa: E402
 # v2.1.0 — 코인 경제 · 상점 카탈로그 · 캡슐 가챠 (역할별 모듈 분리)
 import economy  # noqa: E402
 import gacha  # noqa: E402
 import shop_data  # noqa: E402
 
-APP_VERSION = "2.3.0"
+APP_VERSION = "2.4.0"
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 DATA_DIR = os.environ.get("DATA_DIR", BASE_DIR)
 DB_PATH = os.path.join(DATA_DIR, "neon_board.db")
@@ -59,6 +61,7 @@ GAME_ORDER = [
     "abalone", "lost_cities",
     "rummi", "connect4", "othello", "blackjack",
     "yacht", "alkkagi", "spot_diff", "ox_quiz", "reaction",
+    "muffin_time",
 ]
 GAME_MODS = {
     "halli": game_halli,
@@ -79,6 +82,7 @@ GAME_MODS = {
     "reaction": game_reaction,
     "abalone": game_abalone,
     "lost_cities": game_lost_cities,
+    "muffin_time": game_muffin_time,
 }
 GAME_MINS = {
     "halli": 3,
@@ -99,6 +103,7 @@ GAME_MINS = {
     "reaction": 2,
     "abalone": 5,
     "lost_cities": 6,
+    "muffin_time": 6,
 }
 BOT_LEVELS = [
     {"id": "easy", "label": "쉬움"},

@@ -100,7 +100,7 @@ def main():
     print("\n== 2. CORS · 헬스체크 · /api/load ==")
     r_load = c0.get("/api/load")
     j = r_load.get_json()
-    check("GET /api/load → 200 ok + 게임 18종", r_load.status_code == 200 and j and j.get("ok") and len(j.get("games", [])) == 18,
+    check("GET /api/load → 200 ok + 게임 19종", r_load.status_code == 200 and j and j.get("ok") and len(j.get("games", [])) == 19,
           f"{r_load.status_code} games={len(j.get('games', [])) if j else 0}")
     check("/api/load Access-Control-Allow-Origin: *", r_load.headers.get("Access-Control-Allow-Origin") == "*",
           r_load.headers.get("Access-Control-Allow-Origin"))

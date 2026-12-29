@@ -203,6 +203,8 @@
       /* v2.2.0 — 아발로네 · 로스트 시티: 상대 차례·봇 응수를 빠르게, 라운드 결과 카운트다운도 촘촘히 */
       if ((res.game === 'abalone' || res.game === 'lost_cities') && st.phase === 'playing' && st.turn !== NB.mySeat) wantPoll = 600;
       if (res.game === 'lost_cities' && st.stage === 'round_end') wantPoll = 600;
+      /* v2.4.0 — 머핀 타임: 카운터 찬스·미니게임 중엔 촘촘히, 상대/봇 차례도 빠르게 */
+      if (res.game === 'muffin_time' && st.phase === 'playing') { if (st.window || st.mini) wantPoll = 450; else if (st.turn !== NB.mySeat) wantPoll = 650; }
       if (NB.pollKind !== 'game') setPoll('game', wantPoll);
       else if (NB.pollMs !== wantPoll) setPoll('game', wantPoll);
     }
@@ -729,6 +731,7 @@
       scrEl.classList.toggle('bw-min', st.game === 'black_white');
       scrEl.classList.toggle('ab-min', st.game === 'abalone');
       scrEl.classList.toggle('lc-min', st.game === 'lost_cities');
+      scrEl.classList.toggle('mt-min', st.game === 'muffin_time');
     }
     renderTurnBanner(st);
     var rc = $('game-round');

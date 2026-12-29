@@ -722,7 +722,7 @@
   function openChangeGameModal(res) {
     if (!(res.you && res.you.host)) { NB.toast(T.shell.changeGameHostOnly, '', 1500); return; }
     var games = NB.allGames();
-    var FEAT = ['quoridor', 'indian_poker', 'halli', 'davinci', 'black_white', 'onecard', 'gomoku'];
+    var FEAT = ['muffin_time', 'quoridor', 'indian_poker', 'halli', 'davinci', 'black_white', 'onecard', 'gomoku'];
     var ordered = [];
     FEAT.forEach(function (id) { for (var i = 0; i < games.length; i++) if (games[i].id === id) { ordered.push(games[i]); break; } });
     games.forEach(function (g) { if (FEAT.indexOf(g.id) < 0) ordered.push(g); });

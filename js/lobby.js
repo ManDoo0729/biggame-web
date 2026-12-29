@@ -153,7 +153,7 @@
   NB.tileMeta = tileMeta;
 
   /* v1.9.5 — 맨 위 핵심 7종 순서: 쿼리도 · 인디언 포커 · 할리갈리 · 다빈치 코드 · 흑과 백 · 원카드 · 오목 */
-  var FEATURED = ['quoridor', 'indian_poker', 'halli', 'davinci', 'black_white', 'onecard', 'gomoku'];
+  var FEATURED = ['muffin_time', 'quoridor', 'indian_poker', 'halli', 'davinci', 'black_white', 'onecard', 'gomoku'];
   var FEATURED_BADGE = 4;
   NB.FEATURED = FEATURED;
   function renderGameGrid() {

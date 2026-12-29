@@ -1,0 +1,415 @@
+/* 빅게임 — 머핀 타임 (css/g_muffin_time.css) · v2.4.0 신규
+   담당: .mt-* — 코믹 팝아트(청록 테이블 · 굵은 검정 외곽선 · 하프톤) ·
+         빨강 TRAP / 파랑 ACTION / 초록 COUNTER 3색 카드 · 병맛 머핀 SVG 일러스트 ·
+         뒷면 함정 슬롯 3칸 · 카운터 찬스 배너 · 미니게임 모달 · 노란 '머핀 타임!' 발광 버튼 */
+
+/* ---------- 화면 뼈대 ---------- */
+#screen-game.mt-min > .game-top,
+#screen-game.mt-min > .game-status { display: none !important; }
+#screen-game.mt-min {
+  padding: 0 !important;
+  background-color: #12859c;
+  background-image:
+    radial-gradient(circle at 18% 12%, rgba(255,255,255,.20) 0 3px, transparent 4px),
+    radial-gradient(circle at 74% 30%, rgba(255,255,255,.14) 0 2px, transparent 3px),
+    radial-gradient(120% 70% at 50% 0%, rgba(96,230,236,.45) 0%, rgba(96,230,236,0) 58%),
+    linear-gradient(180deg, #1090a8 0%, #0d7b93 55%, #0a6780 100%);
+  background-size: 46px 46px, 34px 34px, auto, auto;
+}
+#screen-game.mt-min .board {
+  background: transparent !important; padding: 0 !important; gap: 0 !important;
+  outline: none !important; border-radius: 0 !important; box-shadow: none !important;
+  display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; width: 100%;
+  max-width: 540px; margin: 0 auto; overflow: hidden;
+}
+#screen-game.mt-min.turn-mine .board { box-shadow: none !important; outline-color: transparent !important; }
+#screen-game.mt-min .controls { display: none !important; }
+#screen-game.mt-min .emote-fab {
+  top: calc(env(safe-area-inset-top, 0px) + 9px); right: auto; left: 52px;
+  width: 32px; height: 32px; font-size: 16px; opacity: .95; z-index: 40;
+  background: #fff8dc; border: 2px solid #111; box-shadow: 0 2px 0 #111;
+}
+#screen-game.mt-min .emote-tray { top: calc(env(safe-area-inset-top, 0px) + 48px); }
+
+.mt-wrap {
+  position: relative; box-sizing: border-box; width: 100%; height: 100%;
+  display: flex; flex-direction: column; align-items: stretch; gap: 5px;
+  padding: calc(env(safe-area-inset-top, 0px) + 6px) 8px calc(env(safe-area-inset-bottom, 0px) + 6px);
+  font-family: var(--font-ui); color: #111; overflow: hidden;
+}
+
+/* ---------- 1) 상단 바 ---------- */
+.mt-top { flex: 0 0 auto; display: flex; align-items: center; justify-content: space-between; gap: 6px; height: 38px; }
+.mt-icon {
+  flex: none; width: 34px; height: 34px; padding: 0; border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+  background: #fff8dc; border: 2.5px solid #111; box-shadow: 0 2px 0 #111;
+  font-size: 17px; font-weight: 900; color: #111; line-height: 1;
+  touch-action: manipulation; -webkit-tap-highlight-color: transparent;
+}
+.mt-icon:active { transform: translateY(2px); box-shadow: none; }
+.mt-logo { flex: 1 1 auto; display: flex; align-items: center; justify-content: center; gap: 6px; min-width: 0; }
+.mt-logo b {
+  font-family: var(--font-head); font-weight: 900; font-size: 18px; letter-spacing: .06em;
+  color: #FFE14D; text-shadow: 2px 2px 0 #111, -1px -1px 0 #111, 1px -1px 0 #111, -1px 1px 0 #111;
+  white-space: nowrap;
+}
+.mt-turnpill {
+  flex: none; font-size: 10.5px; font-weight: 900; padding: 3px 8px; border-radius: 999px;
+  background: #111; color: #FFE14D; white-space: nowrap; border: 2px solid #FFE14D;
+}
+.mt-turnpill.mine { background: #FFE14D; color: #111; border-color: #111; }
+.mt-turnpill.wait { background: #f4f4f4; color: #333; border-color: #111; }
+
+/* ---------- 2) 플레이어 칩 바 ---------- */
+.mt-players {
+  flex: 0 0 auto; display: flex; gap: 5px; overflow-x: auto; overflow-y: hidden;
+  padding: 2px 1px 3px; scrollbar-width: none; -webkit-overflow-scrolling: touch;
+}
+.mt-players::-webkit-scrollbar { display: none; }
+.mt-pchip {
+  flex: none; display: flex; align-items: center; gap: 4px; height: 32px; padding: 0 8px 0 4px;
+  background: #fff; border: 2.5px solid #111; border-radius: 999px; box-shadow: 0 2px 0 #111;
+  font-size: 11px; font-weight: 800; white-space: nowrap;
+}
+.mt-pchip.turn { background: #FFE14D; }
+.mt-pchip.me { border-color: #111; box-shadow: 0 2px 0 #111, inset 0 0 0 1.5px #e4572e; }
+.mt-pchip.declared { background: #ffe9a8; animation: mt-glow 1.1s ease-in-out infinite alternate; }
+.mt-pchip.skip { opacity: .55; }
+.mt-pav {
+  width: 24px; height: 24px; border-radius: 50%; flex: none; display: flex; align-items: center; justify-content: center;
+  background: #e4572e; color: #fff; font-family: var(--font-head); font-weight: 900; font-size: 12px; border: 2px solid #111;
+}
+.mt-pchip:nth-child(4n+2) .mt-pav { background: #3b82f6; }
+.mt-pchip:nth-child(4n+3) .mt-pav { background: #22a34a; }
+.mt-pchip:nth-child(4n+4) .mt-pav { background: #8b5cf6; }
+.mt-pname { max-width: 78px; overflow: hidden; text-overflow: ellipsis; }
+.mt-pcnt { font-family: var(--font-num); font-weight: 900; font-size: 12px; }
+.mt-pcnt.near { color: #d9480f; }
+.mt-ptrap { font-size: 10px; color: #7a3b1a; }
+.mt-pdecl { font-size: 9.5px; font-weight: 900; background: #111; color: #FFE14D; border-radius: 4px; padding: 1px 4px; }
+@keyframes mt-glow { from { box-shadow: 0 2px 0 #111, 0 0 0 rgba(255,193,7,0); } to { box-shadow: 0 2px 0 #111, 0 0 12px rgba(255,170,0,.95); } }
+
+/* ---------- 3) 테이블 ---------- */
+.mt-table {
+  position: relative; flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; gap: 6px;
+  padding: 8px 8px 10px; border-radius: 16px; border: 3.5px solid #111;
+  background-color: #1fa6b8;
+  background-image:
+    radial-gradient(rgba(255,255,255,.16) 1.5px, transparent 1.8px),
+    linear-gradient(180deg, #34c3cf 0%, #1a9cb2 100%);
+  background-size: 14px 14px, auto;
+  box-shadow: inset 0 0 0 3px rgba(255,255,255,.25), inset 0 -8px 18px rgba(0,40,60,.25);
+  overflow: hidden;
+}
+
+/* 뽑기 더미 · 스택 · 버린 더미 */
+.mt-piles { flex: 0 0 auto; display: flex; align-items: flex-start; justify-content: space-between; gap: 6px; }
+.mt-pile {
+  position: relative; flex: 0 0 78px; height: 94px; padding: 0; border: 3px solid #111; border-radius: 12px;
+  display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 1px;
+  font-family: var(--font-head); font-weight: 900; font-size: 10.5px; color: #fff;
+  background: #f3d9a4; box-shadow: 0 4px 0 #111; touch-action: manipulation; -webkit-tap-highlight-color: transparent;
+  overflow: hidden;
+}
+.mt-pile.draw { background: linear-gradient(160deg, #ffe7a8 0%, #f0b95a 100%); color: #111; }
+.mt-pile.draw::before, .mt-pile.discard::before {
+  content: ''; position: absolute; left: 50%; top: 8px; width: 48px; height: 48px; margin-left: -24px; border-radius: 8px;
+  border: 2.5px solid #111; background: #fff6dd;
+}
+.mt-pile.discard { background: linear-gradient(160deg, #8a8f98 0%, #5d636c 100%); }
+.mt-pile.discard::before { background: #e9e2d0; }
+.mt-pile .mt-pile-ico { position: absolute; left: 50%; top: 15px; width: 32px; height: 32px; margin-left: -16px; z-index: 1; }
+.mt-pile b { position: relative; z-index: 1; font-size: 11px; }
+.mt-pile span { position: relative; z-index: 1; font-size: 10px; font-weight: 800; margin-bottom: 2px; padding: 0 5px; border-radius: 6px; background: #111; color: #FFE14D; }
+.mt-pile.draw.can { animation: mt-pulse 1s ease-in-out infinite alternate; cursor: pointer; }
+.mt-pile.draw.can:active { transform: translateY(3px); box-shadow: 0 1px 0 #111; }
+@keyframes mt-pulse { from { box-shadow: 0 4px 0 #111, 0 0 0 rgba(255,225,77,0); } to { box-shadow: 0 4px 0 #111, 0 0 16px 3px rgba(255,225,77,.95); } }
+
+.mt-stack { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: flex-start; gap: 3px; }
+.mt-stackcard {
+  width: 100%; max-width: 150px; padding: 4px 6px; border: 2.5px solid #111; border-radius: 9px;
+  background: #fff; box-shadow: 0 3px 0 #111; text-align: center; animation: mt-pop .22s ease-out;
+}
+.mt-stackcard .mt-sc-top { display: flex; align-items: center; justify-content: center; gap: 4px; font-size: 9.5px; font-weight: 900; }
+.mt-stackcard .mt-sc-kind { padding: 1px 5px; border-radius: 999px; color: #fff; border: 1.5px solid #111; }
+.mt-stackcard.mt-k-trap .mt-sc-kind { background: #e23b2e; }
+.mt-stackcard.mt-k-action .mt-sc-kind { background: #2f7fd8; }
+.mt-stackcard.mt-k-counter .mt-sc-kind { background: #1f9d4c; }
+.mt-stackcard .mt-sc-name { font-family: var(--font-head); font-weight: 900; font-size: 12px; line-height: 1.15; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mt-stackcard .mt-sc-desc { font-size: 9.5px; color: #444; line-height: 1.2; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.mt-stackcard .mt-sc-owner { font-size: 9px; font-weight: 800; color: #666; }
+.mt-stackcard.mt-chain2 { transform: translateY(-2px) scale(.94); }
+.mt-stackmore { font-size: 9.5px; font-weight: 900; color: #fff; background: #111; border-radius: 999px; padding: 1px 7px; }
+.mt-stackempty { font-size: 10px; font-weight: 800; color: rgba(255,255,255,.85); padding-top: 26px; text-align: center; text-shadow: 0 1px 0 rgba(0,0,0,.35); }
+@keyframes mt-pop { from { transform: scale(.7); opacity: .2; } to { transform: scale(1); opacity: 1; } }
+
+/* 내 앞 함정 슬롯 3칸 */
+.mt-traps { flex: 0 0 auto; display: flex; gap: 6px; justify-content: center; }
+.mt-tslot {
+  flex: 1 1 0; max-width: 104px; height: 62px; border-radius: 10px; padding: 3px 4px;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; text-align: center;
+  border: 2.5px dashed rgba(255,255,255,.8); background: rgba(255,255,255,.14); color: #fff;
+  font-size: 9px; font-weight: 900; line-height: 1.15;
+}
+.mt-tslot.filled {
+  border: 2.5px solid #111; border-style: solid; color: #111;
+  background: repeating-linear-gradient(45deg, #ffe0b8 0 6px, #ffd199 6px 12px);
+  box-shadow: 0 3px 0 #111;
+}
+.mt-tslot .mt-tslot-ico { width: 26px; height: 26px; }
+.mt-tslot.filled .mt-tslot-name { font-family: var(--font-head); font-size: 9.5px; max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mt-tslot.filled .mt-tslot-tag { font-size: 8px; background: #111; color: #FFE14D; padding: 0 4px; border-radius: 4px; }
+
+/* 메시지 줄 */
+.mt-msg {
+  min-height: 24px; display: flex; align-items: center; justify-content: center;
+  padding: 0 8px; border-radius: 999px; background: rgba(0,0,0,.72); color: #fff;
+  font-size: 10.5px; font-weight: 800; text-align: center; line-height: 1.15;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.mt-msg em { font-style: normal; color: #FFE14D; }
+
+/* 머핀 타임! 버튼 (우하단 노란 발광 — 메시지 줄과 나란히) */
+.mt-bottomrow { flex: 0 0 auto; display: flex; align-items: center; gap: 6px; }
+.mt-msg { flex: 1 1 auto; }
+.mt-muffin {
+  flex: 0 0 auto; display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1;
+  min-width: 92px; height: 48px; padding: 3px 9px; border-radius: 13px;
+  border: 3px solid #111; background: linear-gradient(180deg, #cfd3d6, #9aa0a6); color: #4b5563;
+  font-family: var(--font-head); font-weight: 900; font-size: 12px; letter-spacing: -.2px;
+  box-shadow: 0 4px 0 #111; touch-action: manipulation; -webkit-tap-highlight-color: transparent;
+  transform: rotate(-3deg); opacity: .9; white-space: nowrap;
+}
+.mt-muffin small { font-family: var(--font-ui); font-size: 8px; font-weight: 800; margin-top: 2px; }
+.mt-muffin.on {
+  background: linear-gradient(180deg, #fff176 0%, #ffc107 55%, #ff9800 100%); color: #111; opacity: 1;
+  animation: mt-muffin-glow .75s ease-in-out infinite alternate; cursor: pointer;
+}
+.mt-muffin.on:active { transform: rotate(-3deg) translateY(3px); box-shadow: 0 1px 0 #111; }
+.mt-muffin.declared { background: linear-gradient(180deg, #ffe082, #ffb300); color: #111; opacity: 1; }
+@keyframes mt-muffin-glow {
+  from { box-shadow: 0 4px 0 #111, 0 0 10px 2px rgba(255,213,0,.75); filter: brightness(1); }
+  to { box-shadow: 0 4px 0 #111, 0 0 26px 8px rgba(255,230,60,1); filter: brightness(1.1); }
+}
+
+/* ---------- 4) 카운터 찬스 배너 ---------- */
+.mt-counter {
+  flex: 0 0 auto; display: flex; flex-direction: column; gap: 4px; padding: 6px 8px;
+  border-radius: 12px; border: 3px solid #111; background: #e9ffe9;
+  box-shadow: 0 3px 0 #111, 0 0 0 3px rgba(255,225,77,.9);
+  animation: mt-pop .2s ease-out;
+}
+.mt-counter-head { display: flex; align-items: center; gap: 6px; font-size: 11px; font-weight: 900; }
+.mt-counter-head .mt-ct-title { flex: 1 1 auto; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mt-counter-head .mt-cd { flex: none; font-family: var(--font-num); font-weight: 900; font-size: 13px; background: #111; color: #FFE14D; border-radius: 999px; padding: 1px 8px; }
+.mt-counter-cards { display: flex; gap: 5px; overflow-x: auto; padding-bottom: 1px; }
+.mt-cbtn {
+  flex: none; display: flex; flex-direction: column; align-items: flex-start; gap: 1px; text-align: left;
+  padding: 5px 9px; border-radius: 9px; border: 2.5px solid #111; background: linear-gradient(180deg, #7ee28f, #2eae55);
+  color: #fff; font-weight: 900; font-size: 11px; box-shadow: 0 2px 0 #111; text-shadow: 0 1px 0 rgba(0,0,0,.35);
+  touch-action: manipulation; max-width: 150px;
+}
+.mt-cbtn small { font-size: 8.5px; font-weight: 700; opacity: .95; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; text-shadow: none; }
+.mt-cbtn:active { transform: translateY(2px); box-shadow: none; }
+.mt-passbtn {
+  flex: none; padding: 0 12px; height: 36px; border-radius: 9px; border: 2.5px solid #111;
+  background: #fff; font-weight: 900; font-size: 11px; box-shadow: 0 2px 0 #111; touch-action: manipulation;
+}
+.mt-counter-wait { font-size: 10px; font-weight: 800; color: #2f6b3a; }
+
+/* ---------- 5) 내 손패 ---------- */
+.mt-handzone { flex: 0 0 auto; display: flex; flex-direction: column; gap: 2px; }
+.mt-handinfo { display: flex; align-items: center; justify-content: space-between; padding: 0 4px; color: #fff; font-size: 10.5px; font-weight: 900; text-shadow: 0 1px 0 rgba(0,0,0,.4); }
+.mt-handinfo b { font-family: var(--font-num); font-size: 15px; color: #FFE14D; }
+.mt-handinfo .mt-hi-right { font-size: 10px; opacity: .95; }
+.mt-hand {
+  display: flex; align-items: flex-end; gap: 0; overflow-x: auto; overflow-y: hidden;
+  padding: 4px 4px 5px; min-height: 130px; scrollbar-width: none; -webkit-overflow-scrolling: touch;
+}
+.mt-hand::-webkit-scrollbar { display: none; }
+.mt-hcard {
+  flex: 0 0 80px; height: 120px; margin-left: -26px; padding: 0; border: none; background: transparent;
+  touch-action: manipulation; -webkit-tap-highlight-color: transparent; position: relative;
+  transition: transform .14s ease;
+}
+.mt-hcard:first-child { margin-left: 0; }
+.mt-hcard.sel { transform: translateY(-10px) scale(1.06); z-index: 5; }
+.mt-hcard.idle { filter: saturate(.82) brightness(.95); }
+
+/* ---------- 카드 본체 (3색) ---------- */
+.mt-card {
+  box-sizing: border-box; width: 80px; height: 120px; border-radius: 9px; border: 2.5px solid #111;
+  overflow: hidden; display: flex; flex-direction: column; box-shadow: 0 3px 0 #111; background: #fff;
+  text-align: left;
+}
+.mt-card.mt-big { width: 96px; height: 134px; }
+.mt-card .mt-c-top {
+  flex: 0 0 auto; display: flex; align-items: center; justify-content: space-between; gap: 2px;
+  height: 20px; padding: 0 4px; color: #fff; font-family: var(--font-head); font-weight: 900; font-size: 9.5px;
+  letter-spacing: .03em; border-bottom: 2px solid #111; text-shadow: 0 1px 0 rgba(0,0,0,.35);
+}
+.mt-card .mt-c-ico { font-size: 10px; line-height: 1; }
+.mt-card.mt-k-trap .mt-c-top { background: #e23b2e; }
+.mt-card.mt-k-trap { background: linear-gradient(180deg, #ffe1d6 0%, #fff3ec 100%); }
+.mt-card.mt-k-action .mt-c-top { background: #2f7fd8; }
+.mt-card.mt-k-action { background: linear-gradient(180deg, #d8ecff 0%, #f1f8ff 100%); }
+.mt-card.mt-k-counter .mt-c-top { background: #1f9d4c; }
+.mt-card.mt-k-counter { background: linear-gradient(180deg, #d6f5df 0%, #effbf3 100%); }
+.mt-card .mt-c-art { flex: 1 1 auto; display: flex; align-items: center; justify-content: center; min-height: 0; padding: 1px 0; }
+.mt-card .mt-c-art svg { width: 42px; height: 42px; display: block; }
+.mt-card.mt-big .mt-c-art svg { width: 60px; height: 60px; }
+.mt-card .mt-c-name {
+  flex: 0 0 auto; padding: 1px 3px; font-family: var(--font-head); font-weight: 900; font-size: 9.5px; line-height: 1.08;
+  color: #111; background: #fff; border-top: 2px solid #111; text-align: center;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.mt-card.mt-big .mt-c-name { font-size: 11.5px; }
+.mt-card .mt-c-desc {
+  flex: 0 0 auto; padding: 1px 3px 2px; font-size: 7.5px; line-height: 8.6px; color: #333;
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; text-align: center;
+  max-height: 17.2px; word-break: keep-all; overflow-wrap: break-word;
+}
+.mt-card.mt-big .mt-c-desc { font-size: 9px; line-height: 11px; max-height: 22px; -webkit-line-clamp: 2; }
+.mt-card.mt-mini-art .mt-c-desc { display: none; }
+
+/* ---------- 6) 선택 카드 시트 (손패 위 미리보기) ---------- */
+.mt-wrap.mt-sel .mt-handzone { display: none; }
+.mt-sheet {
+  position: relative; flex: 0 0 auto; z-index: 25;
+  display: flex; gap: 8px; align-items: stretch; padding: 8px;
+  border-radius: 14px; border: 3px solid #111; background: #fffdf2; box-shadow: 0 5px 0 #111, 0 10px 22px rgba(0,0,0,.35);
+  animation: mt-pop .16s ease-out;
+}
+.mt-sheet .mt-sheet-card { flex: none; }
+.mt-sheet-info { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.mt-sheet-name { font-family: var(--font-head); font-weight: 900; font-size: 13px; line-height: 1.1; }
+.mt-sheet-kind { font-size: 9.5px; font-weight: 900; align-self: flex-start; padding: 1px 6px; border-radius: 999px; color: #fff; border: 1.5px solid #111; }
+.mt-sheet-kind.trap { background: #e23b2e; }
+.mt-sheet-kind.action { background: #2f7fd8; }
+.mt-sheet-kind.counter { background: #1f9d4c; }
+.mt-sheet-desc { font-size: 10.5px; line-height: 1.25; color: #333; flex: 1 1 auto; overflow-y: auto; min-height: 0; }
+.mt-sheet-btns { display: flex; gap: 5px; flex-wrap: wrap; }
+.mt-abtn {
+  padding: 7px 11px; border-radius: 9px; border: 2.5px solid #111; background: #FFE14D; color: #111;
+  font-weight: 900; font-size: 11.5px; box-shadow: 0 3px 0 #111; touch-action: manipulation; line-height: 1;
+}
+.mt-abtn:active { transform: translateY(2px); box-shadow: 0 1px 0 #111; }
+.mt-abtn.blue { background: #2f7fd8; color: #fff; text-shadow: 0 1px 0 rgba(0,0,0,.3); }
+.mt-abtn.green { background: #2eae55; color: #fff; text-shadow: 0 1px 0 rgba(0,0,0,.3); }
+.mt-abtn.red { background: #e23b2e; color: #fff; }
+.mt-abtn.grey { background: #e5e7eb; color: #111; }
+.mt-abtn.sm { padding: 5px 8px; font-size: 10.5px; font-weight: 800; }
+.mt-sheet-hint { font-size: 9.5px; font-weight: 800; color: #7a4b12; }
+
+/* ---------- 7) 미니게임 모달 ---------- */
+.mt-mini {
+  position: absolute; inset: 0; z-index: 30; display: flex; align-items: center; justify-content: center;
+  padding: 14px; background: rgba(4, 30, 40, .72); animation: mt-fade .16s ease-out;
+}
+@keyframes mt-fade { from { opacity: 0; } to { opacity: 1; } }
+.mt-mini-box {
+  width: 100%; max-width: 340px; max-height: 100%; overflow-y: auto; display: flex; flex-direction: column; gap: 8px;
+  padding: 12px; border-radius: 16px; border: 3.5px solid #111; background: #fffbe8;
+  box-shadow: 0 6px 0 #111, 0 14px 30px rgba(0,0,0,.45);
+}
+.mt-mini-head { display: flex; align-items: center; gap: 6px; }
+.mt-mini-bolt { width: 26px; height: 26px; flex: none; display: flex; align-items: center; justify-content: center; border-radius: 50%; background: #6d28d9; color: #FFE14D; font-size: 15px; border: 2.5px solid #111; }
+.mt-mini-title { flex: 1 1 auto; font-family: var(--font-head); font-weight: 900; font-size: 15px; line-height: 1.1; }
+.mt-mini-cd { flex: none; font-family: var(--font-num); font-weight: 900; font-size: 13px; background: #111; color: #FFE14D; border-radius: 999px; padding: 1px 8px; }
+.mt-mini-desc { font-size: 11px; line-height: 1.3; color: #333; }
+.mt-mini-q { font-family: var(--font-head); font-weight: 900; font-size: 14px; line-height: 1.25; padding: 8px; border-radius: 10px; background: #fff; border: 2.5px solid #111; }
+.mt-mini-opts { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.mt-opt {
+  min-height: 46px; padding: 6px 8px; border-radius: 10px; border: 2.5px solid #111; background: #fff;
+  font-weight: 900; font-size: 12px; box-shadow: 0 3px 0 #111; touch-action: manipulation; line-height: 1.15;
+  -webkit-tap-highlight-color: transparent;
+}
+.mt-opt:active { transform: translateY(2px); box-shadow: none; }
+.mt-opt.chosen { background: #FFE14D; }
+.mt-opt:disabled { opacity: .55; }
+.mt-rps { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 6px; }
+.mt-rps .mt-opt { font-size: 13px; min-height: 62px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; }
+.mt-rps .mt-opt b { font-size: 24px; line-height: 1; }
+.mt-nums { display: grid; grid-template-columns: repeat(5, 1fr); gap: 5px; }
+.mt-nums .mt-opt { font-size: 17px; min-height: 48px; padding: 0; }
+.mt-reflex-btn {
+  height: 120px; border-radius: 16px; border: 3.5px solid #111; box-shadow: 0 5px 0 #111;
+  font-family: var(--font-head); font-weight: 900; font-size: 22px; color: #fff; letter-spacing: .04em;
+  background: linear-gradient(180deg, #f0523b, #c0271a); text-shadow: 0 2px 0 rgba(0,0,0,.35);
+  touch-action: manipulation; -webkit-tap-highlight-color: transparent; display: flex; align-items: center; justify-content: center;
+}
+.mt-reflex-btn:active { transform: translateY(3px); box-shadow: 0 2px 0 #111; }
+.mt-reflex-btn.go { background: linear-gradient(180deg, #7ee28f, #1f9d4c); font-size: 26px; animation: mt-muffin-glow .5s ease-in-out infinite alternate; color: #fff; }
+.mt-reflex-btn.wait { background: #9aa0a6; border-color: #111; font-size: 16px; box-shadow: 0 3px 0 #111; }
+.mt-mini-done { font-size: 12px; font-weight: 900; text-align: center; padding: 8px; border-radius: 10px; background: #e8f4ff; border: 2px solid #2f7fd8; color: #144a8a; line-height: 1.3; }
+.mt-mini-done.foul { background: #ffe3df; border-color: #e23b2e; color: #9b1c12; }
+.mt-mini-done.good { background: #def7e4; border-color: #1f9d4c; color: #145c2c; }
+.mt-mini-reveal { display: flex; flex-direction: column; gap: 4px; }
+.mt-rev-row { display: flex; align-items: center; justify-content: space-between; gap: 6px; font-size: 11.5px; font-weight: 800; padding: 5px 8px; border-radius: 8px; background: #fff; border: 2px solid #111; }
+.mt-rev-row.me { background: #fff7cc; }
+.mt-rev-row b { font-family: var(--font-head); font-size: 12px; }
+.mt-mini-result { font-size: 11.5px; font-weight: 900; line-height: 1.3; padding: 7px 8px; border-radius: 9px; background: #FFE14D; border: 2.5px solid #111; }
+.mt-mini-foot { display: flex; align-items: center; justify-content: space-between; font-size: 10px; font-weight: 800; color: #555; }
+
+/* ---------- 8) 룰 도움말 ---------- */
+.mt-help-body { display: flex; flex-direction: column; gap: 6px; font-size: 12px; line-height: 1.55; color: #2b2b2b; }
+.mt-help-lead { font-weight: 900; font-size: 13px; margin: 0; }
+.mt-help-list { margin: 0; padding-left: 18px; }
+.mt-help-list li { margin: 2px 0; }
+.mt-help-legend { display: flex; gap: 6px; flex-wrap: wrap; }
+.mt-help-pill { font-size: 10px; font-weight: 900; color: #fff; padding: 2px 7px; border-radius: 999px; border: 1.5px solid #111; }
+.mt-help-pill.trap { background: #e23b2e; }
+.mt-help-pill.action { background: #2f7fd8; }
+.mt-help-pill.counter { background: #1f9d4c; }
+
+/* ---------- 9) 결과(over) 보조 ---------- */
+.mt-over-extra { display: flex; flex-direction: column; gap: 4px; font-size: 11.5px; font-weight: 800; }
+.mt-over-row { display: flex; justify-content: space-between; padding: 3px 6px; border-radius: 6px; background: #f7f1e3; }
+.mt-over-row.me { background: #fff3bf; }
+
+/* ---------- 반응형: 좁은 화면 ---------- */
+@media (max-height: 700px) {
+  .mt-tslot { height: 52px; }
+  .mt-hcard { height: 110px; flex-basis: 74px; }
+  .mt-card { width: 74px; height: 110px; }
+  .mt-card .mt-c-art svg { width: 38px; height: 38px; }
+  .mt-hand { min-height: 110px; }
+  .mt-pile { height: 82px; flex-basis: 70px; }
+}
+
+/* ---------- 10) 가운데 무대 (코믹 머핀 + 10장 게이지) ---------- */
+.mt-stage {
+  flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: 6px; padding: 4px 6px; text-align: center;
+}
+.mt-stage-art { width: 118px; height: 118px; flex: none; filter: drop-shadow(0 5px 0 rgba(0,0,0,.28)); }
+.mt-stage-art svg { width: 100%; height: 100%; display: block; animation: mt-bob 2.2s ease-in-out infinite alternate; }
+@keyframes mt-bob { from { transform: translateY(0) rotate(-3deg); } to { transform: translateY(-5px) rotate(3deg); } }
+.mt-stage-dots { display: flex; gap: 4px; justify-content: center; flex-wrap: wrap; max-width: 260px; }
+.mt-sdot {
+  width: 15px; height: 15px; border-radius: 50%; border: 2px solid #111; background: rgba(255,255,255,.45);
+  display: flex; align-items: center; justify-content: center; font-size: 8px; font-weight: 900; color: #0c5a6c;
+}
+.mt-sdot.on { background: #FFE14D; box-shadow: 0 0 0 1px #111 inset; }
+.mt-sdot.full { background: #ffb300; }
+.mt-stage-cap {
+  padding: 2px 10px; border-radius: 999px; background: #111; color: #FFE14D;
+  font-family: var(--font-head); font-weight: 900; font-size: 11.5px; border: 2px solid #FFE14D;
+  max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.mt-wrap.mt-busy .mt-stage-art { opacity: .35; }
+
+/* 10장 가득이면 손패 10장이 한 화면에 다 들어오게 촘촘히 */
+.mt-hand.mt-many .mt-hcard { flex-basis: 56px; margin-left: -33px; height: 116px; }
+.mt-hand.mt-many .mt-hcard:first-child { margin-left: 0; }
+.mt-hand.mt-many .mt-card { width: 58px; height: 116px; }
+.mt-hand.mt-many .mt-card .mt-c-top { font-size: 7.5px; height: 15px; padding: 0 2px; }
+.mt-hand.mt-many .mt-card .mt-c-art svg { width: 30px; height: 30px; }
+.mt-hand.mt-many .mt-card .mt-c-name { font-size: 8.5px; }
+.mt-hand.mt-many .mt-card .mt-c-desc { display: none; }
+
+@media (max-height: 700px) {
+  .mt-stage-art { width: 84px; height: 84px; }
+  .mt-sdot { width: 12px; height: 12px; }
+}
