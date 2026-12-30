@@ -71,26 +71,68 @@
     return Math.max(0, Math.ceil(sec || 0)) + 's';
   }
 
-  /* v2.5.0 — 카드 정돈(정렬): 문양 ♠→♥→♦→♣→조커, 각 문양 안 A→2→…→10→J→Q→K */
+  /* v2.5.2 — 카드 정돈 3단계 롤링(1 → 2 → 3 → 1 …)
+     1) 숫자순   : A→2→…→10→J→Q→K 낮은 수 → 높은 수 (같은 숫자 안에서는 ♠→♥→♦→♣)
+     2) 같은숫자 : 같은 랭크(숫자·A·J·Q·K)끼리 묶어 2장 이상 묶음을 앞에(낮은 수→높은 수), 1장짜리는 뒤에(낮은 수→높은 수)
+     3) 문양순   : ♠→♥→♦→♣ 묶음, 각 문양 안 A→K
+     ※ 조커는 어느 모드든 맨 뒤(흑백 → 컬러) */
   var OC_SUIT_ORDER = { S: 0, H: 1, D: 2, C: 3 };
   var OC_RANKS = ['A', '2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K'];
   var OC_RANK_ORDER = {};
   (function () { for (var ri = 0; ri < OC_RANKS.length; ri++) OC_RANK_ORDER[OC_RANKS[ri]] = ri; })();
-  function ocSortHand(hand) {
+  function ocSortHand(hand, mode) {
+    var m = mode || 1;
     var arr = (hand || []).slice();
-    arr.sort(function (a, b) {
-      var ja = isJoker(a), jb = isJoker(b);
-      if (ja || jb) {
-        if (ja && jb) return a < b ? -1 : (a > b ? 1 : 0);
-        return ja ? 1 : -1;
+    var jokers = [], rest = [];
+    for (var i = 0; i < arr.length; i++) {
+      if (isJoker(arr[i])) jokers.push(arr[i]); else rest.push(arr[i]);
+    }
+    jokers.sort();
+    if (m === 3) {
+      /* 문양끼리: ♠→♥→♦→♣, 같은 문양 안 A→K */
+      rest.sort(function (a, b) {
+        var sa = OC_SUIT_ORDER[cardSuit(a)], sb = OC_SUIT_ORDER[cardSuit(b)];
+        if (sa !== sb) return sa - sb;
+        return OC_RANK_ORDER[cardRank(a)] - OC_RANK_ORDER[cardRank(b)];
+      });
+      return rest.concat(jokers);
+    }
+    if (m === 2) {
+      /* 같은 숫자끼리: 2장 이상 겹치는 랭크 묶음을 앞으로(낮은 수→높은 수), 1장짜리는 뒤에(낮은 수→높은 수) */
+      var cnt = {};
+      for (var k = 0; k < rest.length; k++) {
+        var rk = cardRank(rest[k]);
+        cnt[rk] = (cnt[rk] || 0) + 1;
       }
-      var sa = OC_SUIT_ORDER[cardSuit(a)], sb = OC_SUIT_ORDER[cardSuit(b)];
-      if (sa !== sb) return sa - sb;
-      var ra = OC_RANK_ORDER[cardRank(a)], rb = OC_RANK_ORDER[cardRank(b)];
-      if (ra !== rb) return ra - rb;
-      return a < b ? -1 : 1;
+      rest.sort(function (a, b) {
+        var ra = cardRank(a), rb = cardRank(b);
+        var ga = cnt[ra] >= 2 ? 0 : 1, gb = cnt[rb] >= 2 ? 0 : 1;
+        if (ga !== gb) return ga - gb;
+        var ia = OC_RANK_ORDER[ra], ib = OC_RANK_ORDER[rb];
+        if (ia !== ib) return ia - ib;
+        return OC_SUIT_ORDER[cardSuit(a)] - OC_SUIT_ORDER[cardSuit(b)];
+      });
+      return rest.concat(jokers);
+    }
+    /* 숫자 낮은 수 → 높은 수 (같은 숫자 안에서는 문양 순) */
+    rest.sort(function (a, b) {
+      var ia = OC_RANK_ORDER[cardRank(a)], ib = OC_RANK_ORDER[cardRank(b)];
+      if (ia !== ib) return ia - ib;
+      return OC_SUIT_ORDER[cardSuit(a)] - OC_SUIT_ORDER[cardSuit(b)];
     });
-    return arr;
+    return rest.concat(jokers);
+  }
+  /* v2.5.2 — 정돈 버튼 라벨(현재 모드) · 토스트 문구 */
+  var OC_SORT_KEYS = ['', '숫자순', '같은숫자', '문양순'];
+  function ocSortLabel(mode) {
+    var arr = T.onecard.sortLabels;
+    if (arr && arr[mode]) return arr[mode];
+    return OC_SORT_KEYS[mode] || (T.onecard.sort || '정돈');
+  }
+  function ocSortToast(mode) {
+    var arr = T.onecard.sortToast;
+    if (arr && arr[mode]) return arr[mode];
+    return ocSortLabel(mode) + ' 정렬!';
   }
   function ocAttackTotal(cards) {
     var t = 0;
@@ -298,8 +340,12 @@
       ui._ocErrAt = 0;
       ui._oneMode = '';
       ui._oneLockUntil = 0;
-      ui._ocSort = false;
-      try { ui._ocSort = window.localStorage.getItem('nb_oc_sort') === '1'; } catch (eS) {}
+      ui._ocSortMode = 0;
+      try {
+        /* v2.5.2 — 정돈 모드(1 숫자순 · 2 같은숫자 · 3 문양순) 저장·복원. 0 = 받은 순서(아직 안 누름) */
+        var sm = parseInt(window.localStorage.getItem('nb_oc_sort'), 10);
+        if (sm >= 1 && sm <= 3) ui._ocSortMode = sm;
+      } catch (eS) {}
     },
 
     actLabel: actLabel,
@@ -592,23 +638,17 @@
         D.handHead.appendChild(D.headCount);
         D.handHead.appendChild(D.myBubSlot);
         D.handHead.appendChild(D.headRight);
-        /* v2.5.0 — 카드 정돈(문양별 A→K 정렬) 버튼 */
-        D.sortBtn = NB.btn.make(T.onecard.sort || '정돈', 'oc-sort-btn');
+        /* v2.5.2 — 카드 정돈 3단계 롤링 버튼(숫자순 → 같은숫자 → 문양순 → 숫자순 …) */
+        D.sortBtn = NB.btn.make(ocSortLabel(0), 'oc-sort-btn');
         D.sortBtn.setAttribute('id', 'oc-sort');
         D.sortBtn.setAttribute('aria-label', T.onecard.sortAria || '카드 정돈');
         D.sortBtn.setAttribute('aria-pressed', 'false');
         NB.press(D.sortBtn, function () {
           if (!D.ctx) return;
           try { D.ctx.sfx('tap'); } catch (eS1) {}
-          /* v2.5.1 — 정돈은 토글: 한 번 더 누르면 받은 순서로 되돌린다 */
-          ui._ocSort = !ui._ocSort;
-          try {
-            if (ui._ocSort) window.localStorage.setItem('nb_oc_sort', '1');
-            else window.localStorage.removeItem('nb_oc_sort');
-          } catch (eS2) {}
-          try {
-            NB.toast(ui._ocSort ? (T.onecard.sortOnToast || '카드 정돈! ♠→♣ · A→K') : (T.onecard.sortOffToast || '받은 순서로 되돌림'), 'good', 900);
-          } catch (eS3) {}
+          ui._ocSortMode = ((ui._ocSortMode || 0) % 3) + 1;
+          try { window.localStorage.setItem('nb_oc_sort', String(ui._ocSortMode)); } catch (eS2) {}
+          try { NB.toast(ocSortToast(ui._ocSortMode), 'good', 900); } catch (eS3) {}
           try { D.ctx.rerender(); } catch (eS4) {}
         });
         D.handHead.appendChild(D.sortBtn);
@@ -915,8 +955,8 @@
         la0 ? (la0.type + ':' + (la0.card || '') + ':' + ((la0.cards || []).join(',')) + ':' + (la0.seat === undefined ? '' : la0.seat)) : '',
         opt ? (opt.seat + ':' + opt.text + ':' + opt.kind + ':' + opt.seq) : '',
         ui._sel.join(','),
-        /* v2.5.0 — NEW 배지 목록 · 정돈 상태 · 버스트 한도 · 맨 위 카드 스킬 */
-        (view.new || []).join(','), ui._ocSort ? 1 : 0, view.bustLimit === undefined ? 20 : view.bustLimit,
+        /* v2.5.0 — NEW 표시 목록 · 정돈 모드 · 버스트 한도 · 맨 위 카드 스킬 */
+        (view.new || []).join(','), ui._ocSortMode || 0, view.bustLimit === undefined ? 20 : view.bustLimit,
         view.topPlay ? (view.topPlay.seat + ':' + view.topPlay.card + ':' + (view.topPlay.cards || []).join(',')) : '',
         (NB.room && NB.room.turnSecs) || 0
       ].join('|');
@@ -1148,7 +1188,7 @@
       }
 
       /* ---------- 6) 내 손패: 한 줄 고정 — 바뀔 때만 카드 노드를 만지고, 크기는 CSS 클래스가 정한다 ---------- */
-      var dispHand = ui._ocSort ? ocSortHand(handAll) : handAll.slice();
+      var dispHand = ui._ocSortMode ? ocSortHand(handAll, ui._ocSortMode) : handAll.slice();
       var newList = view.new || [];
       var newSig = newList.join(',');
       var dispSig = dispHand.join(',');
@@ -1165,7 +1205,6 @@
             node.__badge = null;
             node.__isSel = false;
             node.__isNew = false;
-            node.__newTag = null;
             node.onclick = function () {
               var v = D.view;
               if (!v || v.phase !== 'playing') return;
@@ -1174,22 +1213,11 @@
               if (D.refreshSelection) D.refreshSelection();
             };
           }
-          /* v2.5.0 — 이번에 뽑은 카드 NEW 배지 (정돈 후에도 카드에 붙어 따라간다) */
+          /* v2.5.2 — 새로 뽑은 카드는 NEW 배지 없이 빨간 테두리(.is-new)로만 표시 (여러 장 뽑아도 카드를 가리지 않는다) */
           var isNew = newList.indexOf(card) >= 0;
           if (node.__isNew !== isNew) {
             node.__isNew = isNew;
             node.classList.toggle('is-new', isNew);
-            if (isNew) {
-              if (!node.__newTag) {
-                var tg = el('span', 'oc-new-tag', T.onecard.newTag || 'NEW');
-                tg.setAttribute('aria-hidden', 'true');
-                node.appendChild(tg);
-                node.__newTag = tg;
-              }
-            } else if (node.__newTag) {
-              if (node.__newTag.parentNode) node.__newTag.parentNode.removeChild(node.__newTag);
-              node.__newTag = null;
-            }
           }
         });
         Object.keys(D.handMap).forEach(function (card) {
@@ -1211,9 +1239,12 @@
         D.handEl.className = 'oc-hand ' + ncls;
       }
       if (D.sortBtn) {
-        var scls = 'oc-sort-btn' + (ui._ocSort ? ' on' : '');
+        var smode = ui._ocSortMode || 0;
+        var scls = 'oc-sort-btn' + (smode ? ' on mode-' + smode : '');
         if (D.sortBtn.className !== scls) D.sortBtn.className = scls;
-        var saria = ui._ocSort ? 'true' : 'false';
+        var slabel = ocSortLabel(smode);
+        if (D.sortBtn.textContent !== slabel) D.sortBtn.textContent = slabel;
+        var saria = smode ? 'true' : 'false';
         if (D.sortBtn.getAttribute && D.sortBtn.getAttribute('aria-pressed') !== saria) D.sortBtn.setAttribute('aria-pressed', saria);
       }
 
@@ -1224,13 +1255,14 @@
       var hcTxt = '내 손 ' + handAll.length + '장';
       if (D.headCount.textContent !== hcTxt) D.headCount.textContent = hcTxt;
       var limNow = (view.bustLimit === undefined || view.bustLimit === null) ? 20 : view.bustLimit;
+      /* v2.5.2 — 버스트 기준이 '이상'(>=)이라 limNow-1장이 마지막으로 살아 있는 상태 */
       var nearBust = limNow > 0 && handAll.length >= limNow - 1;
       if (D.headCount.className !== ('oc-hand-count' + (nearBust ? ' near-bust' : ''))) {
         D.headCount.className = 'oc-hand-count' + (nearBust ? ' near-bust' : '');
       }
       var footTxt = '';
       if (view.phase === 'playing' && handAll.length === 1 && view.myOne) footTxt = '원카드 ✓';
-      else if (view.phase === 'playing' && limNow > 0 && handAll.length >= limNow) footTxt = '버스트 직전! ' + limNow + '장 — 한 장만 더 받으면 탈락';
+      else if (view.phase === 'playing' && limNow > 0 && handAll.length >= limNow - 1) footTxt = '버스트 직전! ' + limNow + '장이 되면 탈락';
       if (D.foot.textContent !== footTxt) D.foot.textContent = footTxt;
 
       /* 선택·컨트롤 갱신 */

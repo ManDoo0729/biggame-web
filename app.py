@@ -49,7 +49,7 @@ import economy  # noqa: E402
 import gacha  # noqa: E402
 import shop_data  # noqa: E402
 
-APP_VERSION = "2.5.1"
+APP_VERSION = "2.5.2"
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 DATA_DIR = os.environ.get("DATA_DIR", BASE_DIR)
 DB_PATH = os.path.join(DATA_DIR, "neon_board.db")
@@ -273,6 +273,15 @@ def init_db():
             in_waiting INTEGER NOT NULL DEFAULT 0,
             PRIMARY KEY (code, pid)
         );
+        CREATE TABLE IF NOT EXISTS room_prefs (
+            user_id TEXT NOT NULL,
+            game TEXT NOT NULL,
+            settings TEXT NOT NULL DEFAULT '{}',
+            timer TEXT NOT NULL DEFAULT 'normal',
+            bot_level TEXT NOT NULL DEFAULT 'normal',
+            updated_at REAL NOT NULL DEFAULT 0,
+            PRIMARY KEY (user_id, game)
+        );
         """
     )
     # 기존 DB 마이그레이션: 설정·봇 난이도 컬럼
@@ -450,6 +459,36 @@ def _room_settings(mod, raw, patch=None):
                 v = v.lower() in ("1", "true", "on", "yes")
             base[k] = bool(v)
     return base
+
+
+def _prefs_get(conn, uid, game):
+    """v2.5.2 — 이 사람이 그 게임 대기방에서 마지막으로 고른 방 설정(기억한 값). 없으면 None."""
+    row = conn.execute("SELECT * FROM room_prefs WHERE user_id=? AND game=?", (uid, game)).fetchone()
+    if row is None:
+        return None
+    try:
+        st = json.loads(row["settings"]) if row["settings"] else {}
+    except Exception:
+        st = {}
+    return {
+        "settings": st if isinstance(st, dict) else {},
+        "timer": row["timer"],
+        "bot_level": row["bot_level"],
+    }
+
+
+def _prefs_save(conn, uid, game, settings, timer, bot_level, now):
+    """v2.5.2 — 방 설정을 (사용자, 게임) 별로 기억해 둔다. 방을 닫고 다시 만들어도 설정이 그대로 유지된다."""
+    if not uid or not game:
+        return
+    payload = settings if isinstance(settings, str) else json.dumps(settings or {}, ensure_ascii=False)
+    conn.execute(
+        "INSERT INTO room_prefs(user_id, game, settings, timer, bot_level, updated_at) VALUES(?,?,?,?,?,?) "
+        "ON CONFLICT(user_id, game) DO UPDATE SET settings=excluded.settings, timer=excluded.timer, "
+        "bot_level=excluded.bot_level, updated_at=excluded.updated_at",
+        (uid, game, payload, timer if timer in TIMER_FACTOR else "normal",
+         bot_level if bot_level in ("easy", "normal", "hard") else "normal", now),
+    )
 
 
 def _new_code(conn):
@@ -1414,14 +1453,32 @@ def api_rooms_create():
     mod = GAME_MODS.get(game)
     if mod is None:
         return err("알 수 없는 게임입니다")
-    timer = d.get("timer") if d.get("timer") in TIMER_FACTOR else "normal"
-    settings = _room_settings(mod, d.get("settings")) or {}
-    bot_level = d.get("botLevel") if d.get("botLevel") in ("easy", "normal", "hard") else "normal"
     is_public = 1 if _as_bool(d.get("public", d.get("isPublic")), True) else 0
     now = time.time()
     conn = db()
     conn.execute("BEGIN IMMEDIATE")
     _cleanup_rooms(conn, now)
+    # v2.5.2 — 방 설정 기억: 이 사람이 이 게임 대기방에서 마지막으로 고른 설정·타이머·난이도를 새 방이 그대로 이어받는다
+    # (로비에서 방을 다시 열어도 설정이 초기화되지 않는다. 요청에 명시된 값이 있으면 그 값이 우선)
+    pref = _prefs_get(conn, uid, game)
+    if d.get("timer") in TIMER_FACTOR:
+        timer = d.get("timer")
+    elif pref and pref.get("timer") in TIMER_FACTOR:
+        timer = pref["timer"]
+    else:
+        timer = "normal"
+    if d.get("settings") is not None:
+        settings = _room_settings(mod, d.get("settings")) or {}
+    elif pref:
+        settings = _room_settings(mod, pref.get("settings")) or {}
+    else:
+        settings = _room_settings(mod, d.get("settings")) or {}
+    if d.get("botLevel") in ("easy", "normal", "hard"):
+        bot_level = d.get("botLevel")
+    elif pref and pref.get("bot_level") in ("easy", "normal", "hard"):
+        bot_level = pref["bot_level"]
+    else:
+        bot_level = "normal"
     # remove this player from any old waiting room they hosted
     old = conn.execute("SELECT code FROM rooms WHERE host=? AND status='waiting'", (uid,)).fetchall()
     for o in old:
@@ -1437,6 +1494,7 @@ def api_rooms_create():
         "INSERT INTO room_players(code, pid, name, seat, bot, joined, rematch, seen) VALUES(?,?,?,?,?,?,?,?)",
         (code, uid, name, 0, 0, now, 0, now),
     )
+    _prefs_save(conn, uid, game, settings, timer, bot_level, now)
     _presence_touch(conn, uid, now, name)
     resp = _build_room_response(conn, code, uid, now)
     conn.commit()
@@ -1766,6 +1824,7 @@ def api_room_config(code):
         vals.append(pub_patch)
     # v1.9.3 — 대기방에서 방장이 게임 종류를 바꿀 수 있다 (인원이 맞는 게임만)
     cur_base = {}
+    pref_new = None
     if "game" in d and d.get("game") is not None:
         gid = d.get("game")
         newmod = GAME_MODS.get(gid)
@@ -1784,7 +1843,9 @@ def api_room_config(code):
             mod = newmod
             fields.append("game=?")
             vals.append(gid)
-            cur_base = {}   # 게임이 바뀌면 설정은 새 게임 기본값에서 시작
+            # v2.5.2 — 게임이 바뀌면 새 게임에서 이 사람이 마지막으로 고른 설정을 이어받는다 (없으면 새 게임 기본값)
+            pref_new = _prefs_get(conn, uid, gid)
+            cur_base = (pref_new or {}).get("settings") or {}
     if "timer" in d and d.get("timer") is not None:
         timer = d.get("timer")
         if timer not in TIMER_FACTOR:
@@ -1801,12 +1862,20 @@ def api_room_config(code):
             return err("알 수 없는 난이도입니다")
         fields.append("bot_level=?")
         vals.append(bl)
+    if "game=?" in fields:
+        # v2.5.2 — 게임을 바꾸면서 타이머·난이도를 따로 안 보냈으면, 새 게임에서 기억한 값을 따른다
+        if "timer" not in d and pref_new and pref_new.get("timer") in TIMER_FACTOR and pref_new["timer"] != r["timer"]:
+            fields.append("timer=?")
+            vals.append(pref_new["timer"])
+        if "botLevel" not in d and pref_new and pref_new.get("bot_level") in ("easy", "normal", "hard") and pref_new["bot_level"] != r["bot_level"]:
+            fields.append("bot_level=?")
+            vals.append(pref_new["bot_level"])
     if "settings" in d and d.get("settings") is not None:
         try:
             cur = json.loads(r["settings"]) if r["settings"] else {}
         except Exception:
             cur = {}
-        merged = _room_settings(mod, cur_base if cur_base == {} and "game=?" in fields else cur, d.get("settings"))
+        merged = _room_settings(mod, cur_base if "game=?" in fields else cur, d.get("settings"))
         if merged is None:
             conn.rollback()
             conn.close()
@@ -1814,7 +1883,7 @@ def api_room_config(code):
         fields.append("settings=?")
         vals.append(json.dumps(merged, ensure_ascii=False))
     elif "game=?" in fields:
-        merged = _room_settings(mod, {}, None)
+        merged = _room_settings(mod, cur_base, None)
         fields.append("settings=?")
         vals.append(json.dumps(merged if merged is not None else {}, ensure_ascii=False))
     if not fields:
@@ -1822,6 +1891,11 @@ def api_room_config(code):
         conn.close()
         return err("바꿀 설정이 없습니다")
     conn.execute("UPDATE rooms SET " + ", ".join(fields) + ", updated=?, rev=rev+1 WHERE code=?", (*vals, now, code))
+    # v2.5.2 — 바뀐 방 설정을 이 사람 · 이 게임의 기본 설정으로 기억 (로비에서 방을 다시 만들어도 초기화되지 않는다)
+    if r["host"] == uid:
+        row2 = conn.execute("SELECT game, settings, timer, bot_level FROM rooms WHERE code=?", (code,)).fetchone()
+        if row2 is not None:
+            _prefs_save(conn, uid, row2["game"], row2["settings"], row2["timer"], row2["bot_level"], now)
     resp = _build_room_response(conn, code, uid, now)
     conn.commit()
     conn.close()

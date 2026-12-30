@@ -263,7 +263,8 @@
   function enterWaitingRoom(g) {
     if (NB.creatingRoom) return;
     NB.creatingRoom = true;
-    NB.post('api/rooms', { game: g.id, timer: NB.sheetTimer || 'normal' }).then(function (res) {
+    /* v2.5.2 — 타이머를 같이 보내지 않는다: 서버가 이 사람이 이 게임에서 마지막으로 고른 타이머·설정을 이어받는다 */
+    NB.post('api/rooms', { game: g.id }).then(function (res) {
       NB.creatingRoom = false;
       if (res && res.ok) {
         NB.closeModal();

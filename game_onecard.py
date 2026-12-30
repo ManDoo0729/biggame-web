@@ -13,7 +13,7 @@ BASE_TIMER = 25
 MINS = 3
 SETTINGS = [
     {"id": "handSize", "label": "시작 손패", "type": "choice", "options": [{"v": 5, "label": "5장 (빠름)"}, {"v": 7, "label": "7장 (기본)"}, {"v": 9, "label": "9장"}], "default": 7},
-    {"id": "bustLimit", "label": "버스트", "type": "choice", "options": [{"v": 20, "label": "20장 초과 (기본)"}, {"v": 15, "label": "15장 초과"}, {"v": 0, "label": "없음"}], "default": 20},
+    {"id": "bustLimit", "label": "버스트", "type": "choice", "options": [{"v": 20, "label": "20장 이상 (기본)"}, {"v": 15, "label": "15장 이상"}, {"v": 0, "label": "없음"}], "default": 20},
     {"id": "stackSame", "label": "같은 숫자 한 번에 내기", "type": "toggle", "default": True},
 ]
 RULES = [
@@ -30,8 +30,8 @@ RULES = [
     "2인전 Q는 한 번 더 없음! 차례는 상대에게 가요",
     "같은 숫자 카드는 한 번에 내기 — 공격은 합산돼요",
     "1장 남으면 '원카드!' · 놓치면 상대가 잡아 +2장",
-    "손을 먼저 비우면 승리 · 21장 넘으면 버스트!",
-    "손패가 엉키면 [정돈] — ♠→♣·A→K 순서로 정렬!",
+    "손을 먼저 비우면 승리 · 20장이 되면 버스트(15장 이상 설정도)!",
+    "[정돈] 누를 때마다 숫자순 → 같은 숫자 → 같은 문양 순으로 롤링!",
 ]
 
 SUITS = ["S", "H", "D", "C"]
@@ -41,7 +41,7 @@ RANK_ORDER = {r: i for i, r in enumerate(RANKS)}
 SUIT_ORDER = {s: i for i, s in enumerate(SUITS)}
 JOKER_B = "JB"  # 흑백 조커 +5
 JOKER_C = "JC"  # 컬러 조커 +7
-BUST_LIMIT = 20   # v2.5.0 — 20장 초과(21장 이상) 즉시 버스트 패배
+BUST_LIMIT = 20   # v2.5.2 — 버스트 기준 '이상'(>=): 20장 이상 설정이면 손패가 정확히 20장이 되는 순간 즉시 버스트 패배
 
 
 def valid_count(n):
@@ -152,7 +152,7 @@ def _draw_cards(st, i, k, rng):
                 break
         hand.append(st["deck"].pop())
         got.append(hand[-1])
-    # v2.5.0 — 받은 순서 유지(정돈 버튼이 문양별 A→K 로 정렬) + 이번에 뽑은 카드 기록
+    # v2.5.0 — 받은 순서 유지(정돈 버튼으로 숫자순·같은 숫자·문양순 3단계 롤링 정렬) + 이번에 뽑은 카드 기록
     if not isinstance(st.get("new"), list) or len(st["new"]) != len(st["players"]):
         st["new"] = [[] for _ in range(len(st["players"]))]
     st["new"][i] = list(got)
@@ -259,11 +259,11 @@ def _advance(st, seat, now, secs, rng, steps=1):
 def _check_bust(st, seat, now):
     p = st["players"][seat]
     limit = int((st.get("settings") or {}).get("bustLimit", BUST_LIMIT))
-    if limit > 0 and not p["out"] and len(p["hand"]) > limit:
+    if limit > 0 and not p["out"] and len(p["hand"]) >= limit:
         p["out"] = True
         st.setdefault("bust_order", []).append(seat)
         fx(st, "bust", seat=seat)
-        log(st, f"{p['name']} 카드 {limit}장 초과 — 버스트!")
+        log(st, f"{p['name']} 카드 {limit}장 이상 — 버스트!")
     alive = [i for i, q in enumerate(st["players"]) if not q["out"]]
     if len(alive) <= 1:
         w = alive[0] if alive else seat
@@ -273,7 +273,7 @@ def _check_bust(st, seat, now):
         ranking = [x for x in order if not (x in seen or seen.add(x))]
         st["winners"] = [w]
         if limit > 0:
-            st["over_label"] = f"버스트! {limit}장 초과 탈락 💥"
+            st["over_label"] = f"버스트! {limit}장 이상 탈락 💥"
         finish(st, w, ranking, now)
         fx(st, "win", seat=w)
         log(st, f"{st['players'][w]['name']} 최후의 생존자! 승리!")
