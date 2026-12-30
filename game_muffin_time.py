@@ -15,7 +15,7 @@
 import random
 from game_common import (
     new_state, fx, log, is_auto, finish, base_view, norm_settings,
-    bot_delay, bot_level, bot_skill, bot_mistake,
+    bot_delay, bot_level, bot_skill, bot_mistake, first_seat,
 )
 
 NAME = "머핀 타임"
@@ -834,7 +834,7 @@ def new_game(players, rng, settings=None):
     for i in range(_n(st)):
         for _ in range(START_HAND):
             st["players"][i]["hand"].append(st["deck"].pop())
-    st["turn"] = rng.randrange(_n(st))
+    st["turn"] = first_seat(rng, _n(st))   # v2.6.0 — 선공 랜덤
     st["deadline"] = 0.0
     st["bot_due"] = 0.0
     return st

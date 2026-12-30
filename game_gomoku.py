@@ -1,5 +1,5 @@
 """오목 — 15×15, 흑/백이 번갈아 두고 가로·세로·대각 5목을 먼저 완성한다."""
-from game_common import new_state, fx, log, is_auto, set_turn, finish, base_view, norm_settings, bot_delay, bot_mistake
+from game_common import new_state, fx, log, is_auto, set_turn, finish, base_view, norm_settings, bot_delay, bot_mistake, first_seat
 
 NAME = "오목"
 TAG = "15x15 5목 대결"
@@ -38,7 +38,7 @@ def new_game(players, rng, settings=None):
     st["moves"] = []
     st["last"] = None
     st["winLine"] = []
-    st["turn"] = 0
+    st["turn"] = first_seat(rng, len(players))   # v2.6.0 — 선공 랜덤
     return st
 
 

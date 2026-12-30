@@ -1,5 +1,5 @@
 """할리갈리 — 56장, 과일 합이 정확히 5가 되면 벨을 울린다."""
-from game_common import new_state, fx, log, is_auto, set_turn, finish, base_view, seat_of
+from game_common import new_state, fx, log, is_auto, set_turn, finish, base_view, seat_of, first_seat
 
 NAME = "할리갈리"
 TAG = "순발력 벨 배틀"
@@ -99,7 +99,7 @@ def new_game(players, rng, settings=None):
             }
         )
         off += cnt
-    st["turn"] = 0
+    st["turn"] = first_seat(rng, n)   # v2.6.0 — 선공(첫 뒤집기) 랜덤
     st["bot_ring"] = {}
     st["table_rev"] = 0
     st["rev_log"] = [{"rev": 0, "five": False, "at": 0.0, "reveal_ms": 0}]

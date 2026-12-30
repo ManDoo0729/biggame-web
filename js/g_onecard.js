@@ -413,39 +413,34 @@
         var layer = document.getElementById('fx-layer');
         if (!layer || !NB.el) return;
         var W = window.innerWidth || 390, H = window.innerHeight || 844;
-        /* v2.5.0 — 날아가는 카드도 중앙 카드와 같은 크기(2인전 80×108 · 다인전 72×96)로 자연스럽게
-           비행 → 회전 → 착지 오버슈트. 중앙 위치는 화면 비율로만 계산(getBoundingClientRect 없음) */
+        /* v2.5.0 — 날아가는 카드도 중앙 카드와 같은 크기(2인전 80×108 · 다인전 72×96)로
+           v2.6.0 (B안) — 호 궤적 비행 + 황금 호 트레일 + 착지 임팩트 링 (NB.ocFx · js/g_onecard_fx.js).
+           중앙 위치는 화면 비율로만 계산(getBoundingClientRect 없음) */
         var nPl = (st && st.players && st.players.length) ? st.players.length : 2;
         var is2pFx = nPl === 2;
         var fw = is2pFx ? 80 : 72, fh = is2pFx ? 108 : 96;
         /* 카드 더미 묶음은 화면 중앙 정렬 → 버린 더미(오른쪽 칸)의 중심은 중앙에서 오른쪽으로 (뽑기더미/2 + 간격/2) 만큼 치우친다 */
         var pc = { x: W / 2 + (is2pFx ? 47 : 42), y: H * (is2pFx ? 0.505 : 0.485) };
-        function setVars(node, x0, y0, x1, y1, xm, ym) {
-          node.style.setProperty('--x0', x0 + 'px'); node.style.setProperty('--y0', y0 + 'px');
-          node.style.setProperty('--x1', x1 + 'px'); node.style.setProperty('--y1', y1 + 'px');
-          node.style.setProperty('--xm', xm + 'px'); node.style.setProperty('--ym', ym + 'px');
-        }
+        var FX = NB.ocFx || null;
         if (f.k === 'play' && f.card) {
           var cards = (f.cards && f.cards.length) ? f.cards : [f.card];
           var isMine = f.seat === NB.mySeat;
           var x0 = W / 2 - fw / 2, y0 = isMine ? H * 0.70 : H * 0.055;
           var x1 = pc.x - fw / 2, y1 = pc.y - fh / 2;
-          var xm = x0 + (x1 - x0) * 0.55, ym = y0 + (y1 - y0) * 0.24 - 58;
           cards.forEach(function (c, idx) {
             var node = document.createElement('div');
             node.className = 'oc-fly fly-play' + (is2pFx ? ' is-2p' : '');
             node.setAttribute('aria-hidden', 'true');
-            if (idx > 0) {
-              node.style.animationDelay = (idx * 75) + 'ms';
-              node.style.animationFillMode = 'both';
-              node.style.zIndex = String(5 + idx);
-            }
+            if (idx > 0) node.style.zIndex = String(5 + idx);
             var cardEl = cardNode(document, c);
             cardEl.disabled = true;
             node.appendChild(cardEl);
-            setVars(node, x0, y0, x1 - idx * 5, y1 - idx * 5, xm, ym);
-            layer.appendChild(node);
-            setTimeout(function () { try { if (node.parentNode) node.parentNode.removeChild(node); } catch (e) {} }, 620 + idx * 90);
+            if (FX) {
+              FX.fly(node, { x0: x0, y0: y0, x1: x1 - idx * 5, y1: y1 - idx * 5, w: fw, h: fh, arc: 56, delay: idx * 78, ms: 540, kind: 'play' });
+            } else {
+              layer.appendChild(node);
+              setTimeout(function () { try { if (node.parentNode) node.parentNode.removeChild(node); } catch (e) {} }, 620 + idx * 90);
+            }
           });
         } else if (f.k === 'draw' && f.seat === NB.mySeat) {
           var node2 = document.createElement('div');
@@ -455,10 +450,12 @@
           node2.appendChild(back);
           var hx = W / 2 - fw / 2, hy = H * 0.72;
           var px = pc.x - fw / 2, py = pc.y - fh / 2;
-          var mx = px + (hx - px) * 0.45, my = py + (hy - py) * 0.72 - 40;
-          setVars(node2, hx, hy, px, py, mx, my);
-          layer.appendChild(node2);
-          setTimeout(function () { try { if (node2.parentNode) node2.parentNode.removeChild(node2); } catch (e2) {} }, 520);
+          if (FX) {
+            FX.fly(node2, { x0: px, y0: py, x1: hx, y1: hy, w: fw, h: fh, arc: 40, delay: 0, ms: 440, kind: 'draw' });
+          } else {
+            layer.appendChild(node2);
+            setTimeout(function () { try { if (node2.parentNode) node2.parentNode.removeChild(node2); } catch (e2) {} }, 520);
+          }
         }
       } catch (e) {}
     },
@@ -1267,6 +1264,8 @@
 
       /* 선택·컨트롤 갱신 */
       refreshSelection();
+      /* v2.6.0 — 우상단 😊 바로 아래 방어 가이드 버튼 동기화 (게임 중에만 표시 · 열려 있으면 내용 갱신) */
+      if (NB.ocGuide) { try { NB.ocGuide.sync(view); } catch (eGd) {} }
     },
   };
 

@@ -125,7 +125,9 @@
     }
     /* v1.9.2 — 지연 폴링 경합 방지: 같은 방의 더 옛 rev 응답이 늦게 도착하면 화면을 되돌리지 않는다
        (액션 응답이 먼저 반영된 뒤 뒤늦게 온 폴링이 예전 상태로 덮어쓰는 것을 막는다. 이모티콘 피드만 합친다) */
-    if (NB.room && NB.code === res.code && NB.screen !== 'lobby' &&
+    /* v2.6.0 — 방 비교는 NB.code 가 아니라 지금 화면의 방(NB.room.code) 기준: joinRoom 이 NB.code 를 먼저 바꿔도
+       다른 방(새로 들어간 방)의 응답이 '옛 rev' 로 오해받아 무시되지 않게 한다 */
+    if (NB.room && NB.room.code === res.code && NB.screen !== 'lobby' &&
         typeof res.rev === 'number' && typeof NB.room.rev === 'number' && res.rev < NB.room.rev) {
       try { if (NB.emotes) NB.emotes.onRoom(res); } catch (eEm0) {}
       return;
@@ -374,7 +376,8 @@
         var isAtk = f.drawCount > 0 && f.card && (f.card === 'JB' || f.card === 'JC' || /[2A]$/.test(f.card));
         if (isAtk) {
           NB.sfx.play('attack');
-          F.shake(true);
+          /* v2.6.0 (B안) — 공격 카드 타격 흔들림은 끊김 없는 쿠션 바운스(감쇠 X/Y)로 */
+          if (F.cushion) F.cushion(true); else F.shake(true);
           F.flash('rgba(220,38,38,.2)');
           F.float('공격 +' + f.drawCount + '!', cx, cy - 40, '#DC2626');
           F.burst(cx, cy, '#DC2626', 12);

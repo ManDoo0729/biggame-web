@@ -1,0 +1,231 @@
+/* 빅게임 — 루미큐브 (css/g_rummi.css · v2.6.0 에서 g_other.css 에서 분리)
+   v2.6.0 코드 대분리: 이 게임의 CSS 를 고칠 때는 이 파일 하나만 열면 된다. */
+
+/* 미니멀 테이블 — 나머지 9종 게임 (css/g_other.css)
+   담당: .ak-(알까기) .bj-(블랙잭) .c4-(사목) .ot-(오델로) .ox-(OX 퀴즈)
+         .rx-(반응속도) .rm-(러미큐브) .sd-(틀린 그림 찾기) .yd-(요트). */
+/* ============================================================
+   루미큐브
+   ============================================================ */
+.rm-wrap { display: flex; flex-direction: column; gap: 8px; flex: 1; min-height: 0; }
+.rm-topline { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
+.rm-chip {
+  display: inline-flex; align-items: center; gap: 4px;
+  padding: 3px 10px; border-radius: 999px;
+  border: 1px solid var(--line); background: var(--card);
+  font-size: 11.5px; color: var(--muted); white-space: nowrap;
+}
+.rm-chip b { color: var(--ink); font-family: var(--font-num); font-size: 15px; font-weight: 600; }
+.rm-table {
+  flex: 1;
+  min-height: 150px;
+  display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-start; align-content: flex-start;
+  padding: 10px;
+  border-radius: 16px;
+  border: 1px solid var(--line);
+  background: var(--card);
+  overflow-y: auto;
+  max-height: 42vh;
+  box-shadow: var(--shadow);
+}
+.rm-empty-table { width: 100%; text-align: center; color: var(--dim); font-size: 13px; padding: 26px 8px; }
+.rm-meld-cell { display: flex; flex-direction: column; gap: 3px; }
+.rm-meld-tag { font-size: 10.5px; font-weight: 600; color: var(--muted); padding-left: 2px; letter-spacing: 0.2px; }
+.rm-meld-tag.bad { color: var(--red); }
+.rm-meld {
+  display: inline-flex; align-items: center; gap: 2px;
+  padding: 4px;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: var(--card-2);
+  transition: border-color 0.15s ease, box-shadow 0.15s ease, background 0.15s ease;
+}
+.rm-meld.valid { border-color: var(--line); }
+.rm-meld.invalid { border-color: var(--red); background: var(--red-soft); }
+.rm-meld.can-drop { border-color: var(--blue); box-shadow: 0 0 0 2px var(--blue-soft); cursor: pointer; }
+.rm-tile {
+  position: relative;
+  width: 32px; height: 44px; flex: none;
+  border-radius: 7px;
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  font-family: var(--font-num); font-weight: 700; font-size: 21px; line-height: 1;
+  border: 1px solid var(--rt-edge);
+  background: var(--rt-bg);
+  color: var(--tc, var(--rt-black));
+  box-shadow: 0 2px 0 var(--rt-shadow), var(--shadow);
+  transition: transform 0.08s ease, box-shadow 0.12s ease, border-color 0.12s ease;
+  user-select: none;
+  padding: 0 0 3px;
+}
+.rm-tile::after { content: ""; position: absolute; left: 6px; right: 6px; bottom: 2px; height: 2.5px; border-radius: 2px; background: var(--tc, var(--rt-black)); opacity: 0.9; }
+.rm-tile.cR { --tc: var(--rt-red); }
+.rm-tile.cC { --tc: var(--rt-blue); }
+.rm-tile.cA { --tc: var(--rt-amber); }
+.rm-tile.cV { --tc: var(--rt-black); }
+.rm-tile.cJ { --tc: var(--rt-joker); }
+.rm-tile.cJ::after { left: 5px; right: 5px; background: linear-gradient(90deg, var(--rt-red), var(--rt-blue), var(--rt-amber), var(--rt-black)); }
+.rm-tile .rj-star { font-size: 17px; line-height: 1; }
+.rm-tile .rj-lbl { font-family: var(--font-num); font-size: 7.5px; letter-spacing: 0.5px; font-weight: 700; line-height: 1; margin-top: 1px; }
+.rm-tile.sel { transform: translateY(-6px); border-color: var(--sel); box-shadow: 0 0 0 2px var(--sel), 0 4px 0 var(--rt-shadow); z-index: 2; }
+.rm-tile.mine { width: 42px; height: 56px; font-size: 25px; border-radius: 8px; padding-bottom: 4px; }
+.rm-tile.mine .rj-star { font-size: 20px; }
+.rm-tile.mine .rj-lbl { font-size: 8px; }
+.rm-tile.rm-add { color: var(--blue); border-style: dashed; border-color: var(--blue); background: var(--card); font-size: 20px; }
+.rm-tile.rm-add::after { display: none; }
+.rm-hand-zone {
+  padding: 9px 9px 10px;
+  border-radius: 14px;
+  border: 1px solid var(--line);
+  background: var(--card);
+  box-shadow: var(--shadow);
+}
+.rm-hand-head { display: flex; justify-content: space-between; align-items: center; font-size: 11.5px; color: var(--muted); margin-bottom: 6px; }
+.rm-gauge { margin-bottom: 8px; padding: 8px 10px; border-radius: 10px; border: 1px solid var(--line); background: var(--card-2); }
+.rm-gauge.done { border-color: var(--green); background: var(--green-soft); }
+.rm-gauge-head { display: flex; justify-content: space-between; align-items: baseline; font-size: 11.5px; color: var(--muted); margin-bottom: 5px; }
+.rm-gauge-head b { color: var(--ink); font-family: var(--font-num); font-size: 16px; font-weight: 600; }
+.rm-gauge-bar { height: 8px; border-radius: 999px; background: var(--line); overflow: hidden; }
+.rm-gauge-bar i { display: block; height: 100%; border-radius: 999px; background: var(--ink); transition: width 0.2s ease; }
+.rm-gauge.done .rm-gauge-bar i { background: var(--green); }
+.rm-turnscore { font-size: 11.5px; color: var(--muted); margin-bottom: 6px; }
+.rm-turnscore b { color: var(--ink); font-family: var(--font-num); font-size: 15px; font-weight: 600; }
+.rm-hand { display: flex; flex-wrap: wrap; gap: 4px; row-gap: 8px; min-height: 62px; align-items: flex-end; padding-top: 6px; }
+.rm-hand .rm-tile { cursor: pointer; }
+.rm-status { font-size: 12.5px; text-align: center; min-height: 18px; color: var(--muted); }
+.rm-status.good { color: var(--green); font-weight: 600; }
+.rm-status.bad { color: var(--red); }
+.rm-btns { display: flex; gap: 5px; flex-wrap: wrap; }
+.rm-btns .btn { flex: 1 1 auto; min-height: 44px; font-size: 14px; padding: 0 10px; border-radius: 10px; }
+.rm-others { display: flex; gap: 6px; flex-wrap: wrap; }
+.rm-other { display: inline-flex; align-items: center; gap: 5px; padding: 3px 9px; border-radius: 999px; border: 1px solid var(--line); background: var(--card); font-size: 11.5px; color: var(--muted); }
+.rm-other.turn { border-color: var(--ink); color: var(--ink); }
+.rm-other b { font-family: var(--font-num); font-size: 14px; color: var(--ink); }
+.rm-other .melded { color: var(--green); font-size: 10.5px; font-weight: 600; }
+@media (min-width: 760px) {
+  .rm-table { max-height: 46vh; }
+}
+@media (max-width: 380px) {
+  .rm-tile { width: 29px; height: 40px; font-size: 19px; }
+  .rm-tile.mine { width: 38px; height: 52px; font-size: 23px; }
+}
+html[data-tilt="3d"] .rm-table {
+  transform: perspective(1100px) rotateX(var(--tilt-x, 2.4deg));
+  transform-origin: 50% 100%;
+}
+html[data-tilt="3d"] .rm-table {
+  backface-visibility: hidden;
+}
+/* ============================================================
+   루미큐브 3D — 세라믹 베벨 타일 · 타일 랙
+   ============================================================ */
+.rm-table {
+  background: linear-gradient(170deg, var(--card) 0%, var(--card-2) 100%);
+  box-shadow: var(--shadow), inset 0 2px 6px var(--shade), inset 0 1px 0 var(--rim);
+}
+.rm-meld {
+  background: linear-gradient(180deg, var(--card-2), transparent 90%);
+  border-radius: 12px;
+  box-shadow: inset 0 2px 4px var(--shade), 0 1px 0 var(--rim);
+}
+.rm-tile {
+  background:
+    linear-gradient(155deg, rgba(255, 255, 255, 0.9) 0%, rgba(255, 255, 255, 0) 44%),
+    linear-gradient(170deg, #FDF7EA 0%, var(--rt-bg) 55%, #E7DBC3 100%);
+  border: 1px solid var(--rt-edge);
+  box-shadow: 0 3px 0 var(--rt-shadow), 0 6px 9px var(--shade), inset 0 1px 0 rgba(255, 255, 255, 0.9), inset 0 -2px 3px rgba(120, 90, 40, 0.16);
+}
+.rm-tile.sel {
+  transform: translateY(-8px) rotateX(8deg) scale(1.04);
+  box-shadow: 0 0 0 2px var(--sel), 0 9px 0 var(--rt-shadow), 0 16px 18px var(--shade-deep);
+}
+.rm-tile.mine {
+  background:
+    linear-gradient(155deg, rgba(255, 255, 255, 0.95) 0%, rgba(255, 255, 255, 0) 44%),
+    linear-gradient(170deg, #FFFBF0 0%, var(--rt-bg) 52%, #E9DDC5 100%);
+  box-shadow: 0 4px 0 var(--rt-shadow), 0 9px 13px var(--shade), inset 0 1px 0 rgba(255, 255, 255, 0.95), inset 0 -2px 4px rgba(120, 90, 40, 0.16);
+}
+.rm-hand-zone {
+  background: linear-gradient(180deg, var(--card) 0%, var(--card) 64%, var(--card-2) 100%);
+  box-shadow: var(--shadow), inset 0 1px 0 var(--rim), inset 0 -3px 0 var(--line), 0 10px 22px var(--shade);
+}
+.rm-hand { perspective: 760px; }
+html[data-tilt="3d"] .rm-hand .rm-tile { transform: rotateX(5deg); transform-origin: 50% 100%; }
+html[data-tilt="3d"] .rm-hand .rm-tile.sel { transform: rotateX(5deg) translateY(-8px) scale(1.04); }
+.rm-gauge { box-shadow: inset 0 1px 3px var(--shade), inset 0 1px 0 var(--rim); }
+.rm-gauge-bar i { box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35); }
+.rm-tile {
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+.rm-tile {
+  will-change: auto;
+}
+.rm-tile:active { transform: translateY(-3px) scale(0.97); }
+.rm-tile.mine:active { transform: translateY(-3px) scale(0.96); }
+/* ============================================================
+   루미큐브 정교화 — NEW 타일 강조 · 부드러운 transform
+   ============================================================ */
+.rm-tile { transition: transform 0.12s cubic-bezier(0.2, 0.8, 0.3, 1), box-shadow 0.14s ease, border-color 0.14s ease; }
+.rm-table .rm-tile.rm-new {
+  border-color: var(--blue);
+  box-shadow: 0 0 0 2px var(--blue), 0 4px 0 var(--rt-shadow), 0 9px 12px var(--shade);
+}
+.rm-table .rm-tile.rm-new.mine { border-color: var(--amber); box-shadow: 0 0 0 2px var(--amber), 0 4px 0 var(--rt-shadow), 0 9px 12px var(--shade); }
+.rm-new-badge {
+  position: absolute; top: -9px; left: 50%; transform: translateX(-50%);
+  font-family: var(--font-num); font-size: 8.5px; font-weight: 700; letter-spacing: 0.6px; line-height: 1.4;
+  padding: 0 5px; border-radius: 6px; background: var(--blue); color: #fff; white-space: nowrap; z-index: 3;
+  animation: popIn 0.22s ease both;
+}
+.rm-table .rm-tile.rm-new.mine .rm-new-badge { background: var(--amber); color: var(--amber-fg); }
+.rm-meld-tag.bad { color: var(--red); font-weight: 700; white-space: normal; line-height: 1.3; }
+.rm-table {
+  overflow-anchor: none;
+}
+/* --- 루미큐브 --- */
+.rm-wrap { gap: 4px; flex: 1 1 auto; min-height: 0; }
+.rm-topline { gap: 4px; }
+.rm-chip { padding: 2px 8px; font-size: 10.5px; }
+.rm-chip b { font-size: 13px; }
+.rm-others { gap: 4px; }
+.rm-other { padding: 2px 7px; font-size: 10.5px; }
+.rm-other .pavatar { width: 16px !important; height: 16px !important; font-size: 9px !important; }
+.rm-table {
+  flex: 1 1 auto; min-height: 70px; max-height: none; padding: 6px; gap: 6px;
+  border-radius: 12px; overflow-y: auto; overscroll-behavior: contain;
+}
+.rm-empty-table { padding: 14px 6px; font-size: 12px; }
+.rm-meld { padding: 3px; gap: 1px; border-radius: 8px; }
+.rm-meld-cell { gap: 2px; }
+.rm-meld-tag { font-size: 9px; }
+.rm-tile { width: 25px; height: 34px; font-size: 16px; border-radius: 5px; padding-bottom: 2px; }
+.rm-tile::after { left: 4px; right: 4px; bottom: 1.5px; height: 2px; }
+.rm-tile.mine { width: 36px; height: 48px; font-size: 21px; border-radius: 7px; }
+.rm-tile.mine .rj-star { font-size: 17px; }
+.rm-tile.mine .rj-lbl { font-size: 7px; }
+.rm-hand-zone { padding: 5px 6px 6px; border-radius: 12px; }
+.rm-hand-head { font-size: 10px; margin-bottom: 3px; }
+.rm-gauge { margin-bottom: 4px; padding: 4px 7px; border-radius: 8px; }
+.rm-gauge-head { font-size: 10px; margin-bottom: 3px; }
+.rm-gauge-head b { font-size: 13px; }
+.rm-gauge-bar { height: 5px; }
+.rm-turnscore { font-size: 10px; margin-bottom: 3px; }
+.rm-turnscore b { font-size: 12px; }
+.rm-hand { min-height: 48px; gap: 3px; row-gap: 5px; padding-top: 4px; }
+.rm-status { font-size: 11px; min-height: 15px; }
+.rm-btns { gap: 4px; flex-wrap: nowrap; }
+.rm-btns .btn { flex: 1 1 0; min-height: 38px; font-size: 11.5px; padding: 0 4px; border-radius: 9px; }
+@media (max-width: 380px) {
+  .rm-tile.mine { width: 33px; height: 44px; font-size: 19px; }
+}
+/* ---------- v2.0.0: 루미큐브 종료 시 남은 타일 공개 배지 ---------- */
+.rm-oreveal { display: inline-flex; flex-wrap: wrap; gap: 2px; margin-left: 3px; align-items: center; }
+.rk-otile {
+  display: inline-flex; align-items: center; justify-content: center;
+  min-width: 17px; height: 17px; padding: 0 3px; border-radius: 4px; box-sizing: border-box;
+  background: linear-gradient(180deg, #FFFFFF, #F4EBD8); border: 1px solid #C9BCA2;
+  font-style: normal; font-family: var(--font-num); font-weight: 800; font-size: 10px; line-height: 1;
+  color: #1F2937;
+}
+.rk-otile.cR { color: #C81E1E; }
+.rk-otile.cJ { background: linear-gradient(180deg, #FFF2C4, #F0C861); color: #7A4A08; }

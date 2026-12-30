@@ -1,0 +1,117 @@
+/* 빅게임 — OX 퀴즈 (css/g_ox_quiz.css · v2.6.0 에서 g_other.css 에서 분리)
+   v2.6.0 코드 대분리: 이 게임의 CSS 를 고칠 때는 이 파일 하나만 열면 된다. */
+
+/* ---------------- OX 퀴즈 ---------------- */
+.ox-wrap { display: flex; flex-direction: column; gap: 9px; flex: 1; }
+.ox-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.ox-prog { display: inline-flex; align-items: baseline; gap: 3px; font-family: var(--font-num); font-size: 15px; color: var(--muted); }
+.ox-prog b { font-size: 22px; color: var(--ink); line-height: 1; }
+.ox-dots { display: flex; gap: 4px; flex-wrap: wrap; justify-content: flex-end; }
+.ox-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--line-strong); }
+.ox-dot.done { background: var(--ink); opacity: 0.55; }
+.ox-dot.now { background: var(--amber-bg); transform: scale(1.25); }
+.ox-scores { display: flex; gap: 6px; flex-wrap: wrap; justify-content: center; }
+.ox-scorechip {
+  display: inline-flex; align-items: center; gap: 5px; padding: 3px 10px 3px 4px; border-radius: 999px;
+  border: 1px solid var(--line); background: var(--card); font-size: 11.5px; color: var(--muted); box-shadow: var(--shadow);
+}
+.ox-scorechip.me { border-color: var(--line-strong); background: var(--card-2); }
+.ox-scorechip .pavatar { width: 22px; height: 22px; font-size: 10px; }
+.ox-sname { color: var(--ink); font-weight: 600; max-width: 74px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ox-sscore { font-family: var(--font-num); font-size: 16px; color: var(--ink); }
+.ox-waitdot { font-size: 10px; color: var(--amber); }
+.ox-mark { font-weight: 800; }
+.ox-scorechip.correct .ox-mark { color: var(--green); }
+.ox-scorechip.wrong .ox-mark { color: var(--red); }
+.ox-streak { font-size: 10px; color: var(--amber); }
+.ox-qcard {
+  position: relative; border-radius: 18px; border: 1px solid var(--line-strong);
+  background: linear-gradient(165deg, var(--card), var(--card-2));
+  padding: 22px 16px 20px; min-height: 150px; display: flex; flex-direction: column; align-items: center;
+  justify-content: center; gap: 10px; text-align: center;
+  box-shadow: var(--shadow), 0 8px 18px var(--shade), inset 0 1px 0 var(--rim);
+  transition: border-color 0.2s ease, background 0.2s ease;
+}
+.ox-qcard.closed.ans-o { border-color: var(--blue); }
+.ox-qcard.closed.ans-x { border-color: var(--red); }
+.ox-cat { font-size: 11px; font-weight: 700; padding: 2px 10px; border-radius: 999px; border: 1px solid var(--line-strong); color: var(--muted); }
+.ox-qtext { font-family: var(--font-head); font-weight: 700; font-size: 19px; line-height: 1.45; color: var(--ink); letter-spacing: -0.2px; word-break: keep-all; }
+.ox-pads { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; flex: 1; min-height: 130px; }
+.ox-pad {
+  position: relative; border-radius: 18px; border: 2px solid var(--line-strong); background: var(--card);
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; min-height: 124px;
+  transition: transform 0.12s ease, opacity 0.18s ease, border-color 0.18s ease, background 0.18s ease;
+  box-shadow: var(--shadow), 0 6px 14px var(--shade);
+}
+.ox-pad:active:not(:disabled) { transform: scale(0.96); }
+.ox-pad.o { color: #1D4ED8; }
+.ox-pad.x { color: #B91C1C; }
+.ox-pad-letter { font-family: var(--font-head); font-weight: 800; font-size: 54px; line-height: 1; }
+.ox-pad-ans { font-size: 11px; font-weight: 700; color: var(--muted); }
+.ox-pad.chosen { border-color: var(--ink); background: var(--card-2); box-shadow: 0 0 0 3px var(--line-strong), var(--shadow); }
+.ox-pad.unchosen { opacity: 0.42; }
+.ox-pad.answer { border-color: var(--green); background: var(--green-soft); box-shadow: 0 0 0 3px var(--green-soft); }
+.ox-pad.answer .ox-pad-ans { color: var(--green); }
+.ox-pad.wrongpick { border-color: var(--red); background: var(--red-soft); }
+.ox-pad:disabled { opacity: 0.75; cursor: default; }
+.ox-pad.unchosen:disabled { opacity: 0.35; }
+.ox-reveal {
+  border-radius: 14px; border: 1px solid var(--line); background: var(--card); padding: 10px 12px;
+  display: flex; flex-direction: column; gap: 6px; animation: popIn 0.22s ease both;
+}
+.ox-reveal.o { border-color: var(--blue); }
+.ox-reveal.x { border-color: var(--red); }
+.ox-reveal-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.ox-reveal-badge { width: 30px; height: 30px; border-radius: 9px; display: grid; place-items: center; font-family: var(--font-head); font-weight: 800; font-size: 17px; background: var(--ink); color: var(--bg); }
+.ox-reveal-head b { font-family: var(--font-head); font-size: 14.5px; color: var(--ink); }
+.ox-reveal-mine { margin-left: auto; font-size: 11.5px; font-weight: 700; }
+.ox-reveal-mine.good { color: var(--green); }
+.ox-reveal-mine.bad { color: var(--red); }
+.ox-tip { font-size: 12.5px; color: var(--muted); line-height: 1.5; }
+.ox-waitbanner { text-align: center; font-family: var(--font-head); font-weight: 700; font-size: 12.5px; color: var(--muted); padding: 6px; }
+.ox-hintline { text-align: center; font-size: 12px; color: var(--muted); }
+.ox-padnote { text-align: center; font-size: 10.5px; color: var(--dim); }
+.ox-pad { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+@media (prefers-reduced-motion: reduce) {
+  .ox-reveal { animation: none !important; }
+}
+@media (max-width: 380px) {
+  .ox-qtext { font-size: 17px; }
+  .ox-pad-letter { font-size: 46px; }
+}
+/* --- OX 퀴즈 --- */
+.ox-wrap { gap: 5px; flex: 1 1 auto; min-height: 0; }
+.ox-top { min-height: 20px; }
+.ox-prog { font-size: 12px; }
+.ox-prog b { font-size: 18px; }
+.ox-dot { width: 6px; height: 6px; }
+.ox-scores { gap: 4px; }
+.ox-scorechip { padding: 2px 8px 2px 3px; font-size: 10.5px; }
+.ox-scorechip .pavatar { width: 18px; height: 18px; font-size: 9px; }
+.ox-sscore { font-size: 13px; }
+.ox-sname { max-width: 58px; }
+.ox-qcard { min-height: 92px; padding: 10px 12px; gap: 6px; border-radius: 14px; }
+.ox-cat { font-size: 10px; padding: 1px 8px; }
+.ox-qtext { font-size: 16.5px; line-height: 1.38; }
+.ox-pads { flex: 1 1 auto; min-height: 96px; gap: 7px; }
+.ox-pad { min-height: 88px; border-radius: 14px; }
+.ox-pad-letter { font-size: 42px; }
+.ox-pad-ans { font-size: 10px; }
+.ox-reveal { padding: 6px 9px; gap: 4px; border-radius: 10px; }
+.ox-reveal-badge { width: 24px; height: 24px; font-size: 14px; border-radius: 7px; }
+.ox-reveal-head b { font-size: 12.5px; }
+.ox-reveal-mine { font-size: 10.5px; }
+.ox-tip { font-size: 11px; line-height: 1.35; }
+.ox-waitbanner { font-size: 11.5px; padding: 4px; }
+.ox-hintline { font-size: 11px; }
+.ox-padnote { font-size: 9.5px; }
+@media (max-width: 380px) {
+  .ox-qtext { font-size: 15.5px; }
+}
+.ox-pad {
+  touch-action: manipulation; -webkit-tap-highlight-color: transparent;
+  transition: transform .14s cubic-bezier(.22,1,.36,1), opacity .14s ease, background-color .18s ease, border-color .18s ease, color .18s ease;
+}
+.ox-pad:active:not(:disabled) {
+  transform: scale(0.96);
+}

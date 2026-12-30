@@ -1,6 +1,6 @@
 """다빈치 코드 — 검정/흰색 0~11 + 조커 2장 = 총 26장, 상대 숨은 타일 숫자·조커를 추리한다."""
 from collections import Counter
-from game_common import new_state, fx, log, is_auto, set_turn, finish, base_view, seat_of
+from game_common import new_state, fx, log, is_auto, set_turn, finish, base_view, seat_of, first_seat
 
 NAME = "다빈치 코드"
 TAG = "타일 추리 두뇌전"
@@ -103,13 +103,15 @@ def new_game(players, rng, settings=None):
     #  정상 차례(seat 0 · 뽑기)로 바로 들어간다. 그래야 첫 추리부터 색을 보고 맞힐 수 있다.)
     st["joker_pick"] = [sum(1 for t in p["rack"] if is_joker(t)) for p in st["players"]]
     st["setup"] = any(c > 0 for c in st["joker_pick"])
+    # v2.6.0 — 선공 랜덤: 무작위 좌석에서 시계 방향으로 처음 만나는 조커 보유자(없으면 그 좌석)부터
+    s0 = first_seat(rng, n)
     if st["setup"]:
-        first = next(i for i, c in enumerate(st["joker_pick"]) if c > 0)
+        first = next((s0 + k) % n for k in range(n) if st["joker_pick"][(s0 + k) % n] > 0)
         st["turn"] = first
         st["step"] = "joker"
     else:
-        st["turn"] = 0
-        st["step"] = _turn_step(st, 0)
+        st["turn"] = s0
+        st["step"] = _turn_step(st, s0)
     st["drawn"] = None
     st["drawn_color"] = None
     st["drawn_idx"] = None

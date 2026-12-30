@@ -200,6 +200,16 @@
     app.classList.add(big ? 'shake-big' : 'shake');
     setTimeout(function () { app.classList.remove('shake', 'shake-big'); }, big ? 560 : 400);
   }
+  /* v2.6.0 — 쿠션 바운스 흔들림: 시작·끝이 부드러운 감쇠 X/Y 진동 (v2.5 까지의 #app.shake 는 4프레임 점프라 끊겨 보였다)
+     CSS 키프레임: css/g_onecard_v260.css 의 appCushion / appCushionBig */
+  function cushion(big) {
+    var app = $('app');
+    if (!app) return;
+    app.classList.remove('cushion', 'cushion-big', 'shake', 'shake-big');
+    void app.offsetWidth;
+    app.classList.add(big ? 'cushion-big' : 'cushion');
+    setTimeout(function () { app.classList.remove('cushion', 'cushion-big'); }, big ? 700 : 590);
+  }
   function ripple(x, y, color) {
     var layer = fxLayer(); if (!layer) return;
     var d = el('div', 'fx-ripple');
@@ -239,7 +249,7 @@
     layer.appendChild(d);
     setTimeout(function () { if (d.parentNode) d.parentNode.removeChild(d); }, 540);
   }
-  NB.fx = { shake: shake, ripple: ripple, float: floater, burst: burst, flash: flash };
+  NB.fx = { shake: shake, cushion: cushion, ripple: ripple, float: floater, burst: burst, flash: flash };
 
 
 
@@ -311,6 +321,7 @@
     /* 같은 화면을 폴링으로 다시 부를 때는 절대 스크롤을 건드리지 않는다.
        (예전에는 게임 폴링 1.1초마다 scrollTo(0,0) 이 실행돼 화면이 위로 튕겼다) */
     var changed = NB.screen !== name;
+    if (changed) { try { if (NB.ocGuide && NB.ocGuide.hide) NB.ocGuide.hide(); } catch (eG0) {} }   /* v2.6.0 — 원카드 방어 가이드 버튼 정리 */
     NB.screen = name;
     ['lobby', 'room', 'game'].forEach(function (s) {
       var n = $('screen-' + s);

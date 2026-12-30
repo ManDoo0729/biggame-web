@@ -1,4 +1,6 @@
-/* 빅게임 — 알까기 (Alkkagi) · v2.0.0
+/* 빅게임 — 알까기 (Alkkagi) · v2.6.0
+   - v2.6.0: 시작 시 배치 단계(내 진영에 돌을 하나씩 눌러 놓기 · 옮기기 · [배치 완료]) · 드래그 경로 가이드선 제거
+   - v2.0.0
    - 따뜻한 허니 오크 19×19 원목 바둑판 + 광택 흑/백 돌
    - v2.0.0 — 리얼 2D 탄성 충돌 물리(서버)의 키프레임를 60fps 로 보간 재생
    - 반원 컬러 파워 게이지: 초록(SAFE) → 노랑(적당) → 빨강(강함 · 빗나가면 내 돌도 아웃 위험)
@@ -89,6 +91,8 @@
       ui._lastView = null;
       ui._ctx = null;
       ui._lockAt = 0;
+      ui._pd = null;        /* v2.6.0 — 배치 단계 포인터 상태 */
+      ui._akMsgT = 0;
     },
 
     stripExtra: function (st, p, i) {
@@ -127,6 +131,25 @@
       }
       var players = view.players || [];
       var shots = view.lastShot || null;
+      /* v2.6.0 — 배치 단계: 내 진영(아래 절반)에 알을 하나씩 놓고 [배치 완료] → 둘 다 완료하면 발사 대전 */
+      var isPlace = view.stage === 'place' && view.phase === 'playing';
+      var placeLimit = view.placeLimit || view.stoneCount || 7;
+      var myPlaced = view.myPlaced || 0;
+      var myReady = !!view.myReady;
+      var oppReady = !!view.oppReady;
+      var PLACE_LO = BOARD / 2 + STONE_R;
+      var PLACE_GAP = (typeof view.placeGap === 'number') ? view.placeGap : 0.8;
+      function toServerPos(x, y) { return rot ? [BOARD - x, BOARD - y] : [x, y]; }
+      function placeErrAt(arr, x, y, ignoreIdx) {
+        if (x < STONE_R || x > BOARD - STONE_R || y < STONE_R || y > BOARD - STONE_R) return '보드 밖에는 놓을 수 없어요';
+        if (y < PLACE_LO - 1e-6 || y > BOARD - STONE_R + 1e-6) return '내 진영(경계선 안쪽)에만 놓을 수 있어요';
+        for (var pi = 0; pi < arr.length; pi++) {
+          var ps = arr[pi];
+          if (!ps || ps.alive === false || ps.x < -900 || pi === ignoreIdx) continue;
+          if (Math.hypot(ps.x - x, ps.y - y) < 2 * STONE_R + PLACE_GAP) return '이미 놓인 돌과 너무 가까워요';
+        }
+        return null;
+      }
       var animSeqKey = (view.shotCount || 0) + ':' + (shots ? shots.seq : 0);
 
       /* 새 발사 궤적이 들어오면 애니메이션 시작 (프레임이 있으면) */
@@ -156,8 +179,8 @@
         head.appendChild(chip);
       });
       var turnP = view.turn !== null && view.turn !== undefined ? players[view.turn] : null;
-      var turnTxt = view.phase !== 'playing' ? '끝' : (view.turn === null ? '…' : (view.turn === me ? '내 차례' : ((turnP ? turnP.name + (turnP.bot ? ' AI' : '') : '상대'))));
-      head.appendChild(el('span', 'ak-turn ' + (view.turn === me && view.phase === 'playing' ? 'mine' : ''), turnTxt));
+      var turnTxt = view.phase !== 'playing' ? '끝' : (isPlace ? (myReady ? (oppReady ? '곧 시작!' : '배치 완료') : '배치 중') : (view.turn === null ? '…' : (view.turn === me ? '내 차례' : ((turnP ? turnP.name + (turnP.bot ? ' AI' : '') : '상대')))));
+      head.appendChild(el('span', 'ak-turn ' + ((isPlace ? (!myReady && myPlaced < placeLimit) : (view.turn === me)) && view.phase === 'playing' ? 'mine' : ''), turnTxt));
       wrap.appendChild(head);
 
       var box = el('div', 'ak-boardbox');
@@ -170,7 +193,11 @@
       var myTurn = view.phase === 'playing' && view.turn === me && !(shots && ui._anim && !ui._animDone);
       function idleStatus() {
         if (view.phase !== 'playing') status.textContent = '게임 종료';
-        else if (view.turn === null) status.textContent = '돌이 움직이는 중…';
+        else if (isPlace) {
+          if (myReady) status.textContent = oppReady ? '배치 완료! 곧 시작…' : '배치 완료! 상대를 기다리는 중…';
+          else if (myPlaced >= placeLimit) status.textContent = '다 놓았어요 — [배치 완료]를 누르세요';
+          else status.textContent = '내 진영을 눌러 알을 놓으세요 (' + myPlaced + '/' + placeLimit + ')';
+        } else if (view.turn === null) status.textContent = '돌이 움직이는 중…';
         else if (view.turn === me) status.textContent = '내 차례 — 내 돌을 뒤로 당겨 발사!';
         else {
           var tp = players[view.turn];
@@ -182,7 +209,15 @@
         if (shots.selfLost && shots.selfLost.length) status.textContent = '과한 힘! 내 돌도 함께 아웃!';
         else if (shots.overshoot) status.textContent = '강력 충돌!';
       }
-      status.className = 'ak-status' + (view.turn === me && view.phase === 'playing' ? ' mine' : '');
+      status.className = 'ak-status' + ((isPlace ? (!myReady) : (view.turn === me)) && view.phase === 'playing' ? ' mine' : '');
+      function flashStatus(msg, bad) {
+        if (!status) return;
+        status.textContent = msg;
+        status.className = 'ak-status' + (bad ? ' bad' : '');
+        try { if (NB.haptic) NB.haptic(8); } catch (e0) {}
+        try { clearTimeout(ui._akMsgT); } catch (e1) {}
+        ui._akMsgT = setTimeout(function () { try { if (status.parentNode) idleStatus(); } catch (e2) {} }, 1500);
+      }
       wrap.appendChild(status);
 
       /* ---- Canvas 준비 ---- */
@@ -563,6 +598,26 @@
 
         drawBoard(c);
 
+        /* v2.6.0 — 배치 단계: 내 진영(아래 절반)을 은은하게 강조 + 중앙 경계선 */
+        if (isPlace) {
+          var zx0 = toPx(STONE_R), zx1 = toPx(BOARD - STONE_R);
+          var zy0 = toPx(PLACE_LO), zy1 = toPx(BOARD - STONE_R);
+          c.save();
+          roundRect(c, zx0, zy0, zx1 - zx0, zy1 - zy0, Math.max(8, size * 0.02));
+          c.fillStyle = myReady ? 'rgba(120,200,140,0.10)' : 'rgba(255,236,170,0.16)';
+          c.fill();
+          c.strokeStyle = myReady ? 'rgba(80,160,100,0.55)' : 'rgba(255,236,170,0.70)';
+          c.lineWidth = 1.5;
+          c.setLineDash([7, 6]);
+          c.stroke();
+          c.setLineDash([]);
+          /* 중앙 경계선 (넘으면 못 놓는 선) */
+          var cy = toPx(BOARD / 2);
+          c.beginPath(); c.moveTo(zx0, cy); c.lineTo(zx1, cy);
+          c.strokeStyle = 'rgba(120,70,30,0.55)'; c.lineWidth = 1.6; c.setLineDash([3, 5]); c.stroke(); c.setLineDash([]);
+          c.restore();
+        }
+
         /* 충돌 파동 */
         if (cur.anim) {
           for (var k2 = 0; k2 < impacts.length; k2++) {
@@ -588,38 +643,32 @@
           }
         }
 
-        /* 드래그 조준 (새총 반대 방향) */
-        if (drag && drag.active) {
+        /* 드래그 조준 (새총 반대 방향) — v2.6.0: 경로 가이드선(점선·화살촉·첫 충돌 링) 제거, 고무줄 밴드 + 파워 게이지만 */
+        if (drag && drag.active && drag.place) {
+          /* 배치 단계: 돌을 끌어 옮기는 중 — 놓을 자리에 반투명 고스트 + 가능/불가 링 */
+          var gx = drag.curX, gy = drag.curY;
+          var gErr = placeErrAt(stones, gx, gy, drag.idx);
+          var gpx = toPx(gx), gpy = toPx(gy);
+          c.save();
+          c.globalAlpha = 0.62;
+          drawStone(c, gpx, gpy, me, { scale: 1.05 });
+          c.globalAlpha = 1;
+          c.beginPath();
+          c.arc(gpx, gpy, Rpx + 4, 0, Math.PI * 2);
+          c.strokeStyle = gErr ? 'rgba(224,72,62,0.95)' : 'rgba(86,180,110,0.95)';
+          c.lineWidth = 2.6;
+          c.stroke();
+          c.restore();
+        } else if (drag && drag.active) {
           var dStone = stones[drag.idx];
           if (dStone && dStone.alive !== false && dStone.x > -900) {
             var sx = toPx(dStone.x), sy = toPx(dStone.y);
             var pullX = drag.curX - dStone.x, pullY = drag.curY - dStone.y;
             var len = Math.sqrt(pullX * pullX + pullY * pullY) || 1;
-            var dx = -pullX / len, dy = -pullY / len;
             var power = NB.clamp(len / PULL_FULL, 0, 1);
             var aim = NB.alkkagiAim(pullX, pullY, power);
             ui._aim = aim;
             ui._power = power;
-            /* 첫 충돌 지점 레이캐스트 */
-            var hitT = 999;
-            for (var i = 0; i < stones.length; i++) {
-              if (i === drag.idx || !stones[i] || stones[i].alive === false || stones[i].x < -900) continue;
-              var ox2 = stones[i].x - dStone.x, oy2 = stones[i].y - dStone.y;
-              var proj = ox2 * dx + oy2 * dy;
-              if (proj <= 0) continue;
-              var perp = Math.abs(ox2 * dy - oy2 * dx);
-              if (perp < STONE_R * 2) {
-                var tt = proj - Math.sqrt(Math.max(0, STONE_R * 4 - perp * perp));
-                if (tt < hitT) hitT = tt;
-              }
-            }
-            var edgeT = 60;
-            if (dx > 1e-6) edgeT = Math.min(edgeT, (BOARD - dStone.x) / dx);
-            else if (dx < -1e-6) edgeT = Math.min(edgeT, -dStone.x / dx);
-            if (dy > 1e-6) edgeT = Math.min(edgeT, (BOARD - dStone.y) / dy);
-            else if (dy < -1e-6) edgeT = Math.min(edgeT, -dStone.y / dy);
-            var maxLen = Math.max(0, Math.min(edgeT, hitT < 900 ? hitT : edgeT, 60));
-            var ex = toPx(dStone.x + dx * maxLen), ey = toPx(dStone.y + dy * maxLen);
             var fx0 = toPx(drag.curX), fy0 = toPx(drag.curY);
 
             c.save();
@@ -637,26 +686,7 @@
             c.beginPath(); c.arc(fx0, fy0, Math.max(5, Rpx * 0.42), 0, Math.PI * 2);
             c.fillStyle = 'rgba(255,255,255,0.9)'; c.fill();
             c.strokeStyle = 'rgba(120,80,40,0.5)'; c.lineWidth = 1.5; c.stroke();
-            /* 발사 예측 궤적 (반대 방향, 점선 + 화살촉) */
-            c.setLineDash([7, 7]);
-            c.strokeStyle = power >= dangerP ? 'rgba(238,110,90,0.95)' : 'rgba(255,255,255,0.95)';
-            c.lineWidth = 3;
-            c.beginPath(); c.moveTo(sx, sy); c.lineTo(ex, ey); c.stroke();
-            c.setLineDash([]);
-            if (hitT < 900) {
-              c.beginPath(); c.arc(ex, ey, Rpx * 0.72, 0, Math.PI * 2);
-              c.strokeStyle = power >= dangerP ? 'rgba(238,110,90,0.95)' : 'rgba(255,255,255,0.95)';
-              c.lineWidth = 2.4; c.stroke();
-            }
-            var ah = Math.max(11, Rpx * 0.85);
-            c.beginPath();
-            c.moveTo(ex + dx * ah * 0.5, ey + dy * ah * 0.5);
-            c.lineTo(ex - dx * ah * 0.6 - dy * ah * 0.52, ey - dy * ah * 0.6 + dx * ah * 0.52);
-            c.lineTo(ex - dx * ah * 0.6 + dy * ah * 0.52, ey - dy * ah * 0.6 - dx * ah * 0.52);
-            c.closePath();
-            c.fillStyle = power >= dangerP ? 'rgba(238,110,90,0.95)' : 'rgba(255,255,255,0.95)';
-            c.fill();
-            /* 반원 컬러 파워 게이지 */
+            /* 반원 컬러 파워 게이지 (v2.6.0 — 발사 경로를 미리 그려 주지 않는다: 손맛으로 당겨서 쏜다) */
             drawPowerArc(c, sx, sy, power);
             c.restore();
           }
@@ -762,7 +792,66 @@
           idleStatus();
         }
       }
+      /* ---------- v2.6.0 — 배치 단계 포인터: 빈 곳 탭=놓기 · 내 돌 탭=집기 · 내 돌 끌기=옮기기 ---------- */
+      function onDownPlace(ev) {
+        if (!isPlace || myReady) return;
+        var cur0 = ui._currentStones(0);
+        var list0 = cur0.stones || [];
+        var b = evBoard(ev);
+        /* v2.6.0 — 배치 단계 히트 반경은 좁게(1.5R): 이웃 돌(기본 대형 간격 10.8) 옆에 놓으려고 탭했을 때
+           옆 돌을 '집기'로 오해하지 않게 한다 */
+        var hit = -1, bestD = STONE_R * 1.5;
+        for (var i = 0; i < list0.length; i++) {
+          var s = list0[i];
+          if (!s || s.alive === false || s.x < -900) continue;
+          var d = Math.hypot(s.x - b[0], s.y - b[1]);
+          if (d < bestD) { bestD = d; hit = i; }
+        }
+        ui._pd = { sx: b[0], sy: b[1], hit: hit, moved: false, pointerId: ev.pointerId };
+        if (hit >= 0) {
+          ui._drag = { active: true, idx: hit, curX: b[0], curY: b[1], power: 0, place: true, pointerId: ev.pointerId };
+        }
+        if (ev.preventDefault) ev.preventDefault();
+        if (!ui._raf && window.requestAnimationFrame) ui._raf = window.requestAnimationFrame(loop);
+        else if (!window.requestAnimationFrame) draw(0);
+      }
+      function onUpPlace(ev) {
+        var pd = ui._pd;
+        ui._pd = null;
+        var drag = ui._drag;
+        ui._drag = null;
+        if (ev && ev.preventDefault) ev.preventDefault();
+        if (!pd || myReady || !ui._ctxGame) return;
+        var cur0 = ui._currentStones(0);
+        var list0 = cur0.stones || [];
+        var lv = ui._lastView || view;
+        var lvStones = lv.stones || [];
+        var b = evBoard(ev);
+        if (drag && drag.place && pd.moved && pd.hit >= 0) {
+          /* 끌어서 옮기기 */
+          var whyM = placeErrAt(list0, b[0], b[1], pd.hit);
+          if (whyM) { flashStatus(whyM, true); return; }
+          var inf = lvStones[pd.hit];
+          var sp = toServerPos(b[0], b[1]);
+          ui._ctxGame.send({ type: 'move', stone: inf ? inf.id : pd.hit, x: Math.round(sp[0] * 100) / 100, y: Math.round(sp[1] * 100) / 100 });
+          return;
+        }
+        if (pd.hit >= 0) {
+          /* 내 돌을 탭 → 집기(다시 놓을 수 있게) */
+          var inf2 = lvStones[pd.hit];
+          ui._ctxGame.send({ type: 'unplace', stone: inf2 ? inf2.id : pd.hit });
+          return;
+        }
+        /* 빈 곳 탭 → 놓기 (진영·간격 검증) */
+        if (myPlaced >= placeLimit) { flashStatus('알을 다 놓았어요 — [배치 완료]를 누르세요', true); return; }
+        var why = placeErrAt(list0, b[0], b[1], -1);
+        if (why) { flashStatus(why, true); return; }
+        var sp2 = toServerPos(b[0], b[1]);
+        ui._ctxGame.sfx('tap');
+        ui._ctxGame.send({ type: 'place', x: Math.round(sp2[0] * 100) / 100, y: Math.round(sp2[1] * 100) / 100 });
+      }
       function onDown(ev) {
+        if (isPlace) return onDownPlace(ev);
         if (!ui._myTurn || ui._lockAt && (Date.now() - ui._lockAt) < 400) return;
         var cur = ui._currentStones(ui._anim ? (window.performance ? performance.now() : Date.now()) : 0);
         var stones = cur.stones || [];
@@ -785,6 +874,16 @@
         else if (!window.requestAnimationFrame) draw(0);
       }
       function onMove(ev) {
+        if (isPlace) {
+          var pd0 = ui._pd;
+          if (!pd0 || !ui._drag || !ui._drag.active || !ui._drag.place) return;
+          var b0 = evBoard(ev);
+          ui._drag.curX = b0[0]; ui._drag.curY = b0[1];
+          if (Math.hypot(b0[0] - pd0.sx, b0[1] - pd0.sy) > 2.0) pd0.moved = true;
+          if (ev.preventDefault) ev.preventDefault();
+          if (!window.requestAnimationFrame) draw(0);
+          return;
+        }
         if (!ui._drag || !ui._drag.active) return;
         var cur = ui._currentStones(0);
         var s = (cur.stones || [])[ui._drag.idx];
@@ -798,6 +897,7 @@
         if (!window.requestAnimationFrame) draw(0);
       }
       function onUp(ev) {
+        if (isPlace) return onUpPlace(ev);
         if (!ui._drag || !ui._drag.active) return;
         var drag = ui._drag;
         var cur = ui._currentStones(0);
@@ -845,7 +945,26 @@
       }
 
       if (view.phase !== 'playing') return;
-      if (view.turn === me) {
+      if (isPlace) {
+        /* v2.6.0 — 배치 단계 하단: [배치 완료] 버튼 + 한 줄 안내 */
+        var rBtn = el('button', 'btn ak-ready-btn' + (myReady ? ' ghost' : (myPlaced >= placeLimit ? ' amber' : ' ghost')), '');
+        rBtn.type = 'button';
+        rBtn.setAttribute('id', 'ak-ready');
+        if (myReady) {
+          rBtn.textContent = '✓ 배치 완료 — 누르면 취소';
+          rBtn.setAttribute('aria-pressed', 'true');
+          NB.press(rBtn, function () { if (ui._ctxGame) ui._ctxGame.send({ type: 'ready', ready: false }); });
+        } else {
+          rBtn.textContent = (myPlaced >= placeLimit ? '배치 완료 ✓' : '배치 완료 (' + myPlaced + '/' + placeLimit + ')');
+          rBtn.setAttribute('aria-pressed', 'false');
+          if (myPlaced < placeLimit) rBtn.disabled = true;
+          NB.press(rBtn, function () { if (rBtn.disabled) return; if (ui._ctxGame) ui._ctxGame.send({ type: 'ready', ready: true }); });
+        }
+        controls.appendChild(rBtn);
+        var pTip = el('div', 'pill-note' + (myReady ? '' : ' hot'));
+        pTip.textContent = myReady ? '상대가 배치를 마치면 발사 대전 시작!' : '내 진영(아래)을 눌러 놓기 · 내 돌은 끌어서 옮기기';
+        controls.appendChild(pTip);
+      } else if (view.turn === me) {
         var tip = el('div', 'pill-note hot');
         tip.textContent = '뒤로 당겼다 놓기 · 빨간 구간은 빗나가면 내 돌도 아웃!';
         controls.appendChild(tip);

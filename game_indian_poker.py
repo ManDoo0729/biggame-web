@@ -13,7 +13,7 @@ import random
 from collections import Counter
 from game_common import (
     new_state, fx, log, is_auto, set_turn, finish, base_view,
-    norm_settings, bot_skill, bot_delay, bot_mistake,
+    norm_settings, bot_skill, bot_delay, bot_mistake, first_seat,
 )
 
 NAME = "인디언 포커"
@@ -280,7 +280,8 @@ def new_game(players, rng, settings=None):
     st["chips"] = [start] * n
     st["out"] = [False] * n
     st["hand_no"] = 0
-    st["dealer"] = n - 1
+    # v2.6.0 — 선공 랜덤: 첫 핸드의 딜러 자리를 무작위로 정한다 (_start_hand 가 +1 해서 첫 행동자가 정해진다)
+    st["dealer"] = (first_seat(rng, n) - 1) % n
     st["cards"] = [None] * n
     st["bets"] = [0] * n
     st["folded"] = [False] * n

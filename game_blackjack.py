@@ -11,7 +11,7 @@
 보안: 딜러 홀 카드(2번째 카드)는 모든 플레이어의 행동이 끝나 딜러가 공개하기 전까지
       view() · fx · log 어디에도 내려주지 않는다(완전 마스킹).
 """
-from game_common import new_state, fx, log, is_auto, set_turn, finish, base_view, norm_settings
+from game_common import new_state, fx, log, is_auto, set_turn, finish, base_view, norm_settings, first_seat
 
 NAME = "블랙잭"
 TAG = "딜러와 21 승부"
@@ -170,12 +170,16 @@ def _start_hand(st, now, secs, rng, first=False):
     st["step"] = "bet"
     fx(st, "deal", hand=st["hand_no"])
     log(st, f"제 {st['hand_no']}판 — 베팅하세요")
+    # v2.6.0 — 매 핸드 시작(베팅·플레이 순서)을 무작위 좌석에서 시작한다
+    fs = first_seat(rng, n)
+    st["first_seat"] = fs
+    first_bet = next((fs + k) % n for k in range(n) if (fs + k) % n in active)
     if first:
-        st["turn"] = active[0]
+        st["turn"] = first_bet
         st["deadline"] = 0.0
         st["bot_due"] = 0.0
     else:
-        set_turn(st, active[0], secs, now)
+        set_turn(st, first_bet, secs, now)
 
 
 def _do_bet(st, seat, amount, now, secs, rng):
@@ -234,7 +238,7 @@ def _deal_after_bets(st, now, secs, rng):
             st["status"][i] = "blackjack"
             log(st, f"{st['players'][i]['name']} 블랙잭!")
     log(st, f"딜러 공개 카드 {st['dealer'][0]}")
-    _begin_play(st, 0, now, secs, rng)
+    _begin_play(st, st.get("first_seat", 0), now, secs, rng)   # v2.6.0 — 이번 핸드의 첫 좌석부터
 
 
 def _begin_play(st, frm, now, secs, rng):

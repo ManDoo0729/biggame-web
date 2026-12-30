@@ -17,7 +17,7 @@
 import math
 from game_common import (
     new_state, fx, log, is_auto, set_turn, finish, base_view,
-    norm_settings, bot_delay, bot_level, bot_skill, bot_mistake,
+    norm_settings, bot_delay, bot_level, bot_skill, bot_mistake, first_seat,
 )
 
 NAME = "아발로네"
@@ -104,7 +104,7 @@ def new_game(players, rng, settings=None):
     st["captured"] = [[], []]
     st["moveNo"] = 0
     st["lastMove"] = None
-    st["turn"] = BLACK            # 흑(seat 0) 선공
+    st["turn"] = first_seat(rng, 2)   # v2.6.0 — 선공 랜덤 (흑=seat 0 · 백=seat 1 중 무작위, 색 배정은 그대로)
     return st
 
 

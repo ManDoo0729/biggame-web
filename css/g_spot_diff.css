@@ -1,0 +1,82 @@
+/* 빅게임 — 틀린그림찾기 (css/g_spot_diff.css · v2.6.0 에서 g_other.css 에서 분리)
+   v2.6.0 코드 대분리: 이 게임의 CSS 를 고칠 때는 이 파일 하나만 열면 된다. */
+
+/* ---------------- 틀린그림찾기 ---------------- */
+.sd-wrap { display: flex; flex-direction: column; gap: 7px; flex: 1; }
+.sd-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.sd-roundchip, .sd-foundchip {
+  display: inline-flex; align-items: baseline; gap: 4px; padding: 3px 11px; border-radius: 999px;
+  border: 1px solid var(--line); background: var(--card); font-size: 11.5px; color: var(--muted);
+  box-shadow: var(--shadow), inset 0 1px 0 var(--rim);
+}
+.sd-roundchip b, .sd-foundchip b { font-family: var(--font-num); font-size: 15px; color: var(--ink); }
+.sd-scores { display: flex; gap: 6px; flex-wrap: wrap; justify-content: center; }
+.sd-scorechip {
+  display: inline-flex; align-items: center; gap: 5px; padding: 3px 10px 3px 4px; border-radius: 999px;
+  border: 1px solid var(--line); background: var(--card); font-size: 11.5px; color: var(--muted); box-shadow: var(--shadow);
+}
+.sd-scorechip.me { border-color: var(--line-strong); background: var(--card-2); }
+.sd-scorechip .pavatar { width: 22px; height: 22px; font-size: 10px; }
+.sd-sname { color: var(--ink); font-weight: 600; max-width: 74px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sd-sscore { font-family: var(--font-num); font-size: 16px; color: var(--ink); }
+.sd-pics { display: flex; flex-direction: column; gap: 8px; }
+.sd-pic {
+  position: relative; border-radius: 16px; overflow: hidden; border: 1px solid var(--line-strong);
+  box-shadow: var(--shadow), 0 8px 18px var(--shade), inset 0 1px 0 var(--rim);
+  background: var(--card); transition: transform 0.15s ease, opacity 0.2s ease; cursor: pointer;
+  touch-action: manipulation;
+}
+.sd-pic:active { transform: scale(0.99); }
+.sd-pics.cooling .sd-pic { opacity: 0.72; cursor: default; }
+.sd-pics.ended .sd-pic { opacity: 0.85; cursor: default; }
+.sd-svgwrap { display: block; line-height: 0; }
+.sd-svg { display: block; width: 100%; height: auto; }
+.sd-pic-tag {
+  position: absolute; top: 8px; left: 8px; width: 26px; height: 26px; border-radius: 8px;
+  display: grid; place-items: center; background: rgba(17, 24, 39, 0.72); color: #fff;
+  font-family: var(--font-num); font-weight: 700; font-size: 15px; pointer-events: none;
+}
+.sd-mark { transform-box: fill-box; transform-origin: center; animation: sdRing 0.45s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+@keyframes sdRing { from { transform: scale(0.4); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+.sd-hint circle { animation: sdHint 1s ease-in-out infinite; }
+@keyframes sdHint { 0%, 100% { opacity: 0.55; } 50% { opacity: 1; } }
+.sd-missx { transform-box: fill-box; transform-origin: center; animation: sdMiss 0.45s ease both; }
+@keyframes sdMiss { 0% { transform: scale(0.5); opacity: 0; } 40% { transform: scale(1.12); opacity: 1; } 100% { transform: scale(1); opacity: 0.85; } }
+.sd-banner {
+  text-align: center; font-family: var(--font-head); font-weight: 700; font-size: 12.5px;
+  padding: 6px 12px; border-radius: 12px; border: 1px solid var(--line); background: var(--card); color: var(--ink);
+}
+.sd-banner.roundend { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; border-color: var(--amber); background: var(--amber-soft); }
+.sd-banner.cool { border-color: var(--red); background: var(--red-soft); color: var(--red); }
+.sd-banner.hint { border-color: var(--violet); background: var(--violet-soft); color: var(--violet); }
+.sd-ctrl { display: flex; gap: 8px; align-items: center; }
+.sd-hintbtn { flex: none; min-height: 48px; }
+.sd-tip { flex: 1; text-align: left; font-size: 11.5px; }
+.sd-pic { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+@media (prefers-reduced-motion: reduce) {
+  .sd-hint circle, .sd-mark, .sd-missx { animation: none !important; }
+}
+.sd-wrap {
+  overflow-anchor: none;
+}
+/* --- 틀린그림찾기 --- */
+.sd-wrap { gap: 4px; flex: 1 1 auto; min-height: 0; }
+.sd-head { font-size: 10.5px; }
+.sd-roundchip, .sd-foundchip { padding: 2px 8px; font-size: 10.5px; }
+.sd-roundchip b, .sd-foundchip b { font-size: 13px; }
+.sd-scores { gap: 4px; }
+.sd-scorechip { padding: 2px 8px 2px 3px; font-size: 10.5px; }
+.sd-scorechip .pavatar { width: 18px; height: 18px; font-size: 9px; }
+.sd-sscore { font-size: 13px; }
+.sd-sname { max-width: 58px; }
+.sd-pics { width: min(100%, calc((100dvh - 330px) / 1.28)); margin: 0 auto; gap: 4px; }
+.sd-pic { border-radius: 12px; }
+.sd-pic-tag { top: 4px; left: 4px; width: 20px; height: 20px; font-size: 12px; border-radius: 6px; }
+.sd-banner { font-size: 11px; padding: 3px 8px; border-radius: 9px; }
+.sd-ctrl { gap: 5px; }
+.sd-hintbtn { min-height: 40px; font-size: 12px; padding: 0 9px; }
+.sd-tip { font-size: 10px; }
+.sd-pic {
+  touch-action: manipulation; -webkit-tap-highlight-color: transparent;
+  transition: transform .14s cubic-bezier(.22,1,.36,1), opacity .14s ease, background-color .18s ease, border-color .18s ease, color .18s ease;
+}

@@ -21,7 +21,7 @@
 """
 from game_common import (
     new_state, fx, log, is_auto, set_turn, finish, base_view,
-    norm_settings, bot_delay, bot_level, bot_skill, bot_mistake,
+    norm_settings, bot_delay, bot_level, bot_skill, bot_mistake, first_seat,
 )
 
 NAME = "로스트 시티"
@@ -141,7 +141,7 @@ def _deal_round(st, rng, starter=None):
     st["round_scores"] = None
     st["round_breakdown"] = None
     if starter is None:
-        starter = rng.randrange(2)
+        starter = first_seat(rng, 2)   # v2.6.0 — 매 라운드 선공 좌석 랜덤
     st["starter"] = starter
     st["turn"] = starter
 

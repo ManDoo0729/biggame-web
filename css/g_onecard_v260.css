@@ -1,0 +1,182 @@
+/* 빅게임 — 원카드 v2.6.0 (B안 확정) 카드 내는 연출 + 방어 가이드
+   1) 손패 → 중앙 더미: 끊김 없는 호 궤적 (ease-out-cubic 감속 + 착지 오버슈트) — transform · opacity 만
+   2) 얇고 선명한 황금빛 호 트레일 (SVG pathLength=1 드로잉 · blur 필터 없이 2겹 스트로크)
+   3) 착지 순간 은은한 방사형 임팩트 파동 링 (.oc-impact-ring)
+   4) 부드러운 쿠션 바운스 흔들림 (#app.cushion / #app.cushion-big — 감쇠 X/Y 진동)
+   5) 방어 가이드 버튼(#oc-guide-btn — 우상단 😊 이모티콘 버튼 바로 아래) + 팝오버(.oc-guide-pop)
+   ※ v2.5.0 파일(g_onecard_v250.css)은 건드리지 않고 그 위에 덮어쓴다 (로드 순서: v250 → v251 → v260) */
+
+/* ---------- 1) 호 궤적 비행 (B안) ----------
+   --x0/--y0 = 시작 좌표, --dx/--dy = 도착까지 변위, --arc = 호 꼭대기 높이 */
+.oc-fly { will-change: transform, opacity; }
+.oc-fly.fly-play { animation: oc260FlyPlay 0.54s linear both; }
+.oc-fly.fly-draw { animation: oc260FlyDraw 0.44s linear both; }
+@keyframes oc260FlyPlay {
+  0% { transform: translate(var(--x0), var(--y0)) translate(calc(var(--dx) * 0), calc(var(--dy) * 0 - var(--arc) * 0)) rotate(-9deg) scale(0.78); opacity: 0; }
+  6% { transform: translate(var(--x0), var(--y0)) translate(calc(var(--dx) * 0.1694), calc(var(--dy) * 0.1694 - var(--arc) * 0.5629)) rotate(-5.8deg) scale(0.849); opacity: 1; }
+  13% { transform: translate(var(--x0), var(--y0)) translate(calc(var(--dx) * 0.3415), calc(var(--dy) * 0.3415 - var(--arc) * 0.8995)) rotate(-2deg) scale(0.929); opacity: 1; }
+  21% { transform: translate(var(--x0), var(--y0)) translate(calc(var(--dx) * 0.507), calc(var(--dy) * 0.507 - var(--arc) * 0.9998)) rotate(2.3deg) scale(0.987); opacity: 1; }
+  30% { transform: translate(var(--x0), var(--y0)) translate(calc(var(--dx) * 0.657), calc(var(--dy) * 0.657 - var(--arc) * 0.9014)) rotate(4.1deg) scale(1.049); opacity: 1; }
+  40% { transform: translate(var(--x0), var(--y0)) translate(calc(var(--dx) * 0.784), calc(var(--dy) * 0.784 - var(--arc) * 0.6774)) rotate(1.9deg) scale(1.116); opacity: 1; }
+  50% { transform: translate(var(--x0), var(--y0)) translate(calc(var(--dx) * 0.875), calc(var(--dy) * 0.875 - var(--arc) * 0.4375)) rotate(-0.3deg) scale(1.114); opacity: 1; }
+  61% { transform: translate(var(--x0), var(--y0)) translate(calc(var(--dx) * 0.9407), calc(var(--dy) * 0.9407 - var(--arc) * 0.2232)) rotate(-1.7deg) scale(1.092); opacity: 1; }
+  72% { transform: translate(var(--x0), var(--y0)) translate(calc(var(--dx) * 0.978), calc(var(--dy) * 0.978 - var(--arc) * 0.0859)) rotate(-0.4deg) scale(1.051); opacity: 1; }
+  83% { transform: translate(var(--x0), var(--y0)) translate(calc(var(--dx) * 0.9951), calc(var(--dy) * 0.9951 - var(--arc) * 0.0196)) rotate(0.9deg) scale(1.012); opacity: 1; }
+  93% { transform: translate(var(--x0), var(--y0)) translate(calc(var(--dx) * 0.9997), calc(var(--dy) * 0.9997 - var(--arc) * 0.0014)) rotate(0.4deg) scale(0.991); opacity: 1; }
+  100% { transform: translate(var(--x0), var(--y0)) translate(calc(var(--dx) * 1), calc(var(--dy) * 1 - var(--arc) * 0)) rotate(0deg) scale(1); opacity: 1; }
+}
+@keyframes oc260FlyDraw {
+  0% { transform: translate(var(--x0), var(--y0)) translate(calc(var(--dx) * 0), calc(var(--dy) * 0 - var(--arc) * 0)) rotate(0deg) scale(1); opacity: 1; }
+  13% { transform: translate(var(--x0), var(--y0)) translate(calc(var(--dx) * 0.3415), calc(var(--dy) * 0.3415 - var(--arc) * 0.8995)) rotate(-1.4deg) scale(0.952); opacity: 1; }
+  30% { transform: translate(var(--x0), var(--y0)) translate(calc(var(--dx) * 0.657), calc(var(--dy) * 0.657 - var(--arc) * 0.9014)) rotate(-2.6deg) scale(0.908); opacity: 1; }
+  50% { transform: translate(var(--x0), var(--y0)) translate(calc(var(--dx) * 0.875), calc(var(--dy) * 0.875 - var(--arc) * 0.4375)) rotate(-3.5deg) scale(0.877); opacity: 1; }
+  72% { transform: translate(var(--x0), var(--y0)) translate(calc(var(--dx) * 0.978), calc(var(--dy) * 0.978 - var(--arc) * 0.0859)) rotate(-3.9deg) scale(0.863); opacity: 0.56; }
+  100% { transform: translate(var(--x0), var(--y0)) translate(calc(var(--dx) * 1), calc(var(--dy) * 1 - var(--arc) * 0)) rotate(-4deg) scale(0.86); opacity: 0; }
+}
+
+/* ---------- 2) 황금빛 호 트레일 (얇고 선명하게 · GPU 친화: stroke-dashoffset 만) ---------- */
+.oc-trail {
+  position: fixed; left: 0; top: 0; width: 100%; height: 100%;
+  pointer-events: none; z-index: 56; overflow: visible;
+  animation: ocTrailFade 0.72s ease-out both; animation-delay: var(--d, 0ms);
+}
+.oc-trail path {
+  fill: none; stroke-linecap: round;
+  stroke-dasharray: 1; stroke-dashoffset: 1;
+  animation: ocTrailDraw 0.36s cubic-bezier(0.18, 0.72, 0.24, 1) both;
+  animation-delay: var(--d, 0ms);
+}
+.oc-trail .oc-trail-glow { stroke: #FFC94D; stroke-width: 9; opacity: 0.34; }
+.oc-trail .oc-trail-line { stroke: #FFE98A; stroke-width: 2.6; opacity: 0.96; }
+@keyframes ocTrailDraw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+@keyframes ocTrailFade { 0% { opacity: 0; } 8% { opacity: 1; } 62% { opacity: 0.95; } 100% { opacity: 0; } }
+
+/* ---------- 3) 착지 방사형 임팩트 링 (은은하게) ---------- */
+.oc-impact-ring { position: absolute; left: 0; top: 0; width: 0; height: 0; pointer-events: none; z-index: 57; }
+.oc-impact-ring::before, .oc-impact-ring::after {
+  content: ''; position: absolute; left: 0; top: 0; width: 132px; height: 132px; margin: -66px 0 0 -66px;
+  border-radius: 50%; box-sizing: border-box;
+  animation: ocImpactRing 0.5s cubic-bezier(0.16, 0.8, 0.3, 1) both;
+}
+.oc-impact-ring::before { border: 3px solid rgba(255, 206, 84, 0.95); }
+.oc-impact-ring::after { border: 2px solid rgba(255, 240, 190, 0.85); animation-delay: 0.07s; width: 96px; height: 96px; margin: -48px 0 0 -48px; }
+@keyframes ocImpactRing {
+  0% { transform: scale(0.26); opacity: 0.9; }
+  65% { opacity: 0.7; }
+  100% { transform: scale(1); opacity: 0; }
+}
+
+/* ---------- 4) 쿠션 바운스 흔들림 (감쇠 X/Y — 끊김 없이 0으로 복귀) ---------- */
+#app.cushion { animation: appCushion 0.56s linear both; }
+#app.cushion-big { animation: appCushionBig 0.66s linear both; }
+@keyframes appCushion {
+  0% { transform: translate(0px, -2.2px); }
+  6% { transform: translate(1.26px, -1.75px); }
+  11% { transform: translate(1.9px, -1.01px); }
+  17% { transform: translate(1.87px, -0.2px); }
+  22% { transform: translate(1.29px, 0.5px); }
+  28% { transform: translate(0.45px, 0.94px); }
+  33% { transform: translate(-0.34px, 1.09px); }
+  39% { transform: translate(-0.86px, 0.96px); }
+  44% { transform: translate(-1px, 0.65px); }
+  50% { transform: translate(-0.81px, 0.27px); }
+  56% { transform: translate(-0.43px, -0.07px); }
+  61% { transform: translate(-0.03px, -0.29px); }
+  67% { transform: translate(0.26px, -0.38px); }
+  72% { transform: translate(0.36px, -0.35px); }
+  78% { transform: translate(0.31px, -0.24px); }
+  83% { transform: translate(0.18px, -0.11px); }
+  89% { transform: translate(0.05px, -0.02px); }
+  94% { transform: translate(-0.01px, 0.02px); }
+  100% { transform: translate(0px, 0px); }
+}
+@keyframes appCushionBig {
+  0% { transform: translate(0px, -3.2px); }
+  6% { transform: translate(2.15px, -2.44px); }
+  11% { transform: translate(3.06px, -1.16px); }
+  17% { transform: translate(2.65px, 0.17px); }
+  22% { transform: translate(1.34px, 1.17px); }
+  28% { transform: translate(-0.19px, 1.63px); }
+  33% { transform: translate(-1.3px, 1.54px); }
+  39% { transform: translate(-1.67px, 1.04px); }
+  44% { transform: translate(-1.32px, 0.38px); }
+  50% { transform: translate(-0.58px, -0.22px); }
+  56% { transform: translate(0.18px, -0.59px); }
+  61% { transform: translate(0.64px, -0.69px); }
+  67% { transform: translate(0.71px, -0.55px); }
+  72% { transform: translate(0.49px, -0.3px); }
+  78% { transform: translate(0.17px, -0.06px); }
+  83% { transform: translate(-0.08px, 0.09px); }
+  89% { transform: translate(-0.15px, 0.12px); }
+  94% { transform: translate(-0.09px, 0.07px); }
+  100% { transform: translate(0px, 0px); }
+}
+
+/* ---------- 5) 방어 가이드 버튼 + 팝오버 ----------
+   우상단 😊 이모티콘 버튼(.emote-fab: right 8px · top safe+58px · 38×38) 바로 아래에 작게 붙는다 */
+#oc-guide-btn {
+  position: fixed; right: 8px; top: calc(env(safe-area-inset-top, 0px) + 102px);
+  z-index: 57; width: 38px; height: 38px; padding: 0; border-radius: 50%;
+  border: 1.5px solid rgba(160, 120, 70, .38);
+  background: rgba(255, 251, 240, .82);
+  box-shadow: 0 2px 6px rgba(80, 50, 20, .16);
+  display: grid; place-items: center; font-size: 18px; line-height: 1;
+  opacity: .92; touch-action: manipulation; -webkit-tap-highlight-color: transparent;
+  transition: transform .12s ease, opacity .15s ease;
+}
+html[data-mood="night"] #oc-guide-btn { background: rgba(52, 48, 76, .82); border-color: rgba(160, 150, 200, .45); box-shadow: 0 2px 6px rgba(0, 0, 0, .35); }
+#oc-guide-btn:active { transform: scale(.93); opacity: 1; }
+#oc-guide-btn.on { border-color: #E0AE55; background: #FFF3D0; box-shadow: 0 0 0 2px rgba(240, 190, 80, .55), 0 2px 6px rgba(80, 50, 20, .2); }
+html[data-mood="night"] #oc-guide-btn.on { background: #4A4568; }
+
+.oc-guide-pop {
+  position: fixed; right: 8px; top: calc(env(safe-area-inset-top, 0px) + 146px);
+  z-index: 79; width: min(300px, calc(100vw - 16px));
+  max-height: calc(100dvh - 220px); overflow-y: auto;
+  padding: 10px 11px 11px; border-radius: 16px;
+  background: #FFF9EE; border: 2px solid #E2BF92; color: #4B3410;
+  box-shadow: 0 12px 26px rgba(80, 50, 20, .26), 0 2px 0 rgba(160, 120, 70, .18);
+  font-family: var(--font-ui);
+  animation: ocGuideIn .16s cubic-bezier(.22, 1, .36, 1) both;
+}
+html[data-mood="night"] .oc-guide-pop { background: #3B3754; border-color: #6A5C86; color: #F0E9DB; }
+@keyframes ocGuideIn { from { opacity: 0; transform: translateY(-6px) scale(.97); } to { opacity: 1; transform: none; } }
+.oc-guide-pop .og-head { display: flex; align-items: center; justify-content: space-between; gap: 6px; margin-bottom: 6px; }
+.oc-guide-pop .og-title { font-family: var(--font-head); font-weight: 800; font-size: 13px; letter-spacing: -.2px; }
+.oc-guide-pop .og-close {
+  width: 28px; height: 28px; border-radius: 50%; border: 1.5px solid #E2BF92;
+  background: #FFF3DC; color: #7A4A22; font-size: 12px; font-weight: 800;
+  display: grid; place-items: center; touch-action: manipulation;
+}
+html[data-mood="night"] .oc-guide-pop .og-close { background: #4A4568; border-color: #6A5C86; color: #F0E9DB; }
+.oc-guide-pop .og-now {
+  display: flex; align-items: center; gap: 6px; flex-wrap: wrap;
+  padding: 6px 9px; margin-bottom: 7px; border-radius: 11px;
+  background: linear-gradient(180deg, #FFF0C8, #FBE1A0); border: 1.5px solid #E4BC66;
+  font-family: var(--font-head); font-weight: 800; font-size: 12px; color: #5A3A00; line-height: 1.3;
+}
+html[data-mood="night"] .oc-guide-pop .og-now { background: #4A4568; border-color: #8A78A8; color: #FFE9A8; }
+.oc-guide-pop .og-now.calm { background: #EEF6EA; border-color: #A9CFA2; color: #2F5E2C; }
+html[data-mood="night"] .oc-guide-pop .og-now.calm { background: #3A4A44; border-color: #6E9B78; color: #D6F0D0; }
+.oc-guide-pop .og-row {
+  display: grid; grid-template-columns: 70px 1fr; gap: 6px; align-items: center;
+  padding: 5px 6px; margin-bottom: 4px; border-radius: 10px;
+  background: rgba(255, 253, 247, .85); border: 1px solid #ECD6AE;
+}
+html[data-mood="night"] .oc-guide-pop .og-row { background: rgba(66, 62, 92, .85); border-color: #6A5C86; }
+.oc-guide-pop .og-row.now { border-color: #E0A93A; box-shadow: 0 0 0 1.5px rgba(224, 169, 58, .55); }
+.oc-guide-pop .og-row.dim { opacity: .55; }
+.oc-guide-pop .og-atk { font-family: var(--font-head); font-weight: 900; font-size: 11.5px; color: #B3261C; white-space: nowrap; }
+.oc-guide-pop .og-can { font-size: 11.5px; font-weight: 700; color: #2F5E2C; line-height: 1.3; word-break: keep-all; }
+html[data-mood="night"] .oc-guide-pop .og-can { color: #CFEBC8; }
+.oc-guide-pop .og-why { font-size: 10.5px; color: #8A6A3E; line-height: 1.25; }
+.oc-guide-pop .og-foot { margin-top: 6px; font-size: 11px; line-height: 1.4; color: #6B5236; word-break: keep-all; }
+html[data-mood="night"] .oc-guide-pop .og-foot { color: #CBBBD9; }
+.oc-guide-pop .og-ok { color: #2F6B2E; font-weight: 800; }
+.oc-guide-pop .og-no { color: #B3261C; font-weight: 800; }
+
+@media (prefers-reduced-motion: reduce) {
+  .oc-fly.fly-play, .oc-fly.fly-draw, .oc-trail, .oc-trail path,
+  .oc-impact-ring::before, .oc-impact-ring::after { animation-duration: .01ms !important; }
+  #app.cushion, #app.cushion-big { animation-duration: .01ms !important; }
+}

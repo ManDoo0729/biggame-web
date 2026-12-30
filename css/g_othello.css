@@ -1,0 +1,99 @@
+/* 빅게임 — 오델로 (css/g_othello.css · v2.6.0 에서 g_other.css 에서 분리)
+   v2.6.0 코드 대분리: 이 게임의 CSS 를 고칠 때는 이 파일 하나만 열면 된다. */
+
+@media (prefers-reduced-motion: reduce) {
+  .ot-dot { animation: none; }
+}
+/* ---------------- 오델로 ---------------- */
+.ot-wrap { display: flex; flex-direction: column; gap: 8px; align-items: center; flex: 1; }
+.ot-gauge {
+  width: 100%; max-width: min(94vw, 460px);
+  padding: 8px 10px; border-radius: 14px;
+  border: 1px solid var(--line); background: var(--card);
+  box-shadow: var(--shadow), inset 0 1px 0 var(--rim);
+}
+.ot-gauge-top { display: flex; justify-content: space-between; font-family: var(--font-num); font-weight: 600; font-size: 15px; margin-bottom: 5px; }
+.ot-gscore.black { color: var(--ink); }
+.ot-gscore.white { color: var(--muted); }
+.ot-bar { display: flex; height: 10px; border-radius: 999px; overflow: hidden; background: var(--line); }
+.ot-bfill { display: block; height: 100%; background: #1F2937; transition: width 0.25s ease; }
+.ot-wfill { display: block; height: 100%; background: linear-gradient(90deg, #D8D2C4, #F7F4EC); border-left: 1px solid var(--line-strong); transition: width 0.25s ease; }
+.ot-pass {
+  padding: 4px 12px; border-radius: 999px;
+  border: 1px solid var(--amber); background: var(--amber-soft);
+  color: var(--ink); font-size: 12px; font-weight: 600;
+}
+.ot-grid {
+  display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 3px;
+  width: 100%; max-width: min(94vw, 460px);
+  padding: 8px; border-radius: 18px;
+  background: linear-gradient(165deg, #1F6B4A 0%, #14503A 100%);
+  border: 1px solid #0E3D2C;
+  box-shadow: var(--shadow), 0 14px 26px var(--shade-deep), inset 0 1px 0 rgba(255, 255, 255, 0.16);
+}
+.ot-cell {
+  position: relative; aspect-ratio: 1 / 1; border-radius: 6px; padding: 0;
+  background: rgba(0, 0, 0, 0.14); border: 1px solid rgba(0, 0, 0, 0.22);
+  display: grid; place-items: center;
+  perspective: 320px;
+}
+.ot-cell.legal { cursor: pointer; }
+.ot-cell.legal:active { background: rgba(255, 255, 255, 0.14); }
+.ot-dot {
+  width: 26%; height: 26%; border-radius: 50%;
+  background: var(--amber-bg);
+  box-shadow: 0 0 0 2px rgba(0, 0, 0, 0.25), 0 0 8px var(--amber-bg);
+  animation: otDotPulse 1.4s ease-in-out infinite;
+  pointer-events: none;
+}
+@keyframes otDotPulse { 0%, 100% { transform: scale(1); opacity: 0.9; } 50% { transform: scale(1.25); opacity: 0.55; } }
+.ot-disc { width: 82%; height: 82%; border-radius: 50%; display: block; }
+.ot-disc.black {
+  background: radial-gradient(circle at 34% 28%, #6B7686 0%, #1F2937 45%, #070B12 100%);
+  box-shadow: inset 0 2px 2px rgba(255, 255, 255, 0.25), 0 3px 5px rgba(0, 0, 0, 0.5);
+}
+.ot-disc.white {
+  background: radial-gradient(circle at 34% 28%, #FFFFFF 0%, #F1ECE1 52%, #C2B8A4 100%);
+  box-shadow: inset 0 2px 2px rgba(255, 255, 255, 0.9), 0 3px 5px rgba(0, 0, 0, 0.45);
+}
+.ot-disc.placed { animation: otDrop 0.28s cubic-bezier(0.2, 0.9, 0.3, 1.2) both; }
+@keyframes otDrop { from { transform: scale(0.3) rotate(-18deg); opacity: 0; } to { transform: scale(1) rotate(0); opacity: 1; } }
+.ot-disc3d {
+  position: relative; width: 82%; height: 82%; display: block;
+  transform-style: preserve-3d;
+  animation: otFlip 0.52s cubic-bezier(0.3, 0.7, 0.4, 1) both;
+}
+.ot-face { position: absolute; inset: 0; border-radius: 50%; backface-visibility: hidden; -webkit-backface-visibility: hidden; }
+.ot-face.black {
+  background: radial-gradient(circle at 34% 28%, #6B7686 0%, #1F2937 45%, #070B12 100%);
+  box-shadow: inset 0 2px 2px rgba(255, 255, 255, 0.25), 0 3px 5px rgba(0, 0, 0, 0.5);
+}
+.ot-face.white {
+  background: radial-gradient(circle at 34% 28%, #FFFFFF 0%, #F1ECE1 52%, #C2B8A4 100%);
+  box-shadow: inset 0 2px 2px rgba(255, 255, 255, 0.9), 0 3px 5px rgba(0, 0, 0, 0.45);
+}
+.ot-face.back { transform: rotateY(180deg); }
+@keyframes otFlip { 0% { transform: rotateY(0deg) scale(1); } 50% { transform: rotateY(90deg) scale(1.12); } 100% { transform: rotateY(180deg) scale(1); } }
+html[data-tilt="3d"] .ot-grid {
+  transform: perspective(1100px) rotateX(var(--tilt-x, 2.4deg));
+  transform-origin: 50% 100%;
+}
+.ot-cell {
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+.ot-wrap { gap: 4px; flex: 1 1 auto; min-height: 0; }
+.ot-gauge {
+  width: min(calc(100vw - 20px), calc(100dvh - 240px)); max-width: 460px;
+  padding: 4px 8px; border-radius: 10px;
+}
+.ot-gauge-top { font-size: 12px; margin-bottom: 3px; }
+.ot-bar { height: 6px; }
+.ot-grid {
+  width: min(calc(100vw - 20px), calc(100dvh - 240px)); max-width: 460px;
+  padding: 5px; gap: 2px; border-radius: 14px;
+}
+.ot-pass { padding: 2px 10px; font-size: 11px; }
+@media (max-height: 700px) {
+  .ot-gauge, .ot-grid { width: min(calc(100vw - 20px), calc(100dvh - 220px)); }
+}

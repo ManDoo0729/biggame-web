@@ -1,0 +1,83 @@
+/* 빅게임 — 블랙잭 (css/g_blackjack.css · v2.6.0 에서 g_other.css 에서 분리)
+   v2.6.0 코드 대분리: 이 게임의 CSS 를 고칠 때는 이 파일 하나만 열면 된다. */
+
+/* ---------------- 블랙잭 ---------------- */
+.bj-dealer {
+  padding: 10px 12px; border-radius: 14px;
+  border: 1px solid var(--line);
+  background: linear-gradient(165deg, var(--card), var(--card-2));
+  box-shadow: var(--shadow), 0 6px 14px var(--shade), inset 0 1px 0 var(--rim);
+}
+.bj-dealer { background: linear-gradient(165deg, var(--card-2), var(--card)); }
+.bj-card {
+  position: relative; width: 44px; height: 62px; flex: none;
+  border-radius: 8px; border: 1px solid var(--paper-line);
+  background: linear-gradient(160deg, #FFFFFF 0%, var(--paper) 55%, #EDE6D6 100%);
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  box-shadow: 0 3px 0 var(--paper-line), 0 6px 10px var(--shade);
+  font-family: var(--font-num);
+}
+.bj-card.red { color: #C81E1E; }
+.bj-card.black { color: #111827; }
+.bj-card .bj-rank { font-weight: 700; font-size: 20px; line-height: 1; }
+.bj-card .bj-suit { font-size: 16px; line-height: 1.05; }
+.bj-card.back {
+  background: repeating-linear-gradient(135deg, var(--card-back-line) 0 2px, transparent 2px 7px), var(--card-back);
+  border-color: var(--card-back-line);
+  align-items: center; justify-content: center;
+}
+.bj-back-mark { width: 14px; height: 14px; border-radius: 3px; background: var(--card-back-line); transform: rotate(45deg); }
+.bj-card.deal { animation: bjDeal 0.32s cubic-bezier(0.2, 0.9, 0.3, 1.2) both; }
+@keyframes bjDeal { from { transform: translateY(-14px) rotate(-6deg) scale(0.85); opacity: 0; } to { transform: translateY(0) rotate(0) scale(1); opacity: 1; } }
+.bj-double-tag {
+  font-size: 10px; font-weight: 800; color: var(--amber);
+  border: 1px solid var(--amber); border-radius: 999px; padding: 1px 6px; background: var(--amber-soft);
+}
+.bj-dealer-note { text-align: center; font-size: 12px; color: var(--muted); font-family: var(--font-head); font-weight: 600; }
+.bj-btns { display: flex; gap: 8px; }
+.bj-btns .btn { flex: 1; min-height: 52px; font-size: 16px; padding: 0 10px; }
+@media (max-width: 380px) {
+  .bj-card { width: 39px; height: 56px; }
+  .bj-card .bj-rank { font-size: 18px; }
+}
+.bj-wrap {
+  overflow-anchor: none;
+}
+/* --- 블랙잭 --- */
+.bj-wrap {overscroll-behavior: contain;}
+.bj-dealer { padding: 5px 8px; border-radius: 11px; }
+.bj-card { width: 34px; height: 47px; border-radius: 6px; }
+.bj-card .bj-rank { font-size: 15px; }
+.bj-card .bj-suit { font-size: 12px; }
+.bj-dealer-note { font-size: 11px; }
+.bj-btns { gap: 5px; }
+.bj-btns .btn { min-height: 44px; font-size: 14px; padding: 0 8px; }
+@media (max-width: 380px) {
+  .bj-card { width: 30px; height: 42px; }
+}
+/* 블랙잭: 토이 테이블 */
+.bj-stage .tt-opp .bj-drow { position: absolute; top: calc(100% + 2px); left: 0; right: 0; margin: 0 auto; width: max-content; display: flex; gap: 3px; z-index: 2; }
+.bj-stage .tt-opp .bj-drow .bj-card { width: 28px; height: 39px; border-radius: 5px; }
+.bj-stage .tt-opp .bj-drow .bj-card .bj-rank { font-size: 13px; }
+.bj-stage .tt-opp .bj-drow .bj-card .bj-suit { font-size: 10px; }
+.bj-stage .tt-opp .tt-bubble { position: absolute; top: 56px; left: 0; right: 0; margin: 0 auto; z-index: 8; font-size: 10.5px; }
+.bj-stage .tt-opp.tt-dealer .bj-drow { gap: 4px; }
+.bj-center { position: absolute; left: 50%; top: 46%; transform: translateX(-50%); z-index: 2; }
+.bj-me { position: absolute; left: 50%; bottom: 0; transform: translateX(-50%); width: auto; margin-left: 0; z-index: 6; flex-direction: column; align-items: center; gap: 2px; }
+.bj-me .bj-drow { position: static; margin: 0 auto; }
+.bj-me .bj-drow .bj-card { width: 34px; height: 47px; }
+.bj-me .bj-drow .bj-card .bj-rank { font-size: 15px; }
+.bj-me .bj-double-tag { position: static; }
+.bj-dealer-note { flex: 0 0 auto; text-align: center; font-size: 11px; }
+.bj-card {
+  touch-action: manipulation; -webkit-tap-highlight-color: transparent;
+  transition: transform .14s cubic-bezier(.22,1,.36,1), opacity .14s ease, background-color .18s ease, border-color .18s ease, color .18s ease;
+}
+.bj-card { will-change: auto; }
+.bj-card.deal { animation: bjDeal .3s cubic-bezier(.22,1,.36,1) both; }
+@keyframes bjDeal { from { transform: translateY(-14px) rotate(-8deg) scale(.82); opacity: .2; } to { transform: translateY(0) rotate(0) scale(1); opacity: 1; } }
+@media (prefers-reduced-motion: reduce) {
+  .bj-card.deal {
+    animation: none !important; transition: none !important;
+  }
+}

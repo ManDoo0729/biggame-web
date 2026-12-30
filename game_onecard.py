@@ -1,6 +1,6 @@
 """원카드 — 54장(4무늬 13랭크 + 조커 2), 공격/스킵/역방향/한번더/무늬변경/원카드/같은 숫자 동시 내기."""
 from collections import Counter
-from game_common import new_state, fx, log, is_auto, set_turn, finish, base_view, seat_of, norm_settings, bot_mistake
+from game_common import new_state, fx, log, is_auto, set_turn, finish, base_view, seat_of, norm_settings, bot_mistake, first_seat
 
 NAME = "원카드"
 TAG = "공격 폭탄 카드전"
@@ -122,7 +122,7 @@ def new_game(players, rng, settings=None):
     st["dir"] = 1
     st["onecard"] = [False] * n
     st["warn"] = [0.0] * n
-    st["turn"] = 0
+    st["turn"] = first_seat(rng, n)   # v2.6.0 — 선공 랜덤
     st["last_attack"] = 0
     st["last_action"] = None
     # v2.5.0 — 뽑은 카드 NEW 배지용: 좌석별 '이번에 새로 받은 카드' 목록

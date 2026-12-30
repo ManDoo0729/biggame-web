@@ -11,6 +11,31 @@ Every game module exposes:
 """
 
 
+import random
+
+# ---------------------------------------------------------------- v2.6.0: 선공(시작 순서) 랜덤
+# 매 판 시작 순서를 무작위로 뽑아 "한 사람만 계속 먼저 하는" 편향을 없앤다.
+# 실제 게임에서는 항상 None — 테스트에서 옛 회귀(선공 seat 0 고정)를 재현할 때만 숫자(0..n-1)를 넣는다.
+FIRST_SEAT_PIN = None
+
+
+def first_seat(rng, n):
+    """0..n-1 중 선공(첫 차례) 좌석을 무작위로 고른다. n <= 1 이면 0.
+
+    rng 를 넘기면 그 난수원(random.Random)만 쓴다 — 같은 seed 면 같은 결과가 나와 재현 가능.
+    """
+    n = int(n or 0)
+    if n <= 1:
+        return 0
+    if FIRST_SEAT_PIN is not None:
+        try:
+            return int(FIRST_SEAT_PIN) % n
+        except Exception:
+            pass
+    r = rng if rng is not None else random
+    return int(r.randrange(n))
+
+
 def new_state(game, players):
     return {
         "game": game,

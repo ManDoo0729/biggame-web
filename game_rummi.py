@@ -1,6 +1,6 @@
 """루미큐브 — 106 타일, 세트/런 조합, 첫 멜드 30점, 손을 먼저 비우면 승리."""
 from itertools import combinations
-from game_common import new_state, fx, log, is_auto, set_turn, finish, base_view, seat_of
+from game_common import new_state, fx, log, is_auto, set_turn, finish, base_view, seat_of, first_seat
 
 NAME = "루미큐브"
 TAG = "타일 조합 두뇌전"
@@ -205,7 +205,7 @@ def new_game(players, rng, settings=None):
         )
     st["table"] = []
     st["pool"] = deck[n * 14 :]
-    st["turn"] = 0
+    st["turn"] = first_seat(rng, n)   # v2.6.0 — 선공 랜덤
     st["last_commit"] = None
     return st
 

@@ -18,7 +18,7 @@ v2.0.0 — 알까기 리얼 2D 탄성 물리 전면 재작성
 import math
 from game_common import (
     new_state, fx, log, is_auto, set_turn, finish, base_view,
-    norm_settings, bot_skill, bot_delay, bot_mistake,
+    norm_settings, bot_skill, bot_delay, bot_mistake, first_seat,
 )
 
 NAME = "알까기"
@@ -31,10 +31,11 @@ MAX_PLAYERS = 2
 BASE_TIMER = 22
 MINS = 3
 RULES = [
+    "시작하면 내 진영(아래)에 돌을 하나씩 눌러 놓아요",
+    "다 놓으면 [배치 완료] · 둘 다 완료하면 선공 랜덤 시작!",
     "내 돌을 당겼다 놓아 반대 방향으로 발사해요",
-    "돌 7·9·10개 · 많이 당길수록 세게 날아가요",
-    "빨간 구간(과한 힘)은 빗나가면 내 돌도 함께 밖으로!",
-    "부딪힌 돌은 보드 밖이면 탈락 · 상대 돌 다 밀면 승리!",
+    "돌 7·9·10개 · 빨간 구간은 빗나가면 내 돌도 아웃!",
+    "상대 돌을 모두 보드 밖으로 밀어내면 승리!",
 ]
 SETTINGS = [
     {"id": "stoneCount", "label": "돌 개수", "type": "choice", "options": [{"v": 7, "label": "7개 (기본)"}, {"v": 9, "label": "9개"}, {"v": 10, "label": "10개"}], "default": 7},
@@ -82,22 +83,103 @@ FORMATIONS = {
 }
 
 
-def _init_stones(st, n, count):
-    """v1.9.9 — 돌 7·9·10개 모두 좌우 대칭인 두 줄 대형(뒷줄 + 앞줄). 겹침 없음.
-    owner 0 은 아래 진영(뒷줄 y=88, 앞줄 y=78.4), owner 1 은 위 진영(뒷줄 y=12, 앞줄 y=21.6) — 위아래 거울 대칭."""
-    stones = []
-    sid = 0
+# ---------------- v2.6.0: 배치 단계(setup/place) ----------------
+# 시작하면 각자 자기 진영(아래·위 절반)에 돌을 하나씩 눌러(또는 옮겨서) 놓는다.
+# 금지: 상대 진영 · 중앙 경계선(y=50) 넘침 · 보드 밖 · 이미 놓인 돌과 겹침.
+CENTER_Y = BOARD / 2.0          # 50.0 — 중앙 경계선 (owner 0 = 아래, owner 1 = 위)
+PLACE_GAP = 0.8                  # 돌 중심 최소 간격 = 2R + PLACE_GAP (겹침 방지)
+
+
+def _formation_positions(seat, count):
+    """그 좌석의 기본 대형(대칭 두 줄) 좌표 목록 — 봇 자동 배치·테스트 기본값."""
     count = int(count)
     if count not in FORMATIONS:
         count = 7
     form = FORMATIONS[count]
-    for owner in range(2):
-        for row, offs, y in (("back", form["back"], ROW_Y[owner]), ("front", form["front"], FRONT_Y[owner])):
-            for off in offs:
-                x = 50.0 + off * STONE_GAP
-                stones.append({"id": sid, "owner": owner, "x": round(x, 2), "y": round(y, 2), "alive": True, "row": row})
-                sid += 1
-    return stones
+    out = []
+    for offs, y in ((form["back"], ROW_Y[seat]), (form["front"], FRONT_Y[seat])):
+        for off in offs:
+            out.append((round(50.0 + off * STONE_GAP, 2), round(float(y), 2)))
+    return out
+
+
+def zone_bounds(seat):
+    """그 좌석이 돌을 놓을 수 있는 진영의 y 범위 (x 는 R..BOARD-R 공통)."""
+    if seat == 0:
+        return (CENTER_Y + R, BOARD - R)
+    return (R, CENTER_Y - R)
+
+
+def place_error(st, seat, x, y, ignore_id=None):
+    """배치 가능 여부 — 가능하면 None, 금지면 이유 문자열. (서버·클라 공통 규칙)"""
+    try:
+        x = float(x)
+        y = float(y)
+    except Exception:
+        return "좌표 오류"
+    if seat not in (0, 1):
+        return "플레이어가 아닙니다"
+    if not (R <= x <= BOARD - R) or not (R <= y <= BOARD - R):
+        return "보드 밖에는 놓을 수 없어요"
+    lo, hi = zone_bounds(seat)
+    if y < lo - 1e-6 or y > hi + 1e-6:
+        return "내 진영(경계선 안쪽)에만 놓을 수 있어요"
+    for s in st.get("stones", []):
+        if not s.get("alive", True):
+            continue
+        if ignore_id is not None and s["id"] == ignore_id:
+            continue
+        if math.hypot(s["x"] - x, s["y"] - y) < 2.0 * R + PLACE_GAP:
+            return "이미 놓인 돌과 너무 가까워요"
+    return None
+
+
+def _add_stone(st, seat, x, y):
+    sid = int(st.get("_next_id", 0))
+    st["_next_id"] = sid + 1
+    st["stones"].append({"id": sid, "owner": seat, "x": round(float(x), 2), "y": round(float(y), 2), "alive": True, "row": "place"})
+    st["placed"][seat] = int(st.get("placed", [0, 0])[seat]) + 1
+    return st["stones"][-1]
+
+
+def auto_place(st, seat, positions=None):
+    """그 좌석의 남은 돌을 기본 대형(대칭 두 줄)으로 모두 놓는다 — 봇 자동 배치 · 테스트 · 시간 초과용.
+    이미 놓은 돌이 있으면 남은 개수만큼 앞 순서부터 채운다. 놓은 돌 수를 돌려준다."""
+    cnt = int(st.get("stone_count", 7))
+    need = cnt - int(st.get("placed", [0, 0])[seat])
+    if need <= 0:
+        return 0
+    pos = positions or _formation_positions(seat, cnt)
+    got = 0
+    for (x, y) in pos:
+        if got >= need:
+            break
+        if place_error(st, seat, x, y) is not None:
+            continue
+        _add_stone(st, seat, x, y)
+        got += 1
+    return got
+
+
+def set_ready(st, seat, ready, now=0.0, secs=0, rng=None):
+    """배치 완료 토글. 둘 다 완료하면 stage='shoot' · 선공(st['first']) 차례로 발사 대전 시작."""
+    if st.get("phase") != "playing":
+        return False, "게임이 끝났습니다"
+    if st.get("stage") != "place":
+        return False, "이미 발사 대전이 시작되었습니다"
+    if ready:
+        if int(st.get("placed", [0, 0])[seat]) < int(st.get("stone_count", 7)):
+            return False, "알을 모두 놓아야 배치를 완료할 수 있어요"
+        st["ready"][seat] = True
+    else:
+        st["ready"][seat] = False
+    if st["ready"][0] and st["ready"][1]:
+        st["stage"] = "shoot"
+        first = st.get("first", 0)
+        set_turn(st, first, secs, now)
+        fx(st, "place_done", first=first)
+        log(st, f"배치 완료! {st['players'][first]['name']} 선공")
+    return True, None
 
 
 def danger_power(friction):
@@ -115,19 +197,32 @@ def new_game(players, rng, settings=None):
     if count not in STONE_COUNTS:
         count = 7
     st["stone_count"] = count
-    st["stones"] = _init_stones(st, 2, count)
+    # v2.6.0 — 배치 단계로 시작: 빈 보드에 각자 자기 진영에 돌을 하나씩 놓는다
+    st["stage"] = "place"
+    st["stones"] = []
+    st["_next_id"] = 0
+    st["placed"] = [0, 0]
+    st["ready"] = [False, False]
+    st["place_due"] = [0.0, 0.0]        # 봇 자동 배치 예정 시각
+    st["first"] = first_seat(rng, 2)    # 배치가 끝난 뒤 선공 좌석 (매 판 랜덤)
+    st["turn"] = None                   # 배치 중에는 차례 없음
     st["shotCount"] = 0
     st["lastShot"] = None
     st["shot_at"] = 0.0
     st["shot_until"] = 0.0
-    st["turn"] = 0
     st["winners"] = []
     return st
 
 
 def start(state, now, secs, rng):
+    if state.get("phase") != "playing":
+        return
+    if state.get("stage") == "place":
+        state["deadline"] = 0.0          # 배치 중에는 턴 타이머 없음
+        state["bot_due"] = 0.0
+        return
     t = state.get("turn")
-    if t is not None and state.get("phase") == "playing":
+    if t is not None:
         set_turn(state, t, secs, now)
 
 
@@ -372,16 +467,79 @@ def launch_vector(drag_x, drag_y):
     return -drag_x / length, -drag_y / length
 
 
+def _own_stone(st, seat, sid):
+    """배치 단계에서 내 돌을 id 로 찾는다 (없으면 None)."""
+    try:
+        sid = int(sid)
+    except Exception:
+        return None
+    for s in st["stones"]:
+        if s["id"] == sid and s["owner"] == seat and s.get("alive", True):
+            return s
+    return None
+
+
+def _action_place(st, seat, data, t, now, secs, rng):
+    """v2.6.0 — 배치 단계 동작: place(놓기) · move(옮기기) · unplace(집기) · ready(배치 완료)."""
+    cnt = int(st.get("stone_count", 7))
+    ready = bool(st["ready"][seat])
+    if t == "ready":
+        rv = data.get("ready", True)
+        if isinstance(rv, str):
+            rv = rv.lower() in ("1", "true", "on", "yes")
+        return set_ready(st, seat, bool(rv), now, secs, rng)
+    if t in ("place", "move"):
+        if ready:
+            return False, "배치 완료를 누른 뒤에는 옮길 수 없어요 — 완료를 취소하고 다시 놓으세요"
+        try:
+            x = float(data.get("x"))
+            y = float(data.get("y"))
+        except Exception:
+            return False, "좌표 오류"
+        if t == "place":
+            if int(st["placed"][seat]) >= cnt:
+                return False, "알을 모두 놓았어요 — [배치 완료]를 누르세요"
+            why = place_error(st, seat, x, y)
+            if why:
+                return False, why
+            stone = _add_stone(st, seat, x, y)
+            fx(st, "place", seat=seat, stone=stone["id"], x=stone["x"], y=stone["y"])
+            return True, None
+        s = _own_stone(st, seat, data.get("stone"))
+        if s is None:
+            return False, "내 돌을 찾을 수 없어요"
+        why = place_error(st, seat, x, y, ignore_id=s["id"])
+        if why:
+            return False, why
+        s["x"] = round(x, 2)
+        s["y"] = round(y, 2)
+        fx(st, "place_move", seat=seat, stone=s["id"], x=s["x"], y=s["y"])
+        return True, None
+    if t == "unplace":
+        if ready:
+            return False, "배치 완료를 누른 뒤에는 집을 수 없어요 — 완료를 취소하고 다시 놓으세요"
+        s = _own_stone(st, seat, data.get("stone"))
+        if s is None:
+            return False, "내 돌을 찾을 수 없어요"
+        st["stones"].remove(s)
+        st["placed"][seat] = max(0, int(st["placed"][seat]) - 1)
+        fx(st, "place_take", seat=seat, stone=s["id"])
+        return True, None
+    return False, "알 수 없는 동작"
+
+
 def action(st, seat, data, now, secs, rng):
     if st["phase"] != "playing":
         return False, "게임이 끝났습니다"
     if seat is None or seat >= len(st["players"]):
         return False, "플레이어가 아닙니다"
+    t = data.get("type", "shoot")
+    if st.get("stage") == "place":
+        return _action_place(st, seat, data, t, now, secs, rng)   # v2.6.0 — 배치 단계
     if st.get("turn") != seat:
         if st.get("turn") is None:
             return False, "아직 돌이 움직이는 중입니다"
         return False, "당신의 차례가 아닙니다"
-    t = data.get("type", "shoot")
     if t != "shoot":
         return False, "알 수 없는 동작"
     try:
@@ -456,6 +614,20 @@ def tick(st, now, secs, rng):
     if st["phase"] != "playing":
         return False
     changed = False
+    # v2.6.0 — 배치 단계: 봇은 잠시 뒤 기본 대형으로 모두 놓고 [배치 완료]를 누른다
+    if st.get("stage") == "place":
+        for i in (0, 1):
+            if st["ready"][i] or not is_auto(st, i):
+                continue
+            due = float((st.get("place_due") or [0.0, 0.0])[i] or 0.0)
+            if not due:
+                st["place_due"][i] = now + bot_delay(st, rng, 0.8, 0.4, floor=0.6)
+                changed = True
+            elif now >= due:
+                auto_place(st, i)
+                set_ready(st, i, True, now, secs, rng)
+                changed = True
+        return changed
     # 투사체 정지 대기
     if st.get("turn") is None:
         if now >= st.get("shot_until", 0):
@@ -490,7 +662,15 @@ def tick(st, now, secs, rng):
 def view(st, seat):
     v = base_view(st, seat)
     v["game"] = "alkkagi"
-    v["stones"] = [{"id": s["id"], "owner": s["owner"], "x": s["x"], "y": s["y"], "alive": s["alive"]} for s in st["stones"]]
+    stage = st.get("stage", "shoot")
+    me_ok = seat is not None and 0 <= seat < len(st["players"])
+    # v2.6.0 — 배치 중에는 내가 놓은 돌만 보인다 (상대 배치는 둘 다 완료할 때까지 비공개 — 공정하게)
+    if stage == "place":
+        shown = [s for s in st["stones"] if me_ok and s["owner"] == seat]
+    else:
+        shown = st["stones"]
+    v["stage"] = stage
+    v["stones"] = [{"id": s["id"], "owner": s["owner"], "x": s["x"], "y": s["y"], "alive": s["alive"]} for s in shown]
     v["shotCount"] = st.get("shotCount", 0)
     v["lastShot"] = st.get("lastShot")
     v["shotUntil"] = st.get("shot_until", 0)
@@ -502,6 +682,17 @@ def view(st, seat):
     v["dangerPower"] = danger_power(fr)
     v["restitution"] = RESTITUTION
     v["substeps"] = SUBSTEPS
+    # v2.6.0 — 배치 단계 정보
+    placed = st.get("placed") or [0, 0]
+    ready = st.get("ready") or [False, False]
+    v["placeLimit"] = v["stoneCount"]
+    v["centerY"] = CENTER_Y
+    v["placeGap"] = PLACE_GAP
+    v["first"] = st.get("first")
+    v["myPlaced"] = int(placed[seat]) if me_ok else 0
+    v["myReady"] = bool(ready[seat]) if me_ok else False
+    v["oppReady"] = bool(ready[1 - seat]) if me_ok else False
+    v["oppPlaced"] = int(placed[1 - seat]) if me_ok else 0
     v["players"] = [
         {
             "name": p["name"],
@@ -510,6 +701,8 @@ def view(st, seat):
             "isTurn": st.get("turn") == i,
             "alive": len(_alive(st, i)),
             "aliveStones": [s["id"] for s in _alive(st, i)],
+            "placed": int(placed[i]) if i < len(placed) else 0,
+            "ready": bool(ready[i]) if i < len(ready) else False,
         }
         for i, p in enumerate(st["players"])
     ]

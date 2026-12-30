@@ -20,7 +20,7 @@
 """
 from game_common import (
     new_state, fx, log, is_auto, set_turn, finish, base_view,
-    norm_settings, bot_delay, bot_level,
+    norm_settings, bot_delay, bot_level, first_seat,
 )
 
 NAME = "흑과 백"
@@ -111,7 +111,7 @@ def new_game(players, rng, settings=None):
     st["rounds"] = []                             # 내부 전용 기록(숫자 포함) — view() 가 절대 통째로 내보내지 않는다
     st["last"] = None                             # 마지막으로 끝난 라운드(내부 기록)
     st["reveal_until"] = 0.0
-    st["leader"] = rng.randrange(2)               # 1라운드 선: 랜덤
+    st["leader"] = first_seat(rng, 2)             # v2.6.0 — 1라운드 선공 랜덤
     st["next_leader"] = None
     st["next_ot"] = False
     st["turn"] = st["leader"]

@@ -1,0 +1,91 @@
+/* 빅게임 — 반응속도 대결 (css/g_reaction.css · v2.6.0 에서 g_other.css 에서 분리)
+   v2.6.0 코드 대분리: 이 게임의 CSS 를 고칠 때는 이 파일 하나만 열면 된다. */
+
+/* ---------------- 반응속도 대결 ---------------- */
+.rx-wrap { display: flex; flex-direction: column; gap: 9px; flex: 1; }
+.rx-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.rx-roundchip { display: inline-flex; align-items: baseline; gap: 4px; padding: 3px 11px; border-radius: 999px; border: 1px solid var(--line); background: var(--card); font-size: 11.5px; color: var(--muted); box-shadow: var(--shadow); }
+.rx-roundchip b { font-family: var(--font-num); font-size: 15px; color: var(--ink); }
+.rx-dots { display: flex; gap: 5px; }
+.rx-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--line-strong); }
+.rx-dot.done { background: var(--ink); opacity: 0.55; }
+.rx-dot.now { background: var(--amber-bg); transform: scale(1.25); }
+.rx-scores { display: flex; gap: 6px; flex-wrap: wrap; justify-content: center; }
+.rx-scorechip {
+  display: inline-flex; align-items: center; gap: 6px; padding: 4px 11px 4px 5px; border-radius: 999px;
+  border: 1px solid var(--line); background: var(--card); box-shadow: var(--shadow);
+}
+.rx-scorechip.me { border-color: var(--line-strong); background: var(--card-2); }
+.rx-scorechip .pavatar { width: 24px; height: 24px; font-size: 11px; }
+.rx-sinfo { display: flex; flex-direction: column; line-height: 1.15; }
+.rx-sname { font-size: 11.5px; font-weight: 600; color: var(--ink); }
+.rx-sbest { font-size: 9.5px; color: var(--dim); font-family: var(--font-num); }
+.rx-sscore { font-family: var(--font-num); font-size: 18px; color: var(--ink); }
+.rx-pad {
+  flex: 1; min-height: 230px; border-radius: 24px; border: 2px solid var(--line-strong);
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; padding: 18px;
+  text-align: center; transition: transform 0.12s ease, background 0.18s ease, border-color 0.18s ease, color 0.18s ease;
+  box-shadow: var(--shadow), 0 12px 24px var(--shade); touch-action: manipulation; user-select: none; -webkit-user-select: none;
+}
+.rx-pad.wait { background: linear-gradient(165deg, #B91C1C, #7F1D1D); border-color: #991B1B; color: #FFFFFF; }
+.rx-pad.go { background: linear-gradient(165deg, #16A34A, #15803D); border-color: #166534; color: #FFFFFF; animation: rxGoPulse 0.5s ease-out 1; }
+.rx-pad.tapped { background: linear-gradient(165deg, #15803D, #14532D); border-color: #14532D; color: #FFFFFF; opacity: 0.92; }
+.rx-pad.foul { background: linear-gradient(165deg, #374151, #1F2937); border-color: #111827; color: #FCA5A5; }
+.rx-pad.result { background: var(--card); border-color: var(--line-strong); color: var(--ink); min-height: 72px; flex: none; padding: 12px; gap: 2px; }
+.rx-pad:active:not(:disabled) { transform: scale(0.985); }
+.rx-pad-main { font-family: var(--font-head); font-weight: 800; font-size: 34px; letter-spacing: -0.5px; line-height: 1.15; }
+.rx-pad-sub { font-size: 13px; opacity: 0.88; font-weight: 600; max-width: 290px; line-height: 1.4; }
+.rx-pad.result .rx-pad-main { font-size: 19px; }
+.rx-pad.result .rx-pad-sub { font-size: 11.5px; color: var(--muted); opacity: 1; }
+.rx-pad.wait .rx-pad-main { animation: rxWaitBreathe 1.6s ease-in-out infinite; }
+@keyframes rxWaitBreathe { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.035); } }
+@keyframes rxGoPulse { 0% { transform: scale(0.97); } 55% { transform: scale(1.03); } 100% { transform: scale(1); } }
+.rx-pad.nudge { animation: rxNudge 0.25s ease; }
+@keyframes rxNudge { 0%, 100% { transform: translateX(0); } 25% { transform: translateX(-5px); } 75% { transform: translateX(5px); } }
+.rx-tipline { text-align: center; font-size: 11px; color: var(--dim); }
+.rx-results { display: flex; flex-direction: column; gap: 5px; animation: popIn 0.22s ease both; }
+.rx-rrow { display: flex; align-items: center; gap: 8px; padding: 6px 10px; border-radius: 10px; border: 1px solid var(--line); background: var(--card); font-size: 12.5px; color: var(--muted); }
+.rx-rrow.me { border-color: var(--line-strong); background: var(--card-2); }
+.rx-rrow.first { border-color: var(--amber); background: var(--amber-soft); }
+.rx-rpos { width: 18px; font-family: var(--font-num); font-weight: 700; color: var(--ink); text-align: center; }
+.rx-rname { flex: 1; min-width: 0; color: var(--ink); font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rx-rms { font-family: var(--font-num); font-size: 15px; color: var(--ink); }
+.rx-rms.foul { color: var(--red); font-family: var(--font-ui); font-size: 11.5px; font-weight: 700; }
+.rx-rms.none { color: var(--dim); font-family: var(--font-ui); font-size: 11.5px; }
+.rx-rpts { font-family: var(--font-num); font-size: 15px; color: var(--green); min-width: 26px; text-align: right; }
+.rx-pad { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+@media (prefers-reduced-motion: reduce) {
+  .rx-pad.wait .rx-pad-main, .rx-pad.go, .rx-results { animation: none !important; }
+}
+@media (max-width: 380px) {
+  .rx-pad-main { font-size: 29px; }
+}
+/* --- 반응속도 대결 --- */
+.rx-wrap { gap: 5px; flex: 1 1 auto; min-height: 0; }
+.rx-top { min-height: 20px; }
+.rx-roundchip { padding: 2px 9px; font-size: 10.5px; }
+.rx-roundchip b { font-size: 13px; }
+.rx-dot { width: 6px; height: 6px; }
+.rx-scores { gap: 4px; }
+.rx-scorechip { padding: 2px 8px 2px 3px; gap: 4px; }
+.rx-scorechip .pavatar { width: 20px; height: 20px; font-size: 9px; }
+.rx-sname { font-size: 10.5px; }
+.rx-sbest { font-size: 8.5px; }
+.rx-sscore { font-size: 15px; }
+.rx-pad { min-height: 150px; border-radius: 18px; gap: 8px; padding: 12px; }
+.rx-pad-main { font-size: 30px; }
+.rx-pad-sub { font-size: 12px; }
+.rx-tipline { font-size: 10px; }
+.rx-results { gap: 3px; }
+.rx-rrow { padding: 4px 8px; font-size: 11.5px; }
+.rx-rms, .rx-rpts { font-size: 13px; }
+@media (max-width: 380px) {
+  .rx-pad-main { font-size: 26px; }
+}
+.rx-pad {
+  touch-action: manipulation; -webkit-tap-highlight-color: transparent;
+  transition: transform .14s cubic-bezier(.22,1,.36,1), opacity .14s ease, background-color .18s ease, border-color .18s ease, color .18s ease;
+}
+.rx-pad:active:not(:disabled) {
+  transform: scale(0.96);
+}

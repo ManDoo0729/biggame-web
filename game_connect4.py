@@ -1,5 +1,5 @@
 """커넥트4 (구 4목 · Connect 4) — 7×6 수직 보드, 열에 공을 떨어뜨려 4연속을 먼저 만들면 승리 (v1.9.9)."""
-from game_common import new_state, fx, log, is_auto, set_turn, finish, base_view
+from game_common import new_state, fx, log, is_auto, set_turn, finish, base_view, first_seat
 
 NAME = "커넥트4"
 TAG = "7x6 4연속 낙하"
@@ -39,7 +39,7 @@ def new_game(players, rng, settings=None):
     st["last"] = None
     st["winLine"] = []
     st["moves"] = 0
-    st["turn"] = 0
+    st["turn"] = first_seat(rng, len(players))   # v2.6.0 — 선공 랜덤
     return st
 
 

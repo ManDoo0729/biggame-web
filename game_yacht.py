@@ -1,6 +1,6 @@
 """요트 다이스 — 주사위 5개, 최대 3번 굴리기 + 킵, 미니 8칸 점수표."""
 from collections import Counter
-from game_common import new_state, fx, log, is_auto, set_turn, finish, base_view
+from game_common import new_state, fx, log, is_auto, set_turn, finish, base_view, first_seat
 
 NAME = "요트 다이스"
 TAG = "주사위 8칸 점수전"
@@ -79,7 +79,7 @@ def new_game(players, rng, settings=None):
     st["dice"] = [0, 0, 0, 0, 0]
     st["kept"] = [False, False, False, False, False]
     st["rollsLeft"] = _rolls(st)
-    st["turn"] = 0
+    st["turn"] = first_seat(rng, len(players))   # v2.6.0 — 선공 랜덤
     return st
 
 

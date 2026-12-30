@@ -74,6 +74,20 @@ html[data-theme="kitty"] .halli-top.pending-flip {
 .ak-status.drag { color: var(--tone, #2F9E5B); background: rgba(255, 250, 240, 0.92); border-color: var(--tone, #2F9E5B); }
 .ak-status.drag.danger { color: #B3261C; background: #FDE4E0; border-color: #E0483E; }
 .ak-status.drag.good { color: #9A640E; background: #FDF1D2; border-color: #E3A52B; }
+/* v2.6.0 — 배치 단계: 금지 구역 안내(빨강) · [배치 완료] 버튼 */
+.ak-status.bad { color: #9B1C13; background: #FDE4E0; border-color: #E0483E; }
+.ak-ready-btn {
+  flex: 1 1 auto; max-width: 340px; min-height: 46px; padding: 0 16px; border-radius: 14px;
+  font-family: var(--font-head); font-weight: 900; font-size: 15px; letter-spacing: -.2px;
+  touch-action: manipulation; -webkit-tap-highlight-color: transparent;
+}
+.ak-ready-btn[disabled] { opacity: .55; }
+.ak-ready-btn.amber {
+  border-color: #D99A24; color: #4A2E06;
+  background: linear-gradient(180deg, #FFE28A 0%, #F3B63F 100%);
+  box-shadow: 0 3px 0 #C08415, 0 6px 12px rgba(120, 80, 10, .22);
+}
+.ak-ready-btn.amber:active { transform: translateY(2px); box-shadow: 0 1px 0 #C08415; }
 html[data-theme="kitty"] .ak-head {
   background: linear-gradient(180deg, #FFE9EC 0%, #F9C9D2 55%, #F1AFBC 100%);
   border-color: #E2738B; box-shadow: 0 3px 0 #C9576F, 0 6px 12px rgba(150, 60, 90, 0.22), inset 0 2px 0 rgba(255, 255, 255, 0.75);

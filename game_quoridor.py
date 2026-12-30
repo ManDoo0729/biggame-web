@@ -1,6 +1,6 @@
 """쿼리도 — 9x9 보드, 벽을 세워 상대를 막고 골에 먼저 도착한다. 2인 또는 4인."""
 from collections import deque
-from game_common import new_state, fx, log, is_auto, set_turn, finish, base_view, seat_of
+from game_common import new_state, fx, log, is_auto, set_turn, finish, base_view, seat_of, first_seat
 
 NAME = "쿼리도"
 TAG = "9x9 벽 미로 대전"
@@ -51,7 +51,7 @@ def new_game(players, rng, settings=None):
     st["wh"] = []
     st["wv"] = []
     st["wall_owner"] = {"h": {}, "v": {}}
-    st["turn"] = 0
+    st["turn"] = first_seat(rng, n)   # v2.6.0 — 선공 랜덤
     st["last_action"] = None
     return st
 

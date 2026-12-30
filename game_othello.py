@@ -1,5 +1,5 @@
 """오델로 (리버시) — 8×8, 끼어든 상대 돌을 뒤집어 마지막에 돌이 많은 사람이 승리."""
-from game_common import new_state, fx, log, is_auto, set_turn, finish, base_view
+from game_common import new_state, fx, log, is_auto, set_turn, finish, base_view, first_seat
 
 NAME = "오델로"
 TAG = "8x8 뒤집기 두뇌전"
@@ -52,7 +52,7 @@ def new_game(players, rng, settings=None):
     st["lastFlips"] = []
     st["passNote"] = None
     st["counts"] = [2, 2]
-    st["turn"] = 0
+    st["turn"] = first_seat(rng, len(players))   # v2.6.0 — 선공 랜덤
     return st
 
 
