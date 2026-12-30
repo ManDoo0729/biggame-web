@@ -49,7 +49,7 @@ def api_shop_state():
 
 @bp.post("/api/gacha")
 def api_gacha():
-    """캡슐 뽑기 — 1회 100코인 / 5연 450코인 · 중복 자동 환급 · 실패 시 전액 롤백."""
+    """캡슐 뽑기 — 1회 30코인 / 5연 120코인 / 10연 200코인 · 중복 자동 환급 · 실패 시 전액 롤백."""
     uid, role, guest = ident()
     d = body()
     try:
@@ -82,7 +82,8 @@ def api_gacha():
 
 @bp.post("/api/shop/buy")
 def api_shop_buy():
-    """소품 상점 직접 구매 — 잔액 부족·중복 구매 거부."""
+    """상점 직접 구매 (v2.7.0) — 일반(N) 등급 전체 + 히든 유니콘(1,000코인)만 허용.
+    R/SR/SSR/UR 은 뽑기 전용으로 서버에서도 거부한다. 잔액 부족·중복 구매 거부."""
     uid, role, guest = ident()
     d = body()
     slot = d.get("slot")
@@ -99,6 +100,10 @@ def api_shop_buy():
             conn.rollback()
             conn.close()
             return err("기본으로 주는 아이템이에요", 400)
+        if not item.get("buyable"):
+            conn.rollback()
+            conn.close()
+            return err("뽑기 전용 아이템이에요 — 가챠에서만 얻을 수 있어요", 403)
         if item["key"] in acc["owned"]:
             conn.rollback()
             conn.close()
@@ -113,7 +118,12 @@ def api_shop_buy():
             "UPDATE economy SET coins=coins-?, owned=?, updated_at=? WHERE user_id=?",
             (item["price"], json.dumps(owned, ensure_ascii=False), now, uid),
         )
-        payload = _econ_response(conn, uid, now, {"bought": item["key"]})
+        extra = {"bought": item["key"]}
+        if item["rarity"] == "HYR":
+            # v2.7.0 — 히든 구매 순간 ??? → HYR! 정체 공개 연출용 정보
+            extra["reveal"] = {"key": item["key"], "name": item["name"],
+                              "from": shop_data.HYR_MYSTERY_LABEL, "to": "HYR"}
+        payload = _econ_response(conn, uid, now, extra)
         conn.commit()
     except Exception:
         conn.rollback()
@@ -156,8 +166,8 @@ def api_avatar_set():
                 return err("아직 보유하지 않은 아이템이에요", 403)
         av = shop_data.avatar_owned(acc["owned"], cur)
         conn.execute(
-            "UPDATE economy SET skin=?, hat=?, face=?, acc=?, updated_at=? WHERE user_id=?",
-            (av["skin"], av["hat"], av["face"], av["acc"], now, uid),
+            "UPDATE economy SET skin=?, hat=?, face=?, acc=?, bg=?, updated_at=? WHERE user_id=?",
+            (av["skin"], av["hat"], av["face"], av["acc"], av["bg"], now, uid),
         )
         payload = _econ_response(conn, uid, now, {"avatar": av})
         conn.commit()

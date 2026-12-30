@@ -317,6 +317,94 @@ html[data-theme="kitty"] .shop-overlay .btn.ghost { background: #FFF1F3; border-
 .me-backup-row { display: flex; gap: 8px; }
 .me-backup-row .btn { flex: 1 1 0; min-height: 42px; border-radius: 12px; font-size: 13px; }
 
+/* ---------------- v2.7.0: 6등급(UR · HYR) · 10연 · 도감 그룹 · 히든 공개 ---------------- */
+.shop-gacha-buttons { gap: 6px; }
+.shop-gacha-buttons .shop-pull-btn { padding: 4px 3px 5px; gap: 3px; font-size: 11.5px; letter-spacing: -.5px; }
+.shop-gacha-buttons .shop-pull-btn .shop-coin-ico { width: 16px; height: 16px; flex: none; }
+.shop-gacha-buttons .shop-discount { font-size: 8.5px; padding: 1px 5px; right: -2px; top: -10px; }
+.spb-10 { border-color: #9B5DE5; background: linear-gradient(180deg, #EFE4FF, #C7A8F5); box-shadow: 0 3px 0 #7C4BC4, 0 6px 12px rgba(90, 50, 150, .22), inset 0 1px 0 rgba(255, 255, 255, .7); }
+.shop-rate-guard { color: #9B5DE5; }
+
+/* 등급별 카드 테두리/광택 (UR · HYR) */
+.shop-item.r-UR, .gacha-card.r-UR { border-color: #E85FC0; box-shadow: 0 0 0 2px rgba(232, 95, 192, .25), 0 4px 12px rgba(232, 95, 192, .35); }
+.shop-item.r-HYR, .gacha-card.r-HYR { border-color: #7C5CFF; background: linear-gradient(180deg, #F4F0FF, #E4DBFF); box-shadow: 0 0 0 2px rgba(124, 92, 255, .3), 0 4px 14px rgba(124, 92, 255, .4); }
+.shop-item.is-mystery { background: linear-gradient(180deg, #242A4A, #141A36); }
+.shop-item.is-mystery .si-name { color: #E6E0FF; }
+.shop-item.is-mystery .si-rar { color: #FFD98A !important; }
+.gacha-card.r-HYR { background: linear-gradient(180deg, #2A2F58, #151B3C); }
+.gacha-card.r-HYR .gcard-name { color: #FFF3C4; }
+.gacha-card.r-HYR .gcard-rar { color: #FFD98A; }
+.gcard-hyr-reveal { display: inline-block; margin: 2px auto 0; padding: 1px 6px; border-radius: 999px; font-size: 8.5px; font-weight: 800; background: linear-gradient(90deg, #7C5CFF, #E85FC0); color: #FFFFFF; white-space: nowrap; }
+.gacha-card.r-HYR .gcard-art { background: radial-gradient(circle, rgba(255, 227, 150, .35), rgba(255, 227, 150, 0) 70%); border-radius: 12px; }
+
+/* 10연 결과 카드 그리드 (5열 × 2줄) */
+.gacha-cards-10 { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 4px; }
+.gacha-cards-10 .gacha-card { padding: 5px 2px 4px; border-radius: 11px; }
+.gacha-cards-10 .gcard-rar { font-size: 8px; }
+.gacha-cards-10 .gcard-art { width: 32px; height: 35px; margin: 1px auto; }
+.gacha-cards-10 .gcard-name { font-size: 9px; }
+.gacha-cards-10 .gcard-tag { font-size: 8px; padding: 1px 4px; margin-top: 2px; }
+.gacha-cards-10 .gcard-hyr-reveal { font-size: 7.5px; padding: 0 3px; }
+
+/* 히든 등장 배너 */
+.gacha-hyr-banner {
+  display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 5px;
+  margin: 4px 0 8px; padding: 6px 8px; border-radius: 12px;
+  background: linear-gradient(90deg, #1B2148, #3A2A78, #1B2148); border: 1.5px solid #FFD98A;
+  color: #FFF3C4; font-family: "Jua", Pretendard, sans-serif; font-weight: 800; font-size: 11.5px;
+  text-align: center; animation: shopPop .3s ease;
+}
+.gacha-hyr-banner .ghb-from { color: #BFC8FF; text-decoration: line-through; text-decoration-color: rgba(255, 217, 138, .7); }
+.gacha-hyr-banner .ghb-arrow { color: #FFD98A; }
+.gacha-hyr-banner .ghb-to { font-size: 14px; background: linear-gradient(90deg, #FFD98A, #FF9ED8); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.gacha-hyr-banner .ghb-title { flex: 1 1 100%; font-size: 11px; color: #E9E4FF; }
+
+/* 캐릭터 도감 — 등급별 그룹 + 등급 배지 */
+.shop-shelf-group { margin: 8px 0 10px; }
+.ssg-head { display: flex; align-items: center; gap: 7px; margin: 0 2px 4px; }
+.rar-badge {
+  display: inline-flex; align-items: center; height: 22px; padding: 0 9px; border-radius: 999px;
+  font-family: "Jua", Pretendard, sans-serif; font-weight: 800; font-size: 11px; color: #FFFFFF;
+  background: var(--rc, #8E9AA6); box-shadow: 0 1px 0 rgba(60, 40, 20, .3); white-space: nowrap;
+}
+.rar-badge.rb-N { color: #FFFFFF; }
+.rar-badge.rb-HYR { background: linear-gradient(90deg, #5B4BD6, #A24BE0); border: 1px solid #FFD98A; }
+.ssg-note { font-size: 9.5px; font-weight: 700; color: #8A6A48; word-break: keep-all; }
+.shop-shelf-group.ssg-hyr { padding: 8px 8px 4px; border-radius: 16px; background: linear-gradient(180deg, #232A4E, #111731); border: 1.5px solid #C9A24B; }
+.shop-shelf-group.ssg-hyr .ssg-note { color: #C9C2EE; }
+.shop-shelf-group.ssg-hyr .shop-shelf-item { background: linear-gradient(180deg, #2F3560, #1B2144); border-color: #FFD98A; }
+.shop-shelf-group.ssg-hyr .ssi-name { color: #FFF3C4; }
+.shop-shelf-group.ssg-hyr .ssi-rar { color: #FFD98A; }
+.ssi-rar { display: block; font-size: 8.5px; font-weight: 800; color: var(--rc, #8A6A48); margin-top: 1px; }
+.shop-shelf-item[class*=" r-"] .ssi-rar { color: #8A6A48; }
+.shop-shelf-item.r-HYR .ssi-rar { color: #FFD98A; }
+
+/* 뽑기 전용 버튼 (상점 구매 불가) */
+.si-btn.locked { background: #EFE6D8; border-color: #CDB99E; color: #8A7A66; font-size: 11px; }
+.shop-item.is-gachaonly .si-art { opacity: .92; }
+
+/* 히든 공개 팝업 (??? → HYR!) */
+.shop-reveal {
+  position: absolute; inset: 0; z-index: 5; display: flex; align-items: center; justify-content: center;
+  padding: 20px; background: rgba(12, 14, 36, .78);
+}
+.shop-reveal.hidden { display: none; }
+.reveal-card {
+  width: min(100%, 316px); padding: 16px 14px 14px; border-radius: 22px; text-align: center;
+  background: linear-gradient(180deg, #2A3160, #141A3A); border: 2px solid #FFD98A;
+  box-shadow: 0 0 0 4px rgba(124, 92, 255, .35), 0 14px 34px rgba(10, 10, 40, .55);
+  animation: shopPop .34s cubic-bezier(.2, 1.3, .4, 1);
+}
+.reveal-steps { display: flex; align-items: center; justify-content: center; gap: 8px; font-family: "Jua", Pretendard, sans-serif; font-weight: 800; }
+.reveal-from { font-size: 13px; color: #BFC8FF; text-decoration: line-through; text-decoration-color: rgba(255, 217, 138, .8); }
+.reveal-arrow { color: #FFD98A; font-size: 15px; }
+.reveal-to { font-size: 22px; background: linear-gradient(90deg, #FFD98A, #FF9ED8, #9FD6FF); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.reveal-art { width: 132px; height: 148px; margin: 6px auto 2px; }
+.reveal-title { font-family: "Jua", Pretendard, sans-serif; font-weight: 800; font-size: 15px; color: #FFF3C4; }
+.reveal-desc { margin-top: 4px; font-size: 11px; font-weight: 700; line-height: 1.45; color: #C9C2EE; word-break: keep-all; }
+.reveal-name { margin-top: 6px; font-family: "Jua", Pretendard, sans-serif; font-weight: 800; font-size: 13px; color: #FFD98A; }
+.reveal-ok { margin-top: 10px; width: 100%; min-height: 44px; border-radius: 12px; }
+
 /* ---------------- 결과 시트: +50 코인! (승리) / +20 코인! (완주) 배지 ---------------- */
 .over-coin-badge {
   display: flex; align-items: center; justify-content: center; width: fit-content;
@@ -374,6 +462,7 @@ html[data-theme="kitty"] .si-state.on { background: #E84D63; color: #FFF6F6; }
   .bg-shop-btn { padding: 0 11px 0 7px; font-size: 13.5px; }
   .shop-tab { font-size: 13.5px; }
   .shop-pull-btn { font-size: 12.5px; }
+  .shop-gacha-buttons .shop-pull-btn { font-size: 10.5px; }
   .shop-body { padding-left: 11px; padding-right: 11px; }
   .si-art { width: 56px; height: 56px; }
   .gacha-cards-5 .gcard-art { width: 32px; height: 36px; }

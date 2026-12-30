@@ -26,6 +26,7 @@
   state.backupOpen = false;
   state.backupCode = '';
   state.nickDraft = '';
+  state.reveal = null;          /* v2.7.0 — 히든(HYR) 구매 순간 ??? → HYR! 공개 팝업 */
 
   NB.economy = NB.economy || null;
 
@@ -36,12 +37,23 @@
     if (NB.data && NB.data.shop) { state.catalog = NB.data.shop; return state.catalog; }
     return null;
   }
+  function rarityIndex(r) {
+    var c = catalog();
+    var ord = (c && c.rarityOrder) || ['N', 'R', 'SR', 'SSR', 'UR', 'HYR'];
+    var i = ord.indexOf(r);
+    return i < 0 ? 0 : i;
+  }
   function itemsOf(slot) {
     var c = catalog();
     if (!c || !c.items) return [];
     var arr = c.items.filter(function (it) { return it.slot === slot; });
-    /* 기본(무료) 아이템을 맨 앞에 — 곰 · 없음 */
-    arr.sort(function (a, b) { return (b.free ? 1 : 0) - (a.free ? 1 : 0); });
+    /* 기본(무료) 아이템을 맨 앞에 — 곰 · 없음 · 클래식 우드, 그 뒤 등급순 · 가격순 */
+    arr.sort(function (a, b) {
+      if ((a.free ? 1 : 0) !== (b.free ? 1 : 0)) return (b.free ? 1 : 0) - (a.free ? 1 : 0);
+      var ra = rarityIndex(a.rarity), rb = rarityIndex(b.rarity);
+      if (ra !== rb) return ra - rb;
+      return (a.price || 0) - (b.price || 0);
+    });
     return arr;
   }
   function itemOf(slot, id) {
@@ -69,14 +81,22 @@
   }
   function avatar() {
     var e = econ();
-    if (e && e.skin) return { skin: e.skin, hat: e.hat, face: e.face, acc: e.acc };
+    if (e && e.skin) return { skin: e.skin, hat: e.hat, face: e.face, acc: e.acc, bg: e.bg || 'classic_wood' };
     if (NB.profile && NB.profile.avatar) return NB.profile.avatar;
-    return { skin: 'bear', hat: 'none', face: 'none', acc: 'none' };
+    return { skin: 'bear', hat: 'none', face: 'none', acc: 'none', bg: 'classic_wood' };
   }
   function rarityMeta(r) {
     var c = catalog();
     return (c && c.rarities && c.rarities[r]) || { label: r, color: '#8E9AA6' };
   }
+  /* v2.7.0 — 히든(HYR)은 보유 전까지 등급 배지가 '??? · 측정 불가', 보유하면 'HYR · 히든' */
+  function rarityBadge(it) {
+    if (!it) return '';
+    if (it.rarity === 'HYR' && !owns(it.slot, it.id)) return T.hyrMystery;
+    var rm = rarityMeta(it.rarity);
+    return it.rarity + ' · ' + (rm.label || it.rarity);
+  }
+  function isMystery(it) { return !!(it && it.rarity === 'HYR' && !owns(it.slot, it.id)); }
 
   NB.updateCoinPills = function () {
     var c = String(coins());
@@ -167,11 +187,14 @@
       loadState().then(function () { if (state.open) renderPanel(state.tab); });
     }
     renderPanel(state.tab);
+    renderReveal();
     try { if (document.body && document.body.classList) document.body.classList.add('shop-open'); } catch (e) {}
   };
 
   NB.shopClose = function () {
     state.open = false;
+    state.reveal = null;
+    renderReveal();
     var ov = $('shop-overlay');
     if (ov) ov.classList.add('hidden');
     try { if (document.body && document.body.classList) document.body.classList.remove('shop-open'); } catch (e) {}
@@ -269,14 +292,15 @@
     var c = catalog();
     if (!c) { wrap.appendChild(el('div', 'shop-empty-note', T.noShopData)); return; }
     var c1 = c.costs.single, c5 = c.costs.five;
-    function mk(id, count, label, cost, discount) {
-      var b = el('button', 'shop-pull-btn' + (coins() < cost ? ' is-short' : '') + (state.busy || state.rolling ? ' is-off' : ''));
+    var c10 = (typeof c.costs.ten === 'number') ? c.costs.ten : 200;
+    function mk(id, count, label, cost, discountTxt, extraCls) {
+      var b = el('button', 'shop-pull-btn' + (extraCls ? ' ' + extraCls : '') + (coins() < cost ? ' is-short' : '') + (state.busy || state.rolling ? ' is-off' : ''));
       b.type = 'button';
       b.id = id;
       b.setAttribute('data-count', String(count));
       b.appendChild(el('i', 'shop-coin-ico'));
       b.appendChild(el('span', 'spb-txt', label));
-      if (discount) b.appendChild(el('i', 'shop-discount', T.discount));
+      if (discountTxt) b.appendChild(el('i', 'shop-discount', discountTxt));
       b.onclick = function () {
         if (state.busy || state.rolling) return;
         try { NB.sfx.play('tap'); } catch (e) {}
@@ -284,8 +308,9 @@
       };
       return b;
     }
-    wrap.appendChild(mk('btn-gacha-1', 1, T.pull1, c1, false));
-    wrap.appendChild(mk('btn-gacha-5', 5, T.pull5, c5, true));
+    wrap.appendChild(mk('btn-gacha-1', 1, T.pull1, c1, false, 'spb-1'));
+    wrap.appendChild(mk('btn-gacha-5', 5, T.pull5, c5, T.discount5 || T.discount, 'spb-5'));
+    wrap.appendChild(mk('btn-gacha-10', 10, T.pull10 || '10연 뽑기 · 200코인', c10, T.discount10 || '33% 할인', 'spb-10'));
   }
 
   function renderGacha() {
@@ -306,8 +331,10 @@
       var c = catalog();
       if (c) {
         var rt = c.rates, rf = c.refund;
-        rates.appendChild(el('div', 'shop-rate-line', T.ratesLabel + ' · ' + c.rarityOrder.map(function (r) { return r + ' ' + rt[r] + '%'; }).join(' · ')));
-        rates.appendChild(el('div', 'shop-rate-line', T.refundLabel + ' · N +' + rf.N + ' / R +' + rf.R + ' / SR +' + rf.SR + ' / SSR +' + rf.SSR));
+        var order = c.gachaOrder || ['R', 'SR', 'SSR', 'UR', 'HYR'];
+        rates.appendChild(el('div', 'shop-rate-line', T.ratesLabel + ' · ' + order.map(function (r) { return r + ' ' + rt[r] + '%'; }).join(' · ')));
+        rates.appendChild(el('div', 'shop-rate-line', T.refundLabel + ' · ' + order.map(function (r) { return r + ' +' + rf[r]; }).join(' / ')));
+        rates.appendChild(el('div', 'shop-rate-line shop-rate-guard', (T.guarantee5 || 'R+ 1개 확정') + ' (5연) · ' + (T.guarantee10 || 'SR+ 1개 확정') + ' (10연)'));
       }
     }
 
@@ -325,32 +352,60 @@
     var shelf = $('shop-shelf');
     if (shelf) {
       clear(shelf);
+      var c2 = catalog();
       var head = el('div', 'shop-sec-head');
       head.appendChild(el('b', 'shop-sec-title', T.shelfTitle));
       head.appendChild(el('span', 'shop-sec-hint', T.shelfHint));
       shelf.appendChild(head);
-      var row = el('div', 'shop-shelf-row');
-      itemsOf('skin').forEach(function (it) {
-        var b = el('button', 'shop-shelf-item r-' + it.rarity);
-        b.type = 'button';
-        b.setAttribute('data-skin', it.id);
-        var art = el('div', 'ssi-art');
-        art.innerHTML = NB.avatar.itemSvg('skin', it.id, { uid: 'sh' + it.id });
-        b.appendChild(art);
-        b.appendChild(el('span', 'ssi-name', it.name));
-        b.onclick = function () {
-          state.itemSlot = 'skin';
-          NB.shopTab('items');
-        };
-        row.appendChild(b);
+      var skins = itemsOf('skin');
+      var order2 = (c2 && c2.rarityOrder) || ['N', 'R', 'SR', 'SSR', 'UR', 'HYR'];
+      order2.forEach(function (r) {
+        var list = skins.filter(function (it) { return it.rarity === r; });
+        if (!list.length) return;
+        var rm = rarityMeta(r);
+        var grp = el('div', 'shop-shelf-group r-' + r + (r === 'HYR' ? ' ssg-hyr' : '') + (r === 'HYR' && isMystery(list[0]) ? ' is-mystery' : ''));
+        var gh = el('div', 'ssg-head');
+        var badgeTxt;
+        if (r === 'HYR') badgeTxt = isMystery(list[0]) ? T.hyrMystery : (T.hyrBadge || 'HYR · 히든');
+        else badgeTxt = r + ' · ' + (rm.label || r);
+        var badge = el('span', 'rar-badge rb-' + r, badgeTxt);
+        badge.style.setProperty('--rc', rm.color || '#8E9AA6');
+        gh.appendChild(badge);
+        if (r === 'N') gh.appendChild(el('span', 'ssg-note', T.shelfNNote || ''));
+        if (r === 'HYR') gh.appendChild(el('span', 'ssg-note', isMystery(list[0]) ? (T.shelfHyrNote || '') : '보유 중 — HYR 공개!'));
+        grp.appendChild(gh);
+        var row = el('div', 'shop-shelf-row');
+        list.forEach(function (it) {
+          var hidden = isMystery(it);
+          var b = el('button', 'shop-shelf-item r-' + it.rarity + (hidden ? ' is-mystery' : ''));
+          b.type = 'button';
+          b.setAttribute('data-skin', it.id);
+          var art = el('div', 'ssi-art');
+          art.innerHTML = NB.avatar.itemSvg('skin', it.id, { uid: 'sh' + it.id });
+          b.appendChild(art);
+          b.appendChild(el('span', 'ssi-name', it.name));
+          b.appendChild(el('span', 'ssi-rar', rarityBadgeTextFor(it)));
+          b.onclick = function () {
+            state.itemSlot = 'skin';
+            NB.shopTab('items');
+          };
+          row.appendChild(b);
+        });
+        grp.appendChild(row);
+        shelf.appendChild(grp);
       });
-      shelf.appendChild(row);
     }
+  }
+
+  function rarityBadgeTextFor(it) {
+    if (it.rarity === 'HYR' && !owns(it.slot, it.id)) return T.hyrMystery;
+    return it.rarity;
   }
 
   function renderResultInto(root, result) {
     var head = el('div', 'gacha-res-head');
-    var title = el('b', 'gacha-res-title', result.count === 5 ? T.pullDone5 : T.pullDone1);
+    var titleTxt = result.count === 10 ? (T.pullDone10 || '10연 뽑기 완료!') : (result.count === 5 ? T.pullDone5 : T.pullDone1);
+    var title = el('b', 'gacha-res-title', titleTxt);
     head.appendChild(title);
     if (result.refund) head.appendChild(el('span', 'gacha-res-refund', T.refundSummaryPrefix + result.refund + T.refundSummarySuffix));
     var ok = el('button', 'gacha-res-ok', T.ok);
@@ -363,18 +418,31 @@
     };
     head.appendChild(ok);
     root.appendChild(head);
-    var cards = el('div', 'gacha-cards gacha-cards-' + (result.count === 5 ? '5' : '1'));
+    /* v2.7.0 — 히든(HYR) 획득 시 ??? → HYR! 정체 공개 배너 */
+    var hasHyr = (result.results || []).some(function (r) { return r.rarity === 'HYR'; });
+    if (hasHyr) {
+      var hyrBan = el('div', 'gacha-hyr-banner');
+      hyrBan.appendChild(el('span', 'ghb-from', T.hyrMystery));
+      hyrBan.appendChild(el('span', 'ghb-arrow', '→'));
+      hyrBan.appendChild(el('span', 'ghb-to', 'HYR!'));
+      hyrBan.appendChild(el('span', 'ghb-title', T.hyrPullTitle || '천상 유니콘 등장!'));
+      root.appendChild(hyrBan);
+    }
+    var cntCls = result.count === 10 ? '10' : (result.count === 5 ? '5' : '1');
+    var cards = el('div', 'gacha-cards gacha-cards-' + cntCls);
     (result.results || []).forEach(function (r, idx) { cards.appendChild(resultCard(r, idx)); });
     root.appendChild(cards);
   }
 
   function resultCard(r, idx) {
     var rm = rarityMeta(r.rarity);
-    var card = el('div', 'gacha-card r-' + r.rarity + (r.new ? ' is-new' : ' is-dup'));
+    var isHyr = r.rarity === 'HYR';
+    var card = el('div', 'gacha-card r-' + r.rarity + (r.new ? ' is-new' : ' is-dup') + (isHyr ? ' is-hyr' : ''));
     card.setAttribute('data-rarity', r.rarity);
     card.style.setProperty('--rc', rm.color);
     card.style.setProperty('--d', (idx * 0.09) + 's');
-    card.appendChild(el('div', 'gcard-rar', r.rarity + ' · ' + rm.label));
+    card.appendChild(el('div', 'gcard-rar', isHyr ? (T.hyrBadge || 'HYR · 히든') : (r.rarity + ' · ' + (rm.label || r.rarity))));
+    if (isHyr) card.appendChild(el('div', 'gcard-hyr-reveal', T.hyrReveal || '??? → HYR!'));
     var art = el('div', 'gcard-art');
     art.innerHTML = NB.avatar.itemSvg(r.slot, r.id, { uid: 'gc' + idx });
     card.appendChild(art);
@@ -387,7 +455,7 @@
     if (state.busy || state.rolling) return;
     var c = catalog();
     if (!c) { NB.toast(T.noShopData, 'bad'); return; }
-    var cost = count === 5 ? c.costs.five : c.costs.single;
+    var cost = count === 10 ? (c.costs.ten || 200) : (count === 5 ? c.costs.five : c.costs.single);
     if (coins() < cost) {
       NB.toast(T.needCoins + ' · ' + (cost - coins()) + T.shortSuffix, 'bad', 1800);
       try { NB.sfx.play('wrong'); } catch (e) {}
@@ -430,24 +498,29 @@
     var slot = it.slot, id = it.id;
     var isOwn = owns(slot, id);
     var isEq = equipped(slot, id);
-    var card = el('div', 'shop-item r-' + it.rarity + (isEq ? ' is-eq' : '') + (isOwn ? ' is-own' : ''));
+    var hidden = isMystery(it);
+    var buyable = !!it.buyable;
+    var card = el('div', 'shop-item r-' + it.rarity + (isEq ? ' is-eq' : '') + (isOwn ? ' is-own' : '') + (hidden ? ' is-mystery' : '') + (!buyable && !isOwn ? ' is-gachaonly' : ''));
     card.setAttribute('data-item', slot + ':' + id);
     card.style.setProperty('--rc', rarityMeta(it.rarity).color);
     var art = el('div', 'si-art');
     art.innerHTML = NB.avatar.itemSvg(slot, id, { uid: 'it' + slot + id });
     card.appendChild(art);
     card.appendChild(el('div', 'si-name', it.name));
-    card.appendChild(el('div', 'si-rar', it.rarity + ' · ' + rarityMeta(it.rarity).label));
+    card.appendChild(el('div', 'si-rar', rarityBadge(it)));
     if (mode === 'wardrobe') {
       card.appendChild(el('div', 'si-state' + (isEq ? ' on' : ''), isEq ? T.equipped : T.equip));
     } else {
-      var b = el('button', 'si-btn' + (isEq ? ' on' : (isOwn ? ' ghost' : ' primary')));
+      var b = el('button', 'si-btn' + (isEq ? ' on' : (isOwn ? ' ghost' : (buyable ? ' primary' : ' locked'))));
       b.type = 'button';
       b.id = 'shop-item-btn-' + slot + '-' + id;
       if (isEq) {
         b.appendChild(el('span', '', T.equipped));
       } else if (isOwn) {
         b.appendChild(el('span', '', T.equip));
+      } else if (!buyable) {
+        /* v2.7.0 — R/SR/SSR/UR 아이템은 뽑기 전용 (상점 구매 불가) */
+        b.appendChild(el('span', '', T.gachaOnly || '뽑기 전용'));
       } else {
         if (coins() < it.price) b.classList.add('is-short');
         b.appendChild(el('i', 'shop-coin-ico sm'));
@@ -467,7 +540,7 @@
     var tabs = $('shop-item-tabs');
     if (tabs) {
       clear(tabs);
-      ['skin', 'hat', 'face', 'acc'].forEach(function (slot) {
+      ['skin', 'hat', 'face', 'acc', 'bg'].forEach(function (slot) {
         var b = el('button', 'shop-chip' + (state.itemSlot === slot ? ' on' : ''), T.itemTabs[slot]);
         b.type = 'button';
         b.id = 'shop-islot-' + slot;
@@ -499,6 +572,11 @@
       return;
     }
     if (owns(slot, id)) { equip(slot, id); return; }
+    if (!it.buyable) {
+      NB.toast(T.gachaOnlyToast || '뽑기에서만 얻을 수 있어요', 'bad', 1800);
+      try { NB.sfx.play('wrong'); } catch (e) {}
+      return;
+    }
     if (coins() < it.price) {
       NB.toast(T.needCoins + ' · ' + (it.price - coins()) + T.shortSuffix, 'bad', 1800);
       try { NB.sfx.play('wrong'); } catch (e) {}
@@ -506,6 +584,39 @@
     }
     buy(slot, id);
   }
+
+  /* v2.7.0 — 히든(HYR) 정체 공개 팝업 (??? → HYR!) */
+  function renderReveal() {
+    var rv = $('shop-reveal');
+    if (!rv) return;
+    clear(rv);
+    if (!state.reveal) { rv.classList.add('hidden'); return; }
+    rv.classList.remove('hidden');
+    var inner = el('div', 'reveal-card');
+    var steps = el('div', 'reveal-steps');
+    steps.appendChild(el('span', 'reveal-from', T.hyrMystery));
+    steps.appendChild(el('span', 'reveal-arrow', '→'));
+    steps.appendChild(el('span', 'reveal-to', 'HYR!'));
+    inner.appendChild(steps);
+    var art = el('div', 'reveal-art');
+    art.innerHTML = NB.avatar.svg({ skin: state.reveal.id || 'celestial_unicorn', hat: 'none', face: 'none', acc: 'none', bg: 'starry_night' }, { uid: 'rv' });
+    inner.appendChild(art);
+    inner.appendChild(el('div', 'reveal-title', T.hyrBuyTitle || '??? → HYR! 히든 캐릭터 공개!'));
+    inner.appendChild(el('div', 'reveal-desc', T.hyrBuyDesc || ''));
+    inner.appendChild(el('div', 'reveal-name', state.reveal.name || '천상 유니콘'));
+    var ok = el('button', 'btn primary reveal-ok', T.ok);
+    ok.type = 'button';
+    ok.id = 'btn-reveal-ok';
+    ok.onclick = function () {
+      state.reveal = null;
+      try { NB.sfx.play('tap'); } catch (e) {}
+      renderReveal();
+      if (state.open) renderPanel(state.tab);
+    };
+    inner.appendChild(ok);
+    rv.appendChild(inner);
+  }
+  NB.shopCloseReveal = function () { state.reveal = null; renderReveal(); };
 
   function buy(slot, id) {
     if (state.busy) return;
@@ -517,6 +628,13 @@
         applyEcon(res);
         NB.toast(T.buyDone, 'good', 2000);
         try { NB.sfx.play('found'); } catch (e2) {}
+        if (res.reveal || res.bought === 'skin:celestial_unicorn') {
+          /* ??? → HYR! 정체 공개 팝업 */
+          var k = (res.reveal && res.reveal.key) || res.bought || 'skin:celestial_unicorn';
+          state.reveal = { id: String(k).split(':')[1] || 'celestial_unicorn', name: (res.reveal && res.reveal.name) || '천상 유니콘' };
+          renderReveal();
+          try { NB.sfx.play('combo'); } catch (e4) {}
+        }
       } else {
         NB.toast((res && res.error) || T.needCoins, 'bad');
         try { NB.sfx.play('wrong'); } catch (e3) {}
@@ -609,7 +727,7 @@
     /* ③ 슬롯 칩 + 보유 소품 (탭하면 바로 장착/해제) */
     var slotChips = el('div', 'me-slot-chips');
     slotChips.id = 'shop-slot-chips';
-    ['skin', 'hat', 'face', 'acc'].forEach(function (slot) {
+    ['skin', 'hat', 'face', 'acc', 'bg'].forEach(function (slot) {
       var b = el('button', 'shop-chip' + (state.meSlot === slot ? ' on' : ''), T.itemTabs[slot]);
       b.type = 'button';
       b.id = 'shop-mslot-' + slot;
@@ -802,6 +920,8 @@
     });
     var ov = $('shop-overlay');
     if (ov) ov.onclick = function (ev) { if (ev && ev.target === ov) NB.shopClose(); };
+    var rv = $('shop-reveal');
+    if (rv) rv.onclick = function (ev) { if (ev && ev.target === rv) NB.shopCloseReveal(); };
     syncTabs();
     NB.updateCoinPills();
   };

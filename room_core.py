@@ -218,7 +218,7 @@ def _award(conn, state, code=None):
     now = time.time()
     winners = state.get("winners")
     draws = set(state.get("draws") or [])
-    # v2.1.0 — 코인 정산: 승리 +50 · 완주(패배/무승부) +20 (같은 판 중복 지급은 economy 원장이 차단)
+    # v2.7.0 — 코인 정산: 승리 +20 · 패배/무승부 +5 (같은 판 중복 지급은 economy 원장이 차단)
     rewards = state.get("rewards") if isinstance(state.get("rewards"), dict) else {}
     match = state.get("match") or state.get("round") or 1
     for seat, p in enumerate(state.get("players", [])):
@@ -448,7 +448,7 @@ def _build_room_response(conn, code, uid, now=None):
         "isBot": False,
         "avatar": avs.get(uid) or dict(shop_data.DEFAULT_AVATAR),
     }
-    # v2.1.0 — 이 판에서 받은 코인 보상 (+50 승리 / +20 완주) — 결과 시트 배지용
+    # v2.7.0 — 이 판에서 받은 코인 보상 (+20 승리 / +5 패배·무승부) — 결과 시트 배지용
     if isinstance(state, dict):
         rmap = state.get("rewards")
         if isinstance(rmap, dict) and rmap.get(uid):

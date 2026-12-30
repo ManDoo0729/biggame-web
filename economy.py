@@ -1,6 +1,7 @@
-"""《빅게임》 v2.1.0 — 코인 경제 · 무손실 이중 백업 (economy.py)
+"""《빅게임》 v2.7.0 — 코인 경제 · 무손실 이중 백업 (economy.py)
 
-· 코인 지급: 신규 웰컴 +150 · 승리 +50 · 완주(패배/무승부) +20 · 일일 출석 +100
+· 코인 지급: 신규 웰컴 +150 · 승리 +20 · 패배/무승부 +5 · 일일 출석 +100
+· v2.7.0 — 배경 슬롯(bg) 추가 · 옛 fox/shiba 등 없어진 아이템은 안전 정규화(기본 곰 폴백)
 · 동일 판 중복 수령 차단: economy_ledger (user_id, key) 기본키로 한 판에 한 번만 지급
 · 무손실 이중 백업: HMAC-SHA256 서명 스냅샷 토큰 + 백업 코드(기기 변경용)
   → 브라우저 localStorage(bg_profile_v1) 자동 저장 → /api/profile/sync 로 100% 복원
@@ -16,8 +17,8 @@ import time
 import shop_data
 
 WELCOME_BONUS = 150
-WIN_REWARD = 50
-FINISH_REWARD = 20
+WIN_REWARD = 20
+FINISH_REWARD = 5
 DAILY_REWARD = 100
 
 KST_OFFSET = 9 * 3600
@@ -45,6 +46,7 @@ CREATE TABLE IF NOT EXISTS economy (
     hat TEXT NOT NULL DEFAULT 'none',
     face TEXT NOT NULL DEFAULT 'none',
     acc TEXT NOT NULL DEFAULT 'none',
+    bg TEXT NOT NULL DEFAULT 'classic_wood',
     owned TEXT NOT NULL DEFAULT '[]',
     last_daily TEXT NOT NULL DEFAULT '',
     welcome INTEGER NOT NULL DEFAULT 0,
@@ -63,6 +65,13 @@ CREATE TABLE IF NOT EXISTS economy_ledger (
 
 def init_db(conn):
     conn.executescript(SQL_SCHEMA)
+    # v2.7.0 마이그레이션 — 배경 슬롯(bg) 컬럼 추가 (기존 DB 는 classic_wood 기본)
+    try:
+        cols = {r["name"] for r in conn.execute("PRAGMA table_info(economy)")}
+        if "bg" not in cols:
+            conn.execute("ALTER TABLE economy ADD COLUMN bg TEXT NOT NULL DEFAULT 'classic_wood'")
+    except Exception:
+        pass
 
 
 def kst_day(now=None):
@@ -88,19 +97,31 @@ def account_dict(row):
             "hat": shop_data.DEFAULT_AVATAR["hat"],
             "face": shop_data.DEFAULT_AVATAR["face"],
             "acc": shop_data.DEFAULT_AVATAR["acc"],
+            "bg": shop_data.DEFAULT_AVATAR["bg"],
             "owned": [],
             "lastDaily": "",
             "welcome": False,
             "updatedAt": 0.0,
             "createdAt": 0.0,
         }
+    keys = row.keys() if hasattr(row, "keys") else []
+    owned = _owned_list(row["owned"])
+    # v2.7.0 — 옛 fox/shiba · 없어진 아이템은 normalize_avatar / avatar_owned 가 기본값(곰 등)으로 폴백
+    av = shop_data.avatar_owned(owned, {
+        "skin": row["skin"],
+        "hat": row["hat"],
+        "face": row["face"],
+        "acc": row["acc"],
+        "bg": row["bg"] if "bg" in keys else shop_data.DEFAULT_AVATAR["bg"],
+    })
     return {
         "coins": int(row["coins"] or 0),
-        "skin": row["skin"] or shop_data.DEFAULT_AVATAR["skin"],
-        "hat": row["hat"] or shop_data.DEFAULT_AVATAR["hat"],
-        "face": row["face"] or shop_data.DEFAULT_AVATAR["face"],
-        "acc": row["acc"] or shop_data.DEFAULT_AVATAR["acc"],
-        "owned": _owned_list(row["owned"]),
+        "skin": av["skin"],
+        "hat": av["hat"],
+        "face": av["face"],
+        "acc": av["acc"],
+        "bg": av["bg"],
+        "owned": owned,
         "lastDaily": row["last_daily"] or "",
         "welcome": bool(row["welcome"]),
         "updatedAt": float(row["updated_at"] or 0),
@@ -109,12 +130,13 @@ def account_dict(row):
 
 
 def avatar_of(acc):
-    return {
-        "skin": acc.get("skin") or shop_data.DEFAULT_AVATAR["skin"],
-        "hat": acc.get("hat") or shop_data.DEFAULT_AVATAR["hat"],
-        "face": acc.get("face") or shop_data.DEFAULT_AVATAR["face"],
-        "acc": acc.get("acc") or shop_data.DEFAULT_AVATAR["acc"],
-    }
+    return shop_data.normalize_avatar({
+        "skin": acc.get("skin"),
+        "hat": acc.get("hat"),
+        "face": acc.get("face"),
+        "acc": acc.get("acc"),
+        "bg": acc.get("bg"),
+    })
 
 
 def _row(conn, uid):
@@ -160,17 +182,18 @@ def avatars_for(conn, pids):
     marks = ",".join("?" * len(pids))
     try:
         rows = conn.execute(
-            "SELECT user_id, skin, hat, face, acc FROM economy WHERE user_id IN (%s)" % marks, pids
+            "SELECT user_id, skin, hat, face, acc, bg FROM economy WHERE user_id IN (%s)" % marks, pids
         ).fetchall()
     except Exception:
         rows = []
     for r in rows:
-        out[r["user_id"]] = {
-            "skin": r["skin"] or "bear",
-            "hat": r["hat"] or "none",
-            "face": r["face"] or "none",
-            "acc": r["acc"] or "none",
-        }
+        out[r["user_id"]] = shop_data.normalize_avatar({
+            "skin": r["skin"],
+            "hat": r["hat"],
+            "face": r["face"],
+            "acc": r["acc"],
+            "bg": r["bg"],
+        })
     for p in pids:
         if p not in out:
             out[p] = dict(shop_data.DEFAULT_AVATAR)
@@ -197,7 +220,7 @@ def add_coins(conn, uid, amount, key, now, reason=""):
 
 
 def award_game(conn, uid, code, round_no, won, now=None, match=None):
-    """게임 종료 정산 — 승리 +50 / 완주 +20. 같은 판(방+매치)은 딱 한 번만 지급."""
+    """게임 종료 정산 — 승리 +20 / 패배·무승부 +5. 같은 판(방+매치)은 딱 한 번만 지급."""
     now = time.time() if now is None else float(now)
     if not uid or str(uid).startswith("bot") or ":bot" in str(uid):
         return {"ok": True, "granted": 0, "duplicate": False, "coins": 0, "reason": "bot"}
@@ -234,6 +257,7 @@ def economy_payload(conn, uid, now=None):
         "hat": acc["hat"],
         "face": acc["face"],
         "acc": acc["acc"],
+        "bg": acc["bg"],
         "avatar": avatar_of(acc),
         "owned": acc["owned"],
         "lastDaily": acc["lastDaily"],
@@ -313,6 +337,7 @@ def build_snapshot(conn, uid, now=None):
         "hat": acc["hat"],
         "face": acc["face"],
         "acc": acc["acc"],
+        "bg": acc["bg"],
         "owned": list(acc["owned"]),
         "lastDaily": acc["lastDaily"],
         "at": now,
@@ -380,13 +405,13 @@ def _apply_snapshot(conn, uid, snap, now):
     av = shop_data.avatar_owned(owned, snap)
     coins = int(snap.get("coins") or 0)
     last_daily = str(snap.get("lastDaily") or "")[:10]
-    conn.execute("INSERT OR IGNORE INTO economy(user_id, coins, skin, hat, face, acc, owned, last_daily, welcome, created_at, updated_at) "
-                 "VALUES(?,?,?,?,?,?,?,?,?,?,?)",
-                 (uid, coins, av["skin"], av["hat"], av["face"], av["acc"],
+    conn.execute("INSERT OR IGNORE INTO economy(user_id, coins, skin, hat, face, acc, bg, owned, last_daily, welcome, created_at, updated_at) "
+                 "VALUES(?,?,?,?,?,?,?,?,?,?,?,?)",
+                 (uid, coins, av["skin"], av["hat"], av["face"], av["acc"], av["bg"],
                   json.dumps(owned, ensure_ascii=False), last_daily, 1, now, now))
     conn.execute(
-        "UPDATE economy SET coins=?, skin=?, hat=?, face=?, acc=?, owned=?, last_daily=?, welcome=1, updated_at=? WHERE user_id=?",
-        (coins, av["skin"], av["hat"], av["face"], av["acc"],
+        "UPDATE economy SET coins=?, skin=?, hat=?, face=?, acc=?, bg=?, owned=?, last_daily=?, welcome=1, updated_at=? WHERE user_id=?",
+        (coins, av["skin"], av["hat"], av["face"], av["acc"], av["bg"],
          json.dumps(owned, ensure_ascii=False), last_daily, now, uid),
     )
     conn.execute("INSERT OR IGNORE INTO economy_ledger(user_id, key, amount, created_at) VALUES(?,?,?,?)",
@@ -412,6 +437,7 @@ def _is_fresh_account(row):
         and not acc["owned"]
         and acc["lastDaily"] == ""
         and acc["skin"] == "bear" and acc["hat"] == "none" and acc["face"] == "none" and acc["acc"] == "none"
+        and acc["bg"] == "classic_wood"
         and abs(acc["updatedAt"] - acc["createdAt"]) < 1e-6
     )
 

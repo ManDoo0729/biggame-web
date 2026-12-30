@@ -1,4 +1,4 @@
-"""《빅게임》 백엔드 — 공통 기반 (app_core.py · v2.6.0 코드 대분리)
+"""《빅게임》 백엔드 — 공통 기반 (app_core.py · v2.7.0)
 
 설정 상수 · 게임 카탈로그 · SQLite DB·스키마(init_db) · 플레이어 식별(ident) · 프로필 · 방 설정 기억(room_prefs) 유틸.
 라우트(HTTP 엔드포인트)는 routes_*.py 에 있다. app.py 가 이 모듈을 불러 한 프로세스로 묶는다.
@@ -32,7 +32,7 @@ import sqlite3
 import time
 
 
-APP_VERSION = "2.6.0"
+APP_VERSION = "2.7.0"
 
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))

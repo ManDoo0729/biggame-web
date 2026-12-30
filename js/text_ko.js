@@ -9,7 +9,7 @@
   'use strict';
   var NB = (window.NB = window.NB || {});
 
-  NB.APP_VERSION = '2.6.0';
+  NB.APP_VERSION = '2.7.0';
 
   var NB_TEXT = {
     common: {
@@ -150,16 +150,19 @@
       changeGameNoFit: '명 불가',
       changeGameOnly: '명 전용'
     },
-    /* v2.1.0 — 상점 · 캡슐 뽑기 · 내 캐릭터(닉네임·출석·백업) */
+    /* v2.7.0 — 상점 · 캡슐 뽑기 · 5등급 캐릭터 · 소품 24종 · 배경 5종 */
     shop: {
       title: '상점 · 뽑기',
       tabGacha: '뽑기',
       tabItems: '소품 상점',
       tabMe: '내 캐릭터',
       coin: '코인',
-      pull1: '1회 뽑기 · 100코인',
-      pull5: '5연 뽑기 · 450코인',
-      discount: '10% 할인',
+      pull1: '1회 뽑기 30코인',
+      pull5: '5연 뽑기 120코인',
+      pull10: '10연 뽑기 200코인',
+      discount: '20% 할인',
+      discount5: '20% 할인',
+      discount10: '33% 할인',
       ratesLabel: '확률',
       refundLabel: '중복 환급',
       shelfTitle: '캐릭터 도감',
@@ -168,10 +171,24 @@
       dupBadge: '중복',
       pullDone1: '캡슐을 열었어요!',
       pullDone5: '5연 뽑기 완료!',
+      pullDone10: '10연 뽑기 완료!',
       refundSummaryPrefix: '중복 환급 +',
       refundSummarySuffix: ' 코인',
       ok: '확인',
-      itemTabs: { skin: '캐릭터', hat: '모자', face: '안경', acc: '효과' },
+      itemTabs: { skin: '캐릭터', hat: '모자', face: '안경', acc: '효과', bg: '배경' },
+      gachaOnly: '뽑기 전용',
+      gachaOnlyToast: '뽑기에서만 얻을 수 있어요',
+      hyrMystery: '??? · 측정 불가',
+      hyrBadge: 'HYR · 히든',
+      hyrReveal: '??? → HYR!',
+      hyrBuyTitle: '??? → HYR! 히든 캐릭터 공개!',
+      hyrBuyDesc: '측정 불가였던 히든 캐릭터 — 천상 유니콘의 정체가 밝혀졌어요!',
+      hyrPullTitle: '??? → HYR! 천상 유니콘 등장!',
+      guarantee5: 'R+ 1개 확정',
+      guarantee10: 'SR+ 1개 확정',
+      shelfNNote: '일반 — 상점 코인으로 구매 가능',
+      shelfHyrNote: '히든 특수 — 보유 전엔 ??? · 측정 불가',
+      hyrCardTag: '??? → HYR!',
       equip: '장착',
       equipped: '장착 중',
       buyDone: '샀어요! [장착]을 눌러 꾸며 보세요',
@@ -686,6 +703,19 @@
 
   /* ---------------- 업데이트 공지 게시판 (패치노트) ---------------- */
   var CHANGELOG = [
+    {
+      version: "2.7.0", date: "2026.12.31", title: "《빅게임》 v2.7.0 캐릭터 5등급+히든 · 소품 24 · 배경 5 · 뽑기 개편",
+      items: [
+        "🦄 캐릭터 20종 — 5등급 + 히든 HYR",
+        "❓ 히든은 ??? · 측정 불가 → HYR",
+        "✨ 소품 24종 — 모자·안경·효과",
+        "🖼️ 배경 5종 — 우드·별빛·벚꽃·바다·벨벳",
+        "🎰 뽑기 30 / 120 / 200코인",
+        "🏆 승리 +20 · 패배 +5 코인",
+        "🛒 상점은 일반 등급 + 유니콘 1,000코인",
+        "🔁 fox·시바 제거 · 캐시 v2.7.0",
+      ],
+    },
     {
       version: "2.6.0", date: "2026.12.31", title: "《빅게임》 v2.6.0 코드 대분리 · 선공 랜덤 · 알까기 배치 · 원카드 연출",
       items: [
