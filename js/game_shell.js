@@ -291,6 +291,11 @@
         }
         break;
       case 'bell':
+        /* v2.8.0 — 할리갈리: 판정 연출(황금 충격파·배지·카메라 펀치)은 g_halli.js 가 직접 그린다 (중복 float 방지) */
+        if (st.game === 'halli') {
+          NB.sfx.play(f.ok ? (f.combo >= 2 ? 'combo' : 'bell') : 'wrong');
+          break;
+        }
         if (f.ok) {
           NB.sfx.play(f.combo >= 2 ? 'combo' : 'bell');
           F.shake(f.combo >= 2);
@@ -689,7 +694,8 @@
     if (prev === false && nowMine === true) {
       try { NB.sfx.play('myturn'); } catch (e) {}
       try { NB.haptic(25); } catch (e2) {}
-      try { NB.toast(T.shell.myTurnToast, 'good', 1300); } catch (e3) {}
+      /* v2.8.0 — 할리갈리는 하단 '내 차례! 덱을 탭!' 칩으로 안내하므로 상단 토스트는 띄우지 않는다 */
+      if (!(st && st.game === 'halli')) { try { NB.toast(T.shell.myTurnToast, 'good', 1300); } catch (e3) {} }
     }
     NB.wasMyTurn = playing ? nowMine : null;
   }
@@ -735,6 +741,7 @@
       scrEl.classList.toggle('ab-min', st.game === 'abalone');
       scrEl.classList.toggle('lc-min', st.game === 'lost_cities');
       scrEl.classList.toggle('mt-min', st.game === 'muffin_time');
+      scrEl.classList.toggle('hl-min', st.game === 'halli');
     }
     renderTurnBanner(st);
     var rc = $('game-round');
