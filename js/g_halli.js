@@ -1,4 +1,4 @@
-/* 할리갈리 (Halli Galli) — v2.8.1 《3D 비닐 피규어 스프라이트 × 코지 우드 카페》
+/* 할리갈리 (Halli Galli) — v2.8.2 《3D 비닐 피규어 스프라이트 × 코지 우드 카페》
    - 확정 초안 2장 그대로: 3D 스프라이트(벨·곰·고양이·토끼·병아리)를 원탁 위 장면 좌표(756×1344)에 배치.
    - 벨 슬랩: pointerdown 즉시(0ms) 낙관 반응 — 내 곰 idle→slap 스프라이트 교차 + 몸 숙임 스냅 + 벨 찌그러짐 + 황금 링.
    - 상대/봇은 스프라이트가 앞으로 쑥 내려찍는 리액션(막대기 팔 0) · 늦은 반응은 움찔+땀방울.
@@ -15,68 +15,100 @@
 
   var REF_W = 756, REF_H = 1344;
   var IMG = {
-    bg: 'img/halli/halli_bg_cafe.webp?v=2.8.1',
-    chair: 'img/halli/halli_chair_fg.webp?v=2.8.1',
-    bell: 'img/halli/bell_3d.webp?v=2.8.1',
-    cat: 'img/halli/opp_cat_3d.webp?v=2.8.1',
-    bunny: 'img/halli/opp_bunny_3d.webp?v=2.8.1',
-    chick: 'img/halli/opp_chick_3d.webp?v=2.8.1',
-    meIdle: 'img/halli/me_bear_idle_3d.webp?v=2.8.1',
-    meSlap: 'img/halli/me_bear_slap_3d.webp?v=2.8.1'
+    bg: 'img/halli/halli_bg_cafe.webp?v=2.8.2',
+    chair: 'img/halli/halli_chair_fg.webp?v=2.8.2',
+    bell: 'img/halli/bell_3d.webp?v=2.8.2',
+    cat: 'img/halli/opp_cat_3d.webp?v=2.8.2',
+    bunny: 'img/halli/opp_bunny_3d.webp?v=2.8.2',
+    chick: 'img/halli/opp_chick_3d.webp?v=2.8.2',
+    meIdle: 'img/halli/me_bear_idle_3d.webp?v=2.8.2',
+    meSlap: 'img/halli/me_bear_slap_3d.webp?v=2.8.2'
   };
 
   /* 카드 얼굴 과일 배치 — 카드 SVG viewBox 60×84 안의 고정 좌표 [cx, cy, 크기]. (정품 할리갈리 정통 배열)
      ① 1개: 정중앙 크게 ② 2개: 대각선 균형 ③ 3개: 삼각형(위 1 · 아래 2)
      ④ 4개: 2×2 정사각 ⑤ 5개: 주사위 5 눈(2·1·2 · 네 모서리 + 정중앙). */
   var FACE_POS = {
-    1: [[30, 42, 42]],
-    2: [[17.5, 24.5, 31], [42.5, 55.5, 31]],
-    3: [[30, 21.5, 27], [16, 55, 27], [44, 55, 27]],
-    4: [[17.5, 25, 24], [42.5, 25, 24], [17.5, 55, 24], [42.5, 55, 24]],
-    5: [[15.5, 20, 20], [44.5, 20, 20], [30, 41, 20], [15.5, 62, 20], [44.5, 62, 20]],
+    1: [[30, 40, 44]],
+    2: [[18.5, 23, 30], [41.5, 49.5, 30]],
+    3: [[30, 20.5, 27], [15.5, 50.5, 27], [44.5, 50.5, 27]],
+    4: [[16.5, 23.5, 24], [43.5, 23.5, 24], [16.5, 50.5, 24], [43.5, 50.5, 24]],
+    5: [[14.5, 18.5, 19], [45.5, 18.5, 19], [30, 37.5, 19], [14.5, 56.5, 19], [45.5, 56.5, 19]],
   };
   GAMES._halliFacePos = FACE_POS;   /* 테스트/검증용 노출 */
 
-  /* v2.8.0 — 정품 할리갈리 원본 과일 문양 (64×64 · 0.01초에 읽히는 고시인성 4과일) */
+  /* v2.8.2 — 정품 할리갈리 과일 문양 업그레이드 (64×64 · 일러스트풍 그라디언트 + 광택 + 꼭지/잎)
+     · __U__ 는 faceSvg 가 카드마다 고유 접미사로 치환하는 그라디언트 id 자리표시자. */
   var HFRUIT = {
-    S: '<path d="M32 60.6C19.4 54.2 7.8 42.6 7.4 29.6 7 20.2 14.2 13.4 22.8 13.4c3.9 0 7 1.8 9.2 4.8 2.2-3 5.3-4.8 9.2-4.8 8.6 0 15.8 6.8 15.4 16.2C56.2 42.6 44.6 54.2 32 60.6z" fill="#E8263C" stroke="#96101F" stroke-width="2.8" stroke-linejoin="round"/>' +
-       '<path d="M32 59C21.4 52.6 11.6 42.4 10.2 30.4c.4 12.8 10.2 25.2 21.8 30.8z" fill="#B5102A" opacity=".55"/>' +
-       '<ellipse cx="21.4" cy="27" rx="5.6" ry="10.8" fill="#FF8E9A" opacity=".7" transform="rotate(26 21.4 27)"/>' +
-       '<g fill="#FFE38A" stroke="#C98416" stroke-width=".8">' +
-       '<ellipse cx="22.6" cy="35" rx="1.8" ry="2.6"/><ellipse cx="31.8" cy="32.4" rx="1.8" ry="2.6"/><ellipse cx="41" cy="35" rx="1.8" ry="2.6"/>' +
-       '<ellipse cx="18.8" cy="44.2" rx="1.8" ry="2.6"/><ellipse cx="28.2" cy="45.2" rx="1.8" ry="2.6"/><ellipse cx="37.2" cy="45.2" rx="1.8" ry="2.6"/><ellipse cx="45.6" cy="44.2" rx="1.8" ry="2.6"/>' +
-       '<ellipse cx="32.2" cy="53.6" rx="1.8" ry="2.6"/></g>' +
-       '<path d="M32 19.8c-4.8-7.2-12.4-10.8-21.6-10.2 1.2 7.4 8.4 12.6 19.8 13.2z" fill="#4CB43C" stroke="#26761F" stroke-width="1.8" stroke-linejoin="round"/>' +
-       '<path d="M32 19.8c4.8-7.2 12.4-10.8 21.6-10.2-1.2 7.4-8.4 12.6-19.8 13.2z" fill="#3C9A30" stroke="#26761F" stroke-width="1.8" stroke-linejoin="round"/>' +
-       '<path d="M31 20c-1.6-5.6-4.6-9.6-9.6-12.6 1 5.2 3.4 9.4 8.2 13z" fill="#6BCB52" stroke="#26761F" stroke-width="1.6" stroke-linejoin="round"/>' +
-       '<path d="M32.4 17.2c.2-4.2 1.6-7.8 4-10.6" stroke="#3A8F3C" stroke-width="4" stroke-linecap="round" fill="none"/>',
-    B: '<path d="M9.4 12.4c1.6 20 15.6 37.8 36.4 41.8 6.6 1.3 11.8-.4 13-4.8.9-3.2-.8-5.6-4.2-5.8-1.5-.1-3 .1-4.4.4C33.4 41 20.2 28.6 17.2 11.2c-.4-2.8-2.4-4.2-4.8-3.6-2.4.6-3.3 2.4-3 4.8z" fill="#FFD21E" stroke="#B0720E" stroke-width="2.8" stroke-linejoin="round"/>' +
-       '<path d="M15.4 14.6c2.6 15.8 13.4 27.8 29.8 32.8" stroke="#FFF3A2" stroke-width="5.2" stroke-linecap="round" fill="none"/>' +
-       '<path d="M13.2 12.8c-2.6 3-5.4 3.4-7.8 2.4.4-3.4 2.6-5.6 5.4-6 1.8-.2 2.8 1 2.4 3.6z" fill="#7A4A12" stroke="#54300C" stroke-width="1.5" stroke-linejoin="round"/>' +
-       '<path d="M52.4 47.4c3.4-.4 5.8 1.2 5.2 4.2-.6 3.6-4.2 5.8-8.6 5.2 3.2-2.4 4.6-5.8 3.4-9.4z" fill="#7A4A12" stroke="#54300C" stroke-width="1.5" stroke-linejoin="round"/>' +
-       '<circle cx="13.2" cy="10.2" r="1.6" fill="#54300C"/>',
-    L: '<g transform="rotate(-14 32 38)">' +
-       '<ellipse cx="32" cy="38" rx="19.6" ry="22.4" fill="#63BE38" stroke="#2A7420" stroke-width="2.8"/>' +
-       '<ellipse cx="28.6" cy="33.4" rx="13" ry="15.2" fill="#8FD84E" opacity=".92"/>' +
-       '<ellipse cx="22.8" cy="27.4" rx="5.4" ry="7.8" fill="#FFFFFF" opacity=".55" transform="rotate(22 22.8 27.4)"/>' +
-       '<path d="M38.8 55.6c5.6-4.6 8.8-11 9.2-18.4" stroke="#3C8C26" stroke-width="2.2" fill="none" opacity=".65" stroke-linecap="round"/>' +
-       '<ellipse cx="32" cy="16.2" rx="4" ry="2.6" fill="#3A8224"/></g>' +
-       '<path d="M36.2 14.6c5.4-6.8 13.4-9.4 21.4-8.4-4.2 8-12.2 11.4-20.8 9.8z" fill="#57B63A" stroke="#2A7420" stroke-width="1.8" stroke-linejoin="round"/>' +
-       '<path d="M38.6 14c5.4-3.6 11-5 16.2-5" stroke="#2A7420" stroke-width="1.6" fill="none" opacity=".6" stroke-linecap="round"/>' +
-       '<path d="M34.6 12.4c.4-4.2 1.8-7.6 4-10" stroke="#3A8224" stroke-width="3.6" stroke-linecap="round" fill="none"/>',
-    P: '<circle cx="31" cy="37.6" r="22" fill="#7C40B4" stroke="#48206F" stroke-width="2.8"/>' +
-       '<path d="M31 59.6C19.4 57 10.8 48.2 9.2 36.8c2.6 10.6 10.4 18 21.8 19.6z" fill="#48206F" opacity=".55"/>' +
-       '<ellipse cx="22" cy="29" rx="6.8" ry="3.8" fill="#E9D6FB" opacity=".82" transform="rotate(-36 22 29)"/>' +
-       '<path d="M31.4 16.2c-1.6 9.4-1.6 26.6 0 42.4" stroke="#48206F" stroke-width="2" stroke-linecap="round" fill="none" opacity=".45"/>' +
-       '<path d="M31.4 17.8c.2-4.8 1.8-8.8 4.6-11.8" stroke="#6E4B2A" stroke-width="3.6" stroke-linecap="round" fill="none"/>' +
-       '<path d="M33.8 13.2C38.6 6 48 4.2 54 7.4c-4.8 6.8-12.8 9-20 5.8z" fill="#57B63A" stroke="#2A7420" stroke-width="1.8" stroke-linejoin="round"/>' +
-       '<path d="M37.4 11.8c4.2-2.6 8.8-3.6 12.8-3.2" stroke="#2A7420" stroke-width="1.5" stroke-linecap="round" fill="none" opacity=".55"/>',
+    S: '<defs><radialGradient id="__U__sb" cx="36%" cy="28%" r="82%">' +
+       '<stop offset="0" stop-color="#FF6272"/><stop offset=".42" stop-color="#EE2238"/><stop offset="1" stop-color="#B60E28"/></radialGradient></defs>' +
+       '<path d="M32 61.6C26.6 58.8 12.4 50.4 8.4 37C5.2 26.2 12.4 15.2 23.4 14.4 27.6 14.1 30.6 16 32 19.2c1.4-3.2 4.4-5.1 8.6-4.8C51.6 15.2 58.8 26.2 55.6 37 51.6 50.4 37.4 58.8 32 61.6z" fill="url(#__U__sb)" stroke="#8E0F1E" stroke-width="2.6" stroke-linejoin="round"/>' +
+       '<path d="M32 59.4C21 52.8 11.6 42.4 10.2 30.6c.6 13 10 25.2 21.8 30.8z" fill="#7E0A1C" opacity=".42"/>' +
+       '<ellipse cx="21" cy="27.2" rx="4.8" ry="8.8" fill="#FF9AA6" opacity=".62" transform="rotate(24 21 27.2)"/>' +
+       '<ellipse cx="18.8" cy="22.6" rx="1.7" ry="3.1" fill="#FFFFFF" opacity=".62" transform="rotate(24 18.8 22.6)"/>' +
+       '<g fill="#FFE796" stroke="#B8730C" stroke-width=".5">' +
+       '<ellipse cx="22.6" cy="30.8" rx="1.5" ry="2.2" transform="rotate(-18 22.6 30.8)"/><ellipse cx="32" cy="30.2" rx="1.5" ry="2.2"/><ellipse cx="41.4" cy="30.8" rx="1.5" ry="2.2" transform="rotate(18 41.4 30.8)"/>' +
+       '<ellipse cx="18.4" cy="39.6" rx="1.5" ry="2.2" transform="rotate(-26 18.4 39.6)"/><ellipse cx="27.4" cy="40.4" rx="1.5" ry="2.2" transform="rotate(-8 27.4 40.4)"/><ellipse cx="36.6" cy="40.4" rx="1.5" ry="2.2" transform="rotate(8 36.6 40.4)"/><ellipse cx="45.6" cy="39.6" rx="1.5" ry="2.2" transform="rotate(26 45.6 39.6)"/>' +
+       '<ellipse cx="24" cy="48.8" rx="1.4" ry="2.1" transform="rotate(-16 24 48.8)"/><ellipse cx="32.4" cy="49.8" rx="1.4" ry="2.1"/><ellipse cx="40.4" cy="48.8" rx="1.4" ry="2.1" transform="rotate(16 40.4 48.8)"/>' +
+       '<ellipse cx="29.4" cy="56" rx="1.2" ry="1.8"/><ellipse cx="34.8" cy="56" rx="1.2" ry="1.8"/></g>' +
+       '<path d="M32 19.6c-6.6-8-15.4-10.6-23.6-7.6 4.6 6.2 12.6 9.2 22.6 9z" fill="#4DBB3F" stroke="#23681C" stroke-width="1.7" stroke-linejoin="round"/>' +
+       '<path d="M32 19.6c6.6-8 15.4-10.6 23.6-7.6-4.6 6.2-12.6 9.2-22.6 9z" fill="#41A635" stroke="#23681C" stroke-width="1.7" stroke-linejoin="round"/>' +
+       '<path d="M31 18.6C26.6 11.6 21.2 7.6 14.6 6c2 5.4 7 9.6 15.4 12.8z" fill="#72D65A" stroke="#23681C" stroke-width="1.5" stroke-linejoin="round"/>' +
+       '<path d="M33 18.6c4.4-7 9.8-11 16.4-12.6-2 5.4-7 9.6-15.4 12.8z" fill="#62C84E" stroke="#23681C" stroke-width="1.5" stroke-linejoin="round"/>' +
+       '<path d="M32 17.6c-.8-5 .2-8.8 2.6-12.4 2 3.8 2.2 8 .4 12.6z" fill="#57BE45" stroke="#23681C" stroke-width="1.5" stroke-linejoin="round"/>' +
+       '<path d="M32.4 9.6c.6-2.8 2.2-5.2 4.8-7.2" stroke="#3A8F3C" stroke-width="3.4" stroke-linecap="round" fill="none"/>',
+
+    B: '<defs><linearGradient id="__U__ba" x1="0" y1="0" x2="1" y2="1">' +
+       '<stop offset="0" stop-color="#FFEB6E"/><stop offset=".5" stop-color="#FFD21E"/><stop offset="1" stop-color="#E9A40D"/></linearGradient>' +
+       '<linearGradient id="__U__bb" x1="0" y1="0" x2="1" y2="1">' +
+       '<stop offset="0" stop-color="#F3CE22"/><stop offset="1" stop-color="#C98B08"/></linearGradient></defs>' +
+       /* 뒤쪽 바나나(한 송이 느낌) */
+       '<path d="M23.4 7.4C21 16.6 23.6 27.8 31.4 37.4c7.6 9.2 19.4 14.6 27.6 12.2 3.4-1 4-4.2 1.4-6-1.8-1.2-4.6-.4-7.2.8-7.4 3-15.6-1-21-8.2-5-6.8-5.4-16.2-3-24.2 1-3.4-4-5.6-5.8-4.6z" fill="url(#__U__bb)" stroke="#9A6408" stroke-width="2.4" stroke-linejoin="round"/>' +
+       /* 앞쪽 바나나 */
+       '<path d="M11.4 10.2C6.6 21.2 9.4 35 19.4 46c7.6 8.4 19.2 14 31 14 4.8 0 7.4-2.6 6.8-6.2-.5-2.8-3.4-4-6.8-3.2-9.8 2.4-18.8-2.6-24.8-10.8C19 31 17 20.4 18.6 11.8c.6-3.4-6-5-8.2-1.8z" fill="url(#__U__ba)" stroke="#A66C0C" stroke-width="2.6" stroke-linejoin="round"/>' +
+       '<path d="M14.2 17.4C12.4 27 15.8 37.4 24.2 45.6" stroke="#FFF6B4" stroke-width="4.2" stroke-linecap="round" fill="none" opacity=".92"/>' +
+       '<path d="M13.2 15.6C11 20 10.8 26 12.6 31.4" stroke="#FFFFFF" stroke-width="1.8" stroke-linecap="round" fill="none" opacity=".55"/>' +
+       /* 갈색 끝점 (꼭지 · 끝) */
+       '<path d="M9.6 11.8c-1.2-3.4.4-6.4 3.4-7 3-.6 5.4 1.4 5.2 4.8-.1 2.4-1.6 4-3.8 4.6-1.8.4-3.6-.4-4.8-2.4z" fill="#6E4310" stroke="#4A2A08" stroke-width="1.4" stroke-linejoin="round"/>' +
+       '<path d="M50.6 57.2c3.8 1.8 8.6 1 11-2 1.6-2 1.2-4.2-1-5-2-.8-4.2 0-5.8 1.6-1.4 1.4-2.6 3.2-4.2 5.4z" fill="#6E4310" stroke="#4A2A08" stroke-width="1.4" stroke-linejoin="round"/>' +
+       '<circle cx="12.8" cy="7.6" r="1.5" fill="#4A2A08"/>',
+
+    L: '<defs><radialGradient id="__U__lm" cx="34%" cy="26%" r="84%">' +
+       '<stop offset="0" stop-color="#B4EE66"/><stop offset=".5" stop-color="#63BE38"/><stop offset="1" stop-color="#2F8523"/></radialGradient></defs>' +
+       '<g transform="rotate(-14 32 38)">' +
+       '<ellipse cx="32" cy="38" rx="19.6" ry="22.4" fill="url(#__U__lm)" stroke="#2A7420" stroke-width="2.8"/>' +
+       '<ellipse cx="26.6" cy="30.6" rx="10.6" ry="13" fill="#A9EA66" opacity=".5"/>' +
+       '<ellipse cx="22" cy="25.4" rx="4.2" ry="6.6" fill="#FFFFFF" opacity=".72" transform="rotate(24 22 25.4)"/>' +
+       '<ellipse cx="18.6" cy="21.6" rx="1.5" ry="2.2" fill="#FFFFFF" opacity=".8" transform="rotate(24 18.6 21.6)"/>' +
+       '<path d="M44.4 50.4c3.8-4.6 6-10.4 6.6-17.4" stroke="#2E7F22" stroke-width="2.2" fill="none" opacity=".42" stroke-linecap="round"/>' +
+       '<g fill="#2C7C21" opacity=".3"><circle cx="25" cy="40" r=".9"/><circle cx="35.4" cy="37.6" r=".9"/><circle cx="41" cy="42.6" r=".9"/><circle cx="30.4" cy="47.4" r=".9"/><circle cx="22.6" cy="45.4" r=".8"/><circle cx="38.6" cy="30.6" r=".8"/><circle cx="30.6" cy="52.4" r=".8"/></g>' +
+       '<ellipse cx="32" cy="24.4" rx="7" ry="5" fill="#82D24A" opacity=".45"/>' +
+       '<ellipse cx="32" cy="17.2" rx="4.2" ry="2.6" fill="#387F22"/></g>' +
+       '<path d="M35.6 15.2c5.2-7 13.6-10.2 22.2-9-3.6 8.2-11.8 12.4-21 10.8z" fill="#57B63A" stroke="#2A7420" stroke-width="1.8" stroke-linejoin="round"/>' +
+       '<path d="M41.6 12.2c4.8-2.8 9.8-3.8 14.4-3.4" stroke="#2A7420" stroke-width="1.5" fill="none" opacity=".6" stroke-linecap="round"/>' +
+       '<path d="M29.6 17.6c2.2-5.2 6.6-8.8 12.4-10.4-1.6 5-5 8.8-10.2 10.8z" fill="#46A531" stroke="#2A7420" stroke-width="1.6" stroke-linejoin="round"/>' +
+       '<path d="M34.2 12.6c.4-4 1.8-7.2 4-9.6" stroke="#3A8224" stroke-width="3.4" stroke-linecap="round" fill="none"/>',
+
+    P: '<defs><radialGradient id="__U__pl" cx="34%" cy="26%" r="84%">' +
+       '<stop offset="0" stop-color="#B47BEC"/><stop offset=".48" stop-color="#7C40B4"/><stop offset="1" stop-color="#4A2074"/></radialGradient></defs>' +
+       '<circle cx="31" cy="38.6" r="22.2" fill="url(#__U__pl)" stroke="#401B66" stroke-width="2.8"/>' +
+       '<path d="M31 60.8C19.4 58 10.6 49 9.2 37.6c2.8 10.4 10.4 17.8 21.8 19.6z" fill="#34115A" opacity=".5"/>' +
+       '<ellipse cx="21.4" cy="29.6" rx="6.6" ry="3.6" fill="#F1E2FF" opacity=".85" transform="rotate(-36 21.4 29.6)"/>' +
+       '<ellipse cx="18.4" cy="26.4" rx="2.2" ry="1.3" fill="#FFFFFF" opacity=".85" transform="rotate(-36 18.4 26.4)"/>' +
+       '<path d="M31.6 17.6c-1.6 9.4-1.6 27 0 42.6" stroke="#401B66" stroke-width="2" stroke-linecap="round" fill="none" opacity=".42"/>' +
+       '<path d="M35.6 54.6c4.8-2.2 8.4-6 10.6-11" stroke="#C79BF2" stroke-width="2" fill="none" opacity=".35" stroke-linecap="round"/>' +
+       '<path d="M31.6 19c.2-4.8 1.8-8.8 4.6-11.8" stroke="#6E4B2A" stroke-width="3.6" stroke-linecap="round" fill="none"/>' +
+       '<path d="M34 14C38.8 6.8 48.2 5 54.2 8.2c-4.8 6.8-12.8 9-20 5.8z" fill="#57B63A" stroke="#2A7420" stroke-width="1.8" stroke-linejoin="round"/>' +
+       '<path d="M37.6 12.6c4.2-2.6 8.8-3.6 12.8-3.2" stroke="#2A7420" stroke-width="1.5" stroke-linecap="round" fill="none" opacity=".55"/>' +
+       '<path d="M33.4 15.2c1.4-3.6 3.6-6.4 6.6-8.4" stroke="#3A8224" stroke-width="1.6" stroke-linecap="round" fill="none" opacity=".5"/>',
   };
 
   /* 카드 얼굴 전체를 카드 비율(60×84)의 SVG 한 장으로 그린다 (viewBox 고정 좌표라 항상 같은 대칭 배치) */
+  var _fruitUid = 0;
   function faceSvg(f, n) {
     var cells = FACE_POS[n] || FACE_POS[1];
     var inner = HFRUIT[f] || (NB.fruitInner ? NB.fruitInner(f) : '');
+    if (inner.indexOf('__U__') >= 0) inner = inner.replace(/__U__/g, 'hf' + (++_fruitUid));
     var svg = '<svg class="hface-svg" viewBox="0 0 60 84" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false">';
     for (var k = 0; k < cells.length; k++) {
       var c = cells[k];
@@ -243,6 +275,7 @@
     nod: {},
     anim: {},
     veil: {},
+    slotFlip3d: {},
     lastBellKey: '',
     lastFlipKey: {},
     lastBellFalseKey: '',
@@ -518,6 +551,36 @@
     later(1000, function () { if (sweat.parentNode) sweat.parentNode.removeChild(sweat); });
   }
 
+  /* 판정 결과 한 줄(정답/오벨 + 콤보 + 반응속도) — 상단 판정 버스트 sub 와 결과 배지가 같은 문구를 쓴다 */
+  function bellResultText(br, players) {
+    if (!br) return '';
+    var txt = br.ok
+      ? ((T.halli.gainPrefix || '') + (br.got || 0) + T.halli.cardUnit + (br.combo >= 2 ? (T.halli.comboMark || ' x') + br.combo : ''))
+      : ((T.halli.obellPrefix || '') + (br.paid || 0) + T.halli.cardUnit);
+    if (typeof br.reactionMs === 'number') {
+      var w = (players && br.seat !== null && br.seat !== undefined) ? players[br.seat] : null;
+      var wn = w ? (w.name || '') : '';
+      txt += ' · ' + (wn ? wn + ' ' : '') + (br.reactionMs / 1000).toFixed(2) + '초';
+    }
+    return txt;
+  }
+  function bellBurstSub(br, ok, info) {
+    var got = (info && info.got) || (br && br.got) || 0;
+    var paid = (info && info.paid) || (br && br.paid) || 0;
+    var combo = (br && br.combo) || (info && info.combo) || 0;
+    var txt = ok ? ('+' + got + '장') : ('오벨 -' + paid + '장');
+    if (ok && combo >= 2) txt += (T.halli.comboMark || ' x') + combo;
+    var rms = (br && typeof br.reactionMs === 'number') ? br.reactionMs : ((info && typeof info.reactionMs === 'number') ? info.reactionMs : null);
+    if (rms !== null) {
+      var players = HG.refs && HG.refs.players;
+      var seat = (br && br.seat !== null && br.seat !== undefined) ? br.seat : null;
+      var w = (players && seat !== null) ? players[seat] : null;
+      var wn = w ? (w.name || '') : '';
+      txt += ' · ' + (wn ? wn + ' ' : '') + (rms / 1000).toFixed(2) + '초';
+    }
+    return txt;
+  }
+
   /* ---- 판정 임팩트: 정답 = 황금 방사형 충격파 링 + 스파클 / 오답 = 붉은 경고 링 (벨 중심) ---- */
   function playRingFx(seat, ok, info) {
     var bc = bellCenter();
@@ -563,13 +626,21 @@
       sp.style.top = (by - sz / 2).toFixed(1) + 'px';
       wrap.appendChild(sp);
     }
-    /* 판정 버스트 — 상단 토스트 자리(얼굴·벨·곰팔과 겹침 0) */
+    /* 판정 버스트 — 상단 비겹침 밴드(상대 머리 위 빈 카페 공간 · HUD 아래 · 말풍선/이름표 위 · 카드슬롯 0)
+       v2.8.2 — 화면 px 고정(146px)이 아니라 장면 좌표(756×1344)로 배치해 375×667·390×844·430×932 어디서나
+       HUD 와 상대 말풍선 사이의 빈 밴드에만 뜬다. */
     var vw = (typeof window !== 'undefined' && window.innerWidth) ? window.innerWidth : 390;
     var badge = fnode('div', 'hg-burst ' + col);
-    badge.style.left = (vw / 2).toFixed(1) + 'px';
-    badge.style.top = (66 + 30 + 50) + 'px';
+    var scR = (HG.refs && HG.refs.scene && HG.refs.scene.getBoundingClientRect) ? HG.refs.scene.getBoundingClientRect() : null;
+    var bscX = vw / 2, bscY = 146;
+    if (scR && scR.width > 0 && scR.height > 0) {
+      bscX = scR.left + scR.width * (378 / 756);
+      bscY = scR.top + scR.height * (164 / 1344);
+    }
+    badge.style.left = bscX.toFixed(1) + 'px';
+    badge.style.top = bscY.toFixed(1) + 'px';
     badge.appendChild(fnode('span', 'hg-burst-main', ok ? '정답!' : '뻔!'));
-    badge.appendChild(fnode('span', 'hg-burst-sub', ok ? ('+' + ((info && info.got) || 0) + '장') : ('오벨 -' + ((info && info.paid) || 0) + '장')));
+    badge.appendChild(fnode('span', 'hg-burst-sub', bellBurstSub(info, ok, info)));
     wrap.appendChild(badge);
     lay.appendChild(wrap);
     punchBoard(ok ? 0.024 : 0.018);
@@ -615,8 +686,15 @@
 
   /* ============================================================
      카드 공개 모션 — 덱에서 포물선 호 + 3D 원근 플립 → 슬롯에 쿠션 착지 (막대기 팔 없음)
+     v2.8.2 — 플립은 이 비행 카드가 딱 한 번만 담당한다.
+       · lift(200ms) → [카드 도착 대기 hold] → arc+flip(396ms) → land(64ms) → fade(100ms)
+       · 서버 응답이 늦으면 덱 위에서 살짝 떠서 기다렸다가, 카드가 도착하면 이어서 뒤집는다.
+       · 슬롯 카드(.halli-top)는 착지 순간까지 veil 로 가려 두었다가, 착지와 동시에 앞면이 그대로 드러난다.
+         (슬롯 .flip3d 는 비행을 띄울 수 없을 때만 쓰는 폴백)
      ============================================================ */
   var CARD_DUR = 760;
+  var CARD_LIFT = 200, CARD_ARC = 396, CARD_LAND = 64;
+  var CARD_HOLD_MAX = 1400;   /* 응답이 끝내 오지 않을 때 비행을 접는 시간 */
 
   function setCardFace(anim, card) {
     if (!anim || !card || anim.card) return;
@@ -625,6 +703,7 @@
     anim.face.className = 'hg-fcard-face hface n' + n + ' f' + f;
     anim.face.innerHTML = faceSvg(f, n) + '<span class="hf-n">' + n + '</span>';
     anim.back.classList.add('has-card');
+    if (anim.stage === 'hold' && anim.resume) { try { anim.resume(); } catch (eR) {} }
   }
 
   function startCardAnim(seat, card) {
@@ -633,7 +712,7 @@
     if (HG.cardAnim[seat]) { if (card) setCardFace(HG.cardAnim[seat], card); return HG.cardAnim[seat]; }
     var lay = fxLayer();
     if (!lay) return null;
-    var slotEl = refs.cardSlots[seat], deckEl = refs.decks[seat], seatEl = refs.seatEls ? refs.seatEls[seat] : null;
+    var slotEl = refs.cardSlots[seat], deckEl = refs.decks[seat];
     var sr = nodeRect(slotEl);
     var dr = nodeRect(deckEl);
     if (!sr || !dr) return null;
@@ -651,6 +730,7 @@
     var arcH = Math.min(dist * 0.5, 170 * u) + 26 * u;
     var ctrlX = (P0.x + P2.x) / 2 + (dy / dist) * 12 * u;
     var ctrlY = (P0.y + P2.y) / 2 - arcH;
+    var liftX = P0.x + (dx / dist) * 26 * u, liftY = P0.y + (dy / dist) * 26 * u - 40 * u;
     function bez(q) {
       var a = (1 - q) * (1 - q), b = 2 * (1 - q) * q, c = q * q;
       return { x: a * P0.x + b * ctrlX + c * P2.x, y: a * P0.y + b * ctrlY + c * P2.y };
@@ -677,53 +757,104 @@
     seatAnimStart(seat, 'hg-nod');
 
     var t0 = fxNow();
-    var anim = { seat: seat, card: null, back: back, face: face, cardWrap: cardWrap, shadow: sh, t0: t0, done: false };
+    var anim = { seat: seat, card: null, back: back, face: face, cardWrap: cardWrap, shadow: sh, t0: t0, done: false, stage: 'lift', landed: false, hold: null, resume: null };
     if (card) setCardFace(anim, card);
     HG.cardAnim[seat] = anim;
-    var deckPressed = false, landed = false;
+    /* 첫 rAF 전 한 프레임이라도 (0,0)에 맨 카드가 번쩍이지 않게: 덱 위 시작 자세를 즉시 심는다 */
+    cardWrap.style.opacity = '0';
+    cardWrap.style.transform = 'translate3d(' + P0.x.toFixed(1) + 'px,' + P0.y.toFixed(1) + 'px,0) translate(-50%,-50%) rotateZ(' + (slotTilt * 0.4).toFixed(2) + 'deg) scale(0.56,0.56)';
+    cardIn.style.transform = 'rotateY(0deg)';
+    sh.style.opacity = '0';
+    sh.style.transform = 'translate3d(' + P0.x.toFixed(1) + 'px,' + (P0.y + cardH * 0.16).toFixed(1) + 'px,0) translate(-50%,-50%) scale(0.72)';
 
-    addAnim(t0, CARD_DUR, function (p) {
-      var ms = p * CARD_DUR;
-      /* 카드 상태 기본(아직 덱 위) */
-      var cx = P0.x, cy = P0.y, cs = 0.56, crz = slotTilt * 0.4, cry = 0, csx = 1, csy = 1, cop = 0;
-      var shx = P0.x, shy = P0.y + cardH * 0.16, shs = 0.72, shp = 0;
-      if (ms < 110) {                       /* 1) 덱에서 카드가 살짝 들리며 시작 */
-        var q = eOut(ms / 110);
-        cx = P0.x; cy = P0.y - 4 * u * q; cs = 0.56 + 0.06 * q; cop = q;
-        shs = 0.72 + 0.1 * q; shp = 0.55 * q;
-        if (!deckPressed) {
-          deckPressed = true;
-          if (deckEl && deckEl.classList) restartClass(deckEl, 'hg-press', 280);
+    function pose(cx, cy, cs, crz, cry, csx, csy, cop, shx, shy, shs, shp) {
+      cardWrap.style.opacity = cop > 0.01 ? '1' : '0';
+      cardWrap.style.transform = 'translate3d(' + cx.toFixed(1) + 'px,' + cy.toFixed(1) + 'px,0) translate(-50%,-50%) rotateZ(' + crz.toFixed(2) + 'deg) scale(' + (cs * csx).toFixed(3) + ',' + (cs * csy).toFixed(3) + ')';
+      cardIn.style.transform = 'rotateY(' + cry.toFixed(1) + 'deg)';
+      sh.style.opacity = (shp * (cop > 0.01 ? 1 : 0)).toFixed(3);
+      sh.style.transform = 'translate3d(' + shx.toFixed(1) + 'px,' + shy.toFixed(1) + 'px,0) translate(-50%,-50%) scale(' + shs.toFixed(3) + ')';
+    }
+
+    function finish(aborted) {
+      if (anim.done) return;
+      anim.done = true;
+      if (cardWrap.parentNode) cardWrap.parentNode.removeChild(cardWrap);
+      if (sh.parentNode) sh.parentNode.removeChild(sh);
+      setVeil(seat, false);
+      if (HG.cardAnim[seat] === anim) delete HG.cardAnim[seat];
+      if (aborted) {
+        /* 응답이 오지 않아 비행을 접음 — 낙관 자리표시(.halli-opt)도 거둔다 */
+        try { if (NB.ui && NB.ui._optFlip) NB.ui._optFlip = null; } catch (eA) {}
+        try { if (NB.rerenderNow) NB.rerenderNow(); } catch (eB) {}
+      }
+    }
+
+    function beginLift(now) {
+      anim.stage = 'lift';
+      var deckPressed = false;
+      addAnim(now, CARD_LIFT, function (p) {
+        var ms = p * CARD_LIFT;
+        var cx, cy, cs, cop, shx, shy, shs, shp;
+        if (ms < 110) {                       /* 1) 덱에서 카드가 살짝 들리며 시작 */
+          var q = eOut(ms / 110);
+          cx = P0.x; cy = P0.y - 4 * u * q; cs = 0.56 + 0.06 * q; cop = q;
+          shx = P0.x; shy = P0.y + cardH * 0.16; shs = 0.72 + 0.1 * q; shp = 0.55 * q;
+          if (!deckPressed) {
+            deckPressed = true;
+            if (deckEl && deckEl.classList) restartClass(deckEl, 'hg-press', 280);
+          }
+        } else {                              /* 2) 살짝 들려 오르기 (그림자 확장) */
+          var q2 = eOut((ms - 110) / 90);
+          cx = lerp(P0.x, liftX, q2); cy = lerp(P0.y, liftY, q2);
+          cs = 0.62 + 0.1 * q2; cop = 1;
+          shx = P0.x + (cx - P0.x) * 0.5; shy = P0.y + cardH * 0.18;
+          shs = 0.82 + 0.7 * q2; shp = 0.75 * (1 - 0.4 * q2);
         }
-      } else if (ms < 200) {                /* 2) 살짝 들려 오르기 (그림자 확장) */
-        var q2 = eOut((ms - 110) / 90);
-        cx = lerp(P0.x, P0.x + (dx / dist) * 26 * u, q2);
-        cy = lerp(P0.y, P0.y + (dy / dist) * 26 * u - 40 * u, q2);
-        cs = 0.62 + 0.1 * q2; cop = 1;
-        shx = P0.x + (cx - P0.x) * 0.5; shy = P0.y + cardH * 0.18;
-        shs = 0.82 + 0.7 * q2; shp = 0.75 * (1 - 0.4 * q2);
-        crz = slotTilt * 0.4;
-      } else if (ms < 596) {                /* 3) 포물선 호 + 3D 플립 */
-        var q4 = eInOut((ms - 200) / 396);
+        pose(cx, cy, cs, slotTilt * 0.4, 0, 1, 1, cop, shx, shy, shs, shp);
+      }, function () {
+        if (anim.done) return;
+        if (anim.card) beginArc(fxNow()); else beginHold(fxNow());
+      });
+    }
+
+    function beginHold(now) {
+      anim.stage = 'hold';
+      anim.hold = addAnim(now, CARD_HOLD_MAX, function (p, t) {
+        var ms = Math.max(0, t - now);
+        var bob = Math.sin(ms / 1000 * Math.PI * 2.4) * 2.4 * u;
+        pose(liftX, liftY + bob, 0.72, slotTilt * 0.4, 0, 1, 1, 1, P0.x + (liftX - P0.x) * 0.5, P0.y + cardH * 0.18, 1.35, 0.6);
+      }, function () {
+        if (!anim.done && !anim.card) finish(true);
+      });
+      anim.resume = function () {
+        if (anim.stage !== 'hold' || anim.done) return;
+        if (anim.hold) anim.hold.dead = true;
+        beginArc(fxNow());
+      };
+    }
+
+    function beginArc(now) {
+      anim.stage = 'arc';
+      addAnim(now, CARD_ARC, function (p) {   /* 3) 포물선 호 + 3D 플립 */
+        var q4 = eInOut(p);
         var bp = bez(q4);
         var flipP = eInOut((q4 - 0.10) / 0.72);
-        cx = bp.x; cy = bp.y;
-        cs = 0.72 + 0.28 * q4;
-        crz = slotTilt * (0.4 + 0.6 * q4);
-        cry = -180 * flipP;
-        cop = 1;
-        shx = bp.x; shy = bp.y + cardH * 0.30 * cs;
-        shs = 1.55 - 0.7 * q4; shp = 0.62 + 0.28 * q4;
-      } else if (ms < 660) {                /* 4) 착지 — 눕기(rotateX) + 쿠션 바운스 + 그림자 수축 */
-        var q5 = (ms - 596) / 64;
-        cx = P2.x; cy = P2.y + (1 - eOut(q5)) * 4 * u;
-        cs = 1.08 - 0.08 * eBack(q5); crz = slotTilt; cry = -180;
+        var cs = 0.72 + 0.28 * q4;
+        pose(bp.x, bp.y, cs, slotTilt * (0.4 + 0.6 * q4), -180 * flipP, 1, 1, 1, bp.x, bp.y + cardH * 0.30 * cs, 1.55 - 0.7 * q4, 0.62 + 0.28 * q4);
+      }, function () { if (!anim.done) beginLand(fxNow()); });
+    }
+
+    function beginLand(now) {
+      anim.stage = 'land';
+      addAnim(now, CARD_LAND, function (p) {  /* 4) 착지 — 눕기 + 쿠션 바운스 + 그림자 수축 */
+        var q5 = p;
+        var cy = P2.y + (1 - eOut(q5)) * 4 * u;
+        var cs = 1.08 - 0.08 * eBack(q5);
         var qe5 = eOut(q5);
-        csx = lerp(1, landSX, qe5); csy = lerp(1, landSY, qe5);
-        cop = 1 - q5;
-        shx = P2.x; shy = P2.y + sr.height * 0.30; shs = 1.0 - 0.08 * q5; shp = 0.6;
-        if (!landed && q5 > 0.42) {
-          landed = true;
+        var csx = lerp(1, landSX, qe5), csy = lerp(1, landSY, qe5);
+        pose(P2.x, cy, cs, slotTilt, -180, csx, csy, 1 - q5, P2.x, P2.y + sr.height * 0.30, 1.0 - 0.08 * q5, 0.6);
+        if (!anim.landed && q5 > 0.42) {
+          anim.landed = true;
           setVeil(seat, false);
           var puff = fnode('div', 'hg-puff');
           puff.style.left = P2.x.toFixed(1) + 'px';
@@ -732,22 +863,18 @@
           lay.appendChild(puff);
           later(700, function () { if (puff.parentNode) puff.parentNode.removeChild(puff); });
         }
-      } else {                              /* 5) 마무리(잔상 제거) */
-        cx = P2.x; cy = P2.y; cs = 1; crz = slotTilt; cry = -180; csx = landSX; csy = landSY; cop = 0;
-        shx = P2.x; shy = P2.y + sr.height * 0.30; shs = 0.92; shp = 0.55 * (1 - (ms - 660) / (CARD_DUR - 660));
-      }
-      cardWrap.style.opacity = cop > 0.01 ? '1' : '0';
-      cardWrap.style.transform = 'translate3d(' + cx.toFixed(1) + 'px,' + cy.toFixed(1) + 'px,0) translate(-50%,-50%) rotateZ(' + crz.toFixed(2) + 'deg) scale(' + (cs * csx).toFixed(3) + ',' + (cs * csy).toFixed(3) + ')';
-      cardIn.style.transform = 'rotateY(' + cry.toFixed(1) + 'deg)';
-      sh.style.opacity = (shp * (cop > 0.01 ? 1 : 0)).toFixed(3);
-      sh.style.transform = 'translate3d(' + shx.toFixed(1) + 'px,' + shy.toFixed(1) + 'px,0) translate(-50%,-50%) scale(' + shs.toFixed(3) + ')';
-    }, function () {
-      anim.done = true;
-      if (cardWrap.parentNode) cardWrap.parentNode.removeChild(cardWrap);
-      if (sh.parentNode) sh.parentNode.removeChild(sh);
-      setVeil(seat, false);
-      if (HG.cardAnim[seat] === anim) delete HG.cardAnim[seat];
-    });
+      }, function () { if (!anim.done) beginFade(fxNow()); });
+    }
+
+    function beginFade(now) {
+      anim.stage = 'fade';
+      var fadeDur = Math.max(1, CARD_DUR - CARD_LIFT - CARD_ARC - CARD_LAND);
+      addAnim(now, fadeDur, function (p) {     /* 5) 마무리(잔상 제거) */
+        pose(P2.x, P2.y, 1, slotTilt, -180, landSX, landSY, 0, P2.x, P2.y + sr.height * 0.30, 0.92, 0.55 * (1 - p));
+      }, function () { finish(false); });
+    }
+
+    beginLift(t0);
     return anim;
   }
 
@@ -764,7 +891,7 @@
         if (el && el.classList) el.classList.remove('hg-slap', 'hg-leap', 'hg-latefr', 'hg-nod');
       }
     }
-    HG.slap = {}; HG.cardAnim = {}; HG.veil = {}; HG.nod = {}; HG.anim = {};
+    HG.slap = {}; HG.cardAnim = {}; HG.veil = {}; HG.nod = {}; HG.anim = {}; HG.slotFlip3d = {};
     HG.lastBellKey = ''; HG.lastFlipKey = {}; HG.lastBellFalseKey = ''; HG.lateSeatBusy = false;
     var board = document.getElementById('board');
     if (board) board.style.transform = '';
@@ -866,7 +993,8 @@
         ringTrigger(bellRes, bellRes.seat);
       }
     }
-    /* 2) 카드 뒤집기 → 카드 공개 모션 */
+    /* 2) 카드 뒤집기 → 카드 공개 모션 (v2.8.2 — 플립은 이 비행 카드 한 번만. 슬롯 .flip3d 폴백이 이미 처리한 좌석은 건넌다) */
+    var flipAnimOn = !(view.flipAnim === 'off' || (view.settings && view.settings.flipAnim === 'off'));
     if (ui._flipQ) {
       for (var seatK in ui._flipQ) {
         if (!Object.prototype.hasOwnProperty.call(ui._flipQ, seatK)) continue;
@@ -874,6 +1002,8 @@
         var fkey = String(q.n || 0) + '|' + (q.card ? q.card.join('') : '') + '|' + (q.at || 0);
         if (HG.lastFlipKey[seatK] !== fkey) {
           HG.lastFlipKey[seatK] = fkey;
+          if (!flipAnimOn) continue;
+          if (HG.slotFlip3d && HG.slotFlip3d[seatK]) continue;
           startCardAnim(Number(seatK), q.card);
         }
       }
@@ -951,6 +1081,26 @@
       try { halliFx(f, st); } catch (e0) {}
     },
 
+    /* v2.8.2 — 이모티콘 말풍선 자리: 각 캐릭터 머리 위 빈 카페 공간(상대) · 내 카드 슬롯 왼쪽 빈 원탁(나).
+       어떤 경우에도 카드 슬롯·벨·덱을 가리지 않는 지점을 장면 좌표로 돌려준다(px). */
+    emoteAnchor: function (seat) {
+      var refs = HG.refs;
+      if (!refs || !refs.scene || !refs.scene.getBoundingClientRect) return null;
+      var sr = refs.scene.getBoundingClientRect();
+      if (!sr || !sr.width) return null;
+      var u = HG.u || (sr.width / REF_W);
+      var isMe = (refs.me !== null && refs.me !== undefined && Number(seat) === Number(refs.me));
+      var px, py;
+      if (isMe) { px = 378; py = 1130; }
+      else {
+        var pos = refs.posOf[seat] || 'center';
+        if (pos === 'left') { px = 146; py = 332; }
+        else if (pos === 'right') { px = 614; py = 332; }
+        else { px = 382; py = 228; }
+      }
+      return { x: sr.left + px * u, y: sr.top + py * u };
+    },
+
     render: function (view, ctx, board, controls) {
       var el = ctx.el;
       var clear = ctx.clear;
@@ -992,6 +1142,19 @@
       var deckFxMap = ui._deckFx || (ui._deckFx = {});
       var optFlip = ui._optFlip && (Date.now() - ui._optFlip.at) < 1600 ? ui._optFlip : null;
       if (optFlip && ui._optFlip.rev !== undefined && ui._optFlip.rev !== view.tableRev) optFlip = null;
+
+      /* v2.8.2 — 카드 뒤집기 단일화: 비행 카드(hg-fcard)가 이미 이번 플립을 맡고 있으면 슬롯 카드에
+         .flip3d 를 다시 붙이지 않는다(올라갔다 내려갔다 두 번 뒤집히는 오류 제거).
+         비행을 띄울 수 없는 경우에만 슬롯 .flip3d 가 폴백으로 동작한다. */
+      var slotFlip3d = {};
+      function flipQKey(q) { return String(q.n || 0) + '|' + (q.card ? q.card.join('') : '') + '|' + (q.at || 0); }
+      function flightCovers(seat) {
+        if (!flipAnimOn) return false;
+        if (HG.cardAnim && HG.cardAnim[seat]) return true;
+        var q = ui._flipQ && ui._flipQ[seat];
+        if (q && HG.lastFlipKey[seat] !== flipQKey(q)) return true;
+        return false;
+      }
 
       function deckFxOf(seat, count) {
         var prev = prevDeck['d' + seat];
@@ -1062,13 +1225,19 @@
         seatEl.style.setProperty('--sw', L.spr[2]); seatEl.style.setProperty('--sh', L.spr[3]);
         var tint = seatTint(seat);
         if (tint) seatEl.style.setProperty('--tint', tint);
-        /* 이름표 자리(머리 위) */
+        /* 이름표 자리(머리 위) · v2.8.2 말풍선/생각 자리:
+           이름표 위 빈 카페 공간에 딱 붙되 이름표·카드 슬롯·벨·판정 버스트와 겹치지 않는 밴드.
+           · center(토끼)  : 이름표 322 → 말풍선 258 (좌우 146/614 은 화면 밖으로 잘리지 않게 안쪽으로) */
         var plY = pos === 'center' ? 322 : 420;
         var plX = pos === 'center' ? 382 : (pos === 'left' ? 132 : 628);
+        var bubX = pos === 'center' ? 382 : (pos === 'left' ? 146 : 614);
+        var bubY = pos === 'center' ? 258 : 358;
         seatEl.style.setProperty('--plx', plX);
         seatEl.style.setProperty('--ply', plY);
-        seatEl.style.setProperty('--bly', plY - 36);
-        seatEl.style.setProperty('--tky', plY - 84);
+        seatEl.style.setProperty('--blx', bubX);
+        seatEl.style.setProperty('--bly', bubY);
+        seatEl.style.setProperty('--tkx', bubX);
+        seatEl.style.setProperty('--tky', bubY);
         seatEl.style.setProperty('--gx', (L.card.cx));
         seatEl.style.setProperty('--gy', (L.card.cy - 64));
         /* 호환용 SVG 버스트(숨김) + 3D 스프라이트 */
@@ -1111,13 +1280,15 @@
         var cardWrap = el('div', 'halli-ocard hg-pos-' + pos);
         var curSig = p.top ? (p.top[0] + p.top[1] + ':' + p.pile) : '';
         var freshFlip = flipAnimOn && (!!(flips[seat]) || (!!curSig && !!prevTop['s' + seat] && prevTop['s' + seat] !== curSig));
+        var oppFlip3d = freshFlip && !flightCovers(seat);
+        if (oppFlip3d) slotFlip3d[seat] = true;
         if (gateSeat === seat) {
           var pendTop = el('div', 'halli-top pending-flip');
           pendTop.appendChild(bellBackMark());
           cardWrap.appendChild(pendTop);
         } else if (p.top) {
           var tilt = ((p.pile * 7 + seat * 3) % 7) - 3;
-          var top = el('div', 'halli-top' + (p.pile >= 2 ? ' pile-' + (p.pile >= 6 ? 2 : 1) : '') + (freshFlip ? ' flip3d' : ''));
+          var top = el('div', 'halli-top' + (p.pile >= 2 ? ' pile-' + (p.pile >= 6 ? 2 : 1) : '') + (oppFlip3d ? ' flip3d' : ''));
           top.style.setProperty('--tilt', tilt + 'deg');
           top.appendChild(faceEl(p.top));
           cardWrap.appendChild(top);
@@ -1179,15 +1350,10 @@
 
       /* ---- 결과 배지: 상단 토스트 (얼굴·벨·곰팔과 절대 겹치지 않음) ---- */
       if (resFresh) {
-        var rline = el('div', 'bell-result ' + (bellRes.ok ? 'ok' : 'bad'));
-        var rtext = bellRes.ok
-          ? (T.halli.gainPrefix + bellRes.got + T.halli.cardUnit + (bellRes.combo >= 2 ? ' x' + bellRes.combo : ''))
-          : (T.halli.obellPrefix + bellRes.paid + T.halli.cardUnit);
-        if (typeof bellRes.reactionMs === 'number') {
-          var wseat = bellRes.seat;
-          var wname = (wseat !== null && wseat !== undefined && players[wseat]) ? players[wseat].name : '';
-          rtext += ' · ' + (wname ? wname + ' ' : '') + (bellRes.reactionMs / 1000).toFixed(2) + '초';
-        }
+        /* v2.8.2 — 결과 표시는 상단 판정 버스트(.hg-burst)가 맡고, 이 배지는 같은 문구를 DOM에만 남긴다
+           (화면 낭독/테스트용 sr — 예전처럼 토스트가 버스트와 겹쳐 두 번 뜨지 않는다) */
+        var rline = el('div', 'bell-result sr ' + (bellRes.ok ? 'ok' : 'bad'));
+        var rtext = bellResultText(bellRes, players);
         rline.appendChild(el('span', 'br-main', rtext));
         wrap.appendChild(rline);
       }
@@ -1207,8 +1373,8 @@
         if (ui._optFlip && (Date.now() - ui._optFlip.at) < 1500) return;
         ui._optFlip = { at: Date.now(), rev: view.tableRev };
         try { ctx.sfx('flip'); } catch (e0) {}
-        /* pointerdown 즉시: 카드가 덱에서 떠올라 슬롯으로 (서버 응답 전 낙관적) */
-        try { startCardAnim(me, null); } catch (eC) {}
+        /* pointerdown 즉시: 카드가 덱에서 떠올라 슬롯으로 (서버 응답 전 낙관적) — 연출 끄기면 바로 표시 */
+        if (flipAnimOn) { try { startCardAnim(me, null); } catch (eC) {} }
         ctx.send({ type: 'flip' });
         if (ctx.rerender) ctx.rerender();
       }
@@ -1255,6 +1421,8 @@
         var mySlot = el('div', 'halli-pile-slot halli-my-top');
         var mySig = meP.top ? (meP.top[0] + meP.top[1] + ':' + meP.pile) : '';
         var myFresh = flipAnimOn && (!!(flips[me]) || (!!mySig && !!prevTop.me && prevTop.me !== mySig));
+        var myFlip3d = myFresh && !flightCovers(me);
+        if (myFlip3d) slotFlip3d[me] = true;
         if (gateSeat === me) {
           var myPendTop = el('div', 'halli-top pending-flip');
           myPendTop.appendChild(bellBackMark());
@@ -1267,7 +1435,7 @@
           refs.cardTops[me] = optCard;
         } else if (meP.top) {
           var myTilt = ((meP.pile * 7) % 7) - 3;
-          var myTop = el('div', 'halli-top' + (meP.pile >= 2 ? ' pile-' + (meP.pile >= 6 ? 2 : 1) : '') + (myFresh ? ' flip3d' : ''));
+          var myTop = el('div', 'halli-top' + (meP.pile >= 2 ? ' pile-' + (meP.pile >= 6 ? 2 : 1) : '') + (myFlip3d ? ' flip3d' : ''));
           myTop.style.setProperty('--tilt', myTilt + 'deg');
           myTop.appendChild(faceEl(meP.top));
           mySlot.appendChild(myTop);
@@ -1394,6 +1562,7 @@
       }
 
       /* ---- 렌더 후처리: 카메라 피트 + 애니메이션 트리거 ---- */
+      HG.slotFlip3d = slotFlip3d;
       try { afterRender(view, ctx, refs); } catch (eAR) { if (window.console && console.warn) console.warn('halli afterRender', eAR); }
       if (!HG.resizeBound && typeof window !== 'undefined' && window.addEventListener) {
         HG.resizeBound = true;

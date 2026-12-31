@@ -73,7 +73,16 @@
     var W = window.innerWidth || 390;
     var rect = anchorRect(seat);
     var left = W / 2, top = 150, below = false;
-    if (rect) {
+    /* v2.8.2 — 게임이 자리( anchor )를 직접 주는 경우(할리갈리 등): 카드·벨을 가리지 않는 머리 위 지점 */
+    var modAnchor = null;
+    try {
+      var gmod = (window.GAMES && NB.room && NB.room.state) ? window.GAMES[NB.room.state.game] : null;
+      if (gmod && typeof gmod.emoteAnchor === 'function') modAnchor = gmod.emoteAnchor(seat);
+    } catch (eA) {}
+    if (modAnchor && typeof modAnchor.x === 'number' && typeof modAnchor.y === 'number') {
+      left = NB.clamp(modAnchor.x, 72, W - 72);
+      top = modAnchor.y;
+    } else if (rect) {
       left = NB.clamp(rect.left + rect.width / 2, 72, W - 72);
       if (rect.top < 130) { top = rect.bottom + 50; below = true; }
       else top = rect.top - 4;
