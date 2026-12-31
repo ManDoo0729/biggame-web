@@ -310,6 +310,11 @@
   }
 
   function renderRoomLobby(res) {
+    /* v2.8.1 — 할리갈리 대기방: 따뜻한 우드 카페 톤 프로필 원(room-halli) 전용 클래스 */
+    try {
+      var rsEl = document.getElementById('screen-room');
+      if (rsEl && rsEl.classList) rsEl.classList.toggle('room-halli', res.game === 'halli');
+    } catch (eRH) {}
     var meta = NB.gameMeta(res.game) || { name: res.game, color: '#111827', min: 2, max: 4, settings: [], rules: [], desc: '', baseTimer: 20, mins: 3 };
     var settings = res.settings || {};
     /* v1.9.3 — 3~4인전 진행 중 먼저 대기방으로 온 사람이 보는 화면: 게임은 계속 돌아가는 중(playing) */

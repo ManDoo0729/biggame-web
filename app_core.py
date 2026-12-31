@@ -32,7 +32,7 @@ import sqlite3
 import time
 
 
-APP_VERSION = "2.8.0"
+APP_VERSION = "2.8.1"
 
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))

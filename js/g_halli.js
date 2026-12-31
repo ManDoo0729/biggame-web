@@ -1,12 +1,12 @@
-/* 할리갈리 (Halli Galli) — v2.8.0 《코지 3D 보드게임 카페 × 빅게임 동물 피규어》 (A안)
-   - 할리갈리 화면만 개편: 코지 우드 카페 원탁 배경(2.5D 하이브리드) + 빅게임 20종 동물 피규어 착석.
-   - 손(앞발) 슬랩: pointerdown 즉시(0ms) 낙관적 반응 · 예비동작 → 스냅 → 임팩트(찌그러짐) → 반동 → 복귀.
-   - 내 덱 터치 → 앞발이 카드를 집어 올려(그림자 확장) 포물선 호 + 3D 플립으로 내 카드 자리에 탁!
-   - 판정 임팩트: 정답 = 황금 방사형 충격파 링 + 스파클 + 경쟁자 늦은 앞발 / 오답 = 붉은 경고 링.
+/* 할리갈리 (Halli Galli) — v2.8.1 《3D 비닐 피규어 스프라이트 × 코지 우드 카페》
+   - 확정 초안 2장 그대로: 3D 스프라이트(벨·곰·고양이·토끼·병아리)를 원탁 위 장면 좌표(756×1344)에 배치.
+   - 벨 슬랩: pointerdown 즉시(0ms) 낙관 반응 — 내 곰 idle→slap 스프라이트 교차 + 몸 숙임 스냅 + 벨 찌그러짐 + 황금 링.
+   - 상대/봇은 스프라이트가 앞으로 쑥 내려찍는 리액션(막대기 팔 0) · 늦은 반응은 움찔+땀방울.
+   - 내 덱 터치 → 카드가 포물선 호 + 3D 플립 + 쿠션 바운스로 오픈 슬롯에 착지, 내 곰은 가볍게 까딱.
    - 모든 모션은 GPU 합성 속성(transform/opacity)만 사용 · rAF 는 애니메이션이 활성일 때만 돈다.
    - 회귀 호환: .halli-wrap.tt-halli · .halli-stage .tt-scene > .halli-opps/.halli-bellwrap/.halli-me ·
      .bell-btn + #halli-clock(바로 다음 자식) · .halli-deck.playable · .halli-top(.flip3d/.pending-flip) ·
-     .hface-svg(viewBox 0 0 60 84) · .halli-deckcnt · .halli-flip-btn('카드 뒤집기') · .bell-hint/.bell-result 등 유지. */
+     .hface-svg(viewBox 0 0 60 84) · .halli-deckcnt · .halli-flip-btn('카드 뒤집기') · .bell-result 등 유지. */
 (function () {
   'use strict';
   var NB = window.NB;
@@ -14,8 +14,16 @@
   var T = NB.TEXT;
 
   var REF_W = 756, REF_H = 1344;
-  var BG_URL = 'img/halli/halli_bg_cafe.webp?v=2.8.0';
-  var FG_URL = 'img/halli/halli_table_fg.webp?v=2.8.0';
+  var IMG = {
+    bg: 'img/halli/halli_bg_cafe.webp?v=2.8.1',
+    chair: 'img/halli/halli_chair_fg.webp?v=2.8.1',
+    bell: 'img/halli/bell_3d.webp?v=2.8.1',
+    cat: 'img/halli/opp_cat_3d.webp?v=2.8.1',
+    bunny: 'img/halli/opp_bunny_3d.webp?v=2.8.1',
+    chick: 'img/halli/opp_chick_3d.webp?v=2.8.1',
+    meIdle: 'img/halli/me_bear_idle_3d.webp?v=2.8.1',
+    meSlap: 'img/halli/me_bear_slap_3d.webp?v=2.8.1'
+  };
 
   /* 카드 얼굴 과일 배치 — 카드 SVG viewBox 60×84 안의 고정 좌표 [cx, cy, 크기]. (정품 할리갈리 정통 배열)
      ① 1개: 정중앙 크게 ② 2개: 대각선 균형 ③ 3개: 삼각형(위 1 · 아래 2)
@@ -29,8 +37,7 @@
   };
   GAMES._halliFacePos = FACE_POS;   /* 테스트/검증용 노출 */
 
-  /* v2.8.0 — 정품 할리갈리 원본 과일 문양 (64×64 · 0.01초에 읽히는 고시인성 4과일)
-     딸기=선명한 빨강 + 초록 꼭지 + 씨앗 / 바나나=노랑 곡선 + 갈색 꼭지 / 라임=연둣빛 타원 + 잎 광택 / 자두=진보라 + 꼭지·하이라이트 */
+  /* v2.8.0 — 정품 할리갈리 원본 과일 문양 (64×64 · 0.01초에 읽히는 고시인성 4과일) */
   var HFRUIT = {
     S: '<path d="M32 60.6C19.4 54.2 7.8 42.6 7.4 29.6 7 20.2 14.2 13.4 22.8 13.4c3.9 0 7 1.8 9.2 4.8 2.2-3 5.3-4.8 9.2-4.8 8.6 0 15.8 6.8 15.4 16.2C56.2 42.6 44.6 54.2 32 60.6z" fill="#E8263C" stroke="#96101F" stroke-width="2.8" stroke-linejoin="round"/>' +
        '<path d="M32 59C21.4 52.6 11.6 42.4 10.2 30.4c.4 12.8 10.2 25.2 21.8 30.8z" fill="#B5102A" opacity=".55"/>' +
@@ -105,22 +112,73 @@
   }
 
   /* ============================================================
-     좌표계 — 756×1344 기준 카메라 박스(.tt-scene) 안의 정규화 좌표(ref px)
+     장면 좌표(756×1344) — 확정 초안에서 실측한 3D 스프라이트 배치
+     [x, y, w, h] 또는 카드 슬롯 {cx,cy,cw,ch,rz,rx}
      ============================================================ */
-  var GEO = {
-    bell: { x: 378, y: 730 },
-    me: { fig: [378, 1252], figW: 300, card: [378, 920, 0], deck: [118, 1252], rest: [[298, 990], [458, 990]] },
-    center: { fig: [378, 606], figW: 196, card: [378, 584, -2], deck: [456, 562], rest: [[314, 566], [442, 566]] },
-    left: { fig: [156, 706], figW: 176, card: [216, 684, -13], deck: [148, 638], rest: [[148, 706]] },
-    right: { fig: [600, 700], figW: 176, card: [540, 680, 13], deck: [608, 634], rest: [[610, 706]] },
-    fg: { cx: 378, cy: 769, rx: 343, ry: 238 }
+  var LAY = {
+    opps: {
+      left: {
+        spr: [51, 452, 165, 196], img: 'cat',
+        card: { cx: 192, cy: 646, cw: 80, ch: 112, rz: -26, ky: 0.72 },
+        deck: { cx: 128, cy: 682, cw: 58, ch: 78, rz: -24, ky: 0.62 }
+      },
+      center: {
+        spr: [304, 352, 157, 218], img: 'bunny',
+        card: { cx: 377, cy: 585, cw: 72, ch: 100, rz: -2, ky: 0.54 },
+        deck: { cx: 450, cy: 574, cw: 36, ch: 50, rz: -2, ky: 0.55 }
+      },
+      right: {
+        spr: [543, 450, 175, 204], img: 'chick',
+        card: { cx: 563, cy: 646, cw: 80, ch: 112, rz: 26, ky: 0.72 },
+        deck: { cx: 628, cy: 686, cw: 58, ch: 78, rz: 24, ky: 0.62 }
+      }
+    },
+    bell: [310, 642, 142, 123],
+    me: {
+      idle: [207, 898, 340, 392],
+      slap: [196, 678, 355, 639],
+      card: { cx: 378, cy: 867, cw: 96, ch: 134, rz: 0, ky: 0.76 },
+      deck: { cx: 473, cy: 878, cw: 56, ch: 78, rz: 0, ky: 0.92 }
+    },
+    chair: [215, 1125, 326, 86]
   };
 
-  /* 좌석 오프셋(플라이 카드 시작/도착 지점, 스테이지 중앙 기준 px) */
+  /* 캐릭터 스킨별 부드러운 색감 필터 — 3D 비닐 질감은 유지, 색만 살짝 맞춘다 (기본 스프라이트 = 필터 없음) */
+  var SKIN_TINT = {
+    bear: '', cat: '', bunny: '', 
+    gold_bear: 'hue-rotate(-12deg) saturate(1.3) brightness(1.1)',
+    penguin: 'hue-rotate(178deg) saturate(.62) brightness(.86)',
+    panda: 'saturate(.16) brightness(1.1) contrast(1.04)',
+    otter: 'hue-rotate(8deg) saturate(.72) brightness(.93)',
+    red_panda: 'hue-rotate(-20deg) saturate(1.3) brightness(1.02)',
+    hamster: 'hue-rotate(8deg) saturate(1.22) brightness(1.04)',
+    owl: 'hue-rotate(24deg) saturate(.72) brightness(.9)',
+    sheep: 'saturate(.34) brightness(1.16)',
+    white_tiger: 'saturate(.2) brightness(1.14) contrast(1.03)',
+    baby_deer: 'hue-rotate(12deg) saturate(1.08) brightness(.98)',
+    baby_dragon: 'hue-rotate(-128deg) saturate(1.05) brightness(.98)',
+    celestial_dragon: 'hue-rotate(88deg) saturate(.95) brightness(1.08)',
+    starlight_dragon: 'hue-rotate(104deg) saturate(.9) brightness(1.16)',
+    baby_phoenix: 'hue-rotate(-26deg) saturate(1.45) brightness(1.04)',
+    celestial_unicorn: 'hue-rotate(128deg) saturate(.8) brightness(1.2)',
+    golden_lion: 'hue-rotate(-9deg) saturate(1.4) brightness(1.02)',
+    koala: 'saturate(.3) brightness(.94)'
+  };
+  function seatTint(seat) {
+    try {
+      var ava = (NB.avatar && NB.avatar.ofSeat) ? NB.avatar.ofSeat(seat) : null;
+      var k = ava && ava.skin;
+      if (k && Object.prototype.hasOwnProperty.call(SKIN_TINT, k)) return SKIN_TINT[k] || '';
+    } catch (e0) {}
+    return '';
+  }
+  function tintCss(f) { return f ? f : 'none'; }
+
+  /* 좌석 오프셋(플라이 카드 시작/도착 지점, 스테이지 중앙 기준 px) — 폴백용 */
   function seatOffset(pos) {
     if (pos === 'me') return { x: 0, y: 190 };
-    if (pos === 'left') return { x: -150, y: -120 };
-    if (pos === 'right') return { x: 150, y: -120 };
+    if (pos === 'left') return { x: -186, y: -30 };
+    if (pos === 'right') return { x: 186, y: -30 };
     return { x: 0, y: -160 };
   }
 
@@ -165,93 +223,6 @@
   GAMES._halliScheduleGate = scheduleGate;
 
   /* ============================================================
-     캐릭터 팔레트 · 내 뒷모습 피규어 · 앞발(손) SVG
-     ============================================================ */
-  function seatPalette(seat) {
-    var ava = (NB.avatar && NB.avatar.ofSeat) ? NB.avatar.ofSeat(seat) : null;
-    if (ava && NB.avatar.SKINS && NB.avatar.SKINS[ava.skin]) {
-      var s = NB.avatar.SKINS[ava.skin];
-      return { kind: s.kind, fur: s.head, furD: s.headD, furL: s.light, body: s.body, bodyD: s.bodyD, line: s.line || '#6B4A2A', inner: s.inner, ava: ava };
-    }
-    var toy = (NB.toy && NB.toy.toyOf) ? NB.toy.toyOf(seat) : { main: '#F6DE8E', dark: '#D2AD47', light: '#FDF3CF', ear: 'round' };
-    var kind = toy.ear === 'cat' ? 'cat' : (toy.ear === 'bunny' ? 'bunny' : 'bear');
-    return { kind: kind, fur: toy.main, furD: toy.dark, furL: toy.light, body: toy.main, bodyD: toy.dark, line: '#6B4A2A', inner: toy.light, ava: null };
-  }
-
-  /* 내 캐릭터 뒷모습(오버더숄더) — 장착 캐릭터의 귀·머리·몸통 색을 그대로 반영 */
-  function meBackSvg(pal) {
-    var k = pal.kind;
-    var h = pal.fur, hd = pal.furD, hl = pal.furL, bd = pal.body, bdd = pal.bodyD, ln = pal.line || '#6B4A2A';
-    var ears = '';
-    function rnd(cx, cy, r, innerR) {
-      return '<circle cx="' + cx + '" cy="' + cy + '" r="' + r + '" fill="' + h + '" stroke="' + ln + '" stroke-width="4"/>' +
-        (innerR ? '<circle cx="' + cx + '" cy="' + cy + '" r="' + innerR + '" fill="' + pal.inner + '" opacity=".9"/>' : '');
-    }
-    if (k === 'bunny') {
-      ears += '<g transform="rotate(-9 98 72)"><ellipse cx="98" cy="44" rx="19" ry="46" fill="' + h + '" stroke="' + ln + '" stroke-width="4"/><ellipse cx="98" cy="48" rx="9" ry="30" fill="' + pal.inner + '"/></g>';
-      ears += '<g transform="rotate(9 202 72)"><ellipse cx="202" cy="44" rx="19" ry="46" fill="' + h + '" stroke="' + ln + '" stroke-width="4"/><ellipse cx="202" cy="48" rx="9" ry="30" fill="' + pal.inner + '"/></g>';
-    } else if (k === 'cat' || k === 'white_tiger') {
-      ears += '<path d="M68 94 L50 28 Q48 20 58 24 L118 60 Z" fill="' + h + '" stroke="' + ln + '" stroke-width="4" stroke-linejoin="round"/><path d="M77 80 L67 44 L100 66 Z" fill="' + pal.inner + '"/>';
-      ears += '<path d="M232 94 L250 28 Q252 20 242 24 L182 60 Z" fill="' + h + '" stroke="' + ln + '" stroke-width="4" stroke-linejoin="round"/><path d="M223 80 L233 44 L200 66 Z" fill="' + pal.inner + '"/>';
-    } else if (k === 'penguin') {
-      ears += '';
-    } else if (k === 'panda') {
-      ears += rnd(88, 44, 26, 0) + rnd(212, 44, 26, 0);
-    } else if (k === 'koala') {
-      ears += '<circle cx="62" cy="86" r="34" fill="' + h + '" stroke="' + ln + '" stroke-width="4"/><circle cx="62" cy="86" r="18" fill="' + pal.inner + '"/>' +
-        '<circle cx="238" cy="86" r="34" fill="' + h + '" stroke="' + ln + '" stroke-width="4"/><circle cx="238" cy="86" r="18" fill="' + pal.inner + '"/>';
-    } else if (k === 'sheep') {
-      ears += '<circle cx="84" cy="54" r="24" fill="' + h + '" stroke="' + ln + '" stroke-width="4"/><circle cx="216" cy="54" r="24" fill="' + h + '" stroke="' + ln + '" stroke-width="4"/><circle cx="110" cy="34" r="22" fill="' + h + '" stroke="' + ln + '" stroke-width="4"/><circle cx="190" cy="34" r="22" fill="' + h + '" stroke="' + ln + '" stroke-width="4"/><circle cx="150" cy="26" r="24" fill="' + h + '" stroke="' + ln + '" stroke-width="4"/>';
-    } else if (k === 'owl') {
-      ears += '<path d="M68 90 Q56 46 68 22 Q100 42 114 70 Z" fill="' + h + '" stroke="' + ln + '" stroke-width="4" stroke-linejoin="round"/>' +
-        '<path d="M232 90 Q244 46 232 22 Q200 42 186 70 Z" fill="' + h + '" stroke="' + ln + '" stroke-width="4" stroke-linejoin="round"/>';
-    } else if (k === 'baby_deer') {
-      ears += '<ellipse cx="68" cy="82" rx="30" ry="16" fill="' + h + '" stroke="' + ln + '" stroke-width="4" transform="rotate(-30 68 82)"/>' +
-        '<ellipse cx="232" cy="82" rx="30" ry="16" fill="' + h + '" stroke="' + ln + '" stroke-width="4" transform="rotate(30 232 82)"/>' +
-        '<path d="M108 54 Q100 28 88 14 M100 36 Q112 24 116 12 M192 54 Q200 28 212 14 M200 36 Q188 24 184 12" fill="none" stroke="#8A5E32" stroke-width="6" stroke-linecap="round"/>';
-    } else if (k === 'baby_dragon' || k === 'celestial_dragon' || k === 'starlight_dragon') {
-      var hornC = k === 'starlight_dragon' ? '#FFE08A' : hl;
-      ears += '<path d="M110 54 Q96 22 116 4 Q132 28 128 58 Z" fill="' + hornC + '" stroke="' + ln + '" stroke-width="4" stroke-linejoin="round"/>' +
-        '<path d="M190 54 Q204 22 184 4 Q168 28 172 58 Z" fill="' + hornC + '" stroke="' + ln + '" stroke-width="4" stroke-linejoin="round"/>' +
-        '<path d="M106 86 Q86 64 76 46 Q96 58 120 72 M194 86 Q214 64 224 46 Q204 58 180 72" fill="' + h + '" stroke="' + ln + '" stroke-width="3.4" stroke-linejoin="round"/>';
-    } else if (k === 'baby_phoenix') {
-      ears += '<path d="M130 48 Q122 18 142 4 Q150 22 160 10 Q158 32 174 50 Z" fill="#FF8A2E" stroke="#B8420F" stroke-width="4" stroke-linejoin="round"/>';
-    } else if (k === 'celestial_unicorn') {
-      ears += '<path d="M136 44 Q146 14 150 -2 Q156 14 164 44 Z" fill="#FFD24C" stroke="#C99A2A" stroke-width="3.6" stroke-linejoin="round"/>' +
-        '<path d="M104 70 Q78 92 76 152 Q96 128 116 112 Z" fill="#FFB3D9" stroke="#C77BA8" stroke-width="3"/>' +
-        '<path d="M110 74 Q88 96 88 140 Q104 120 120 106 Z" fill="#C7B3FF" opacity=".9"/>';
-    } else if (k === 'golden_lion') {
-      var mane = '';
-      for (var j = 0; j < 16; j++) {
-        var a = Math.PI * 2 * j / 16;
-        mane += '<circle cx="' + (150 + Math.cos(a) * 92).toFixed(1) + '" cy="' + (114 + Math.sin(a) * 86).toFixed(1) + '" r="24" fill="' + (j % 2 ? '#F2A62E' : '#FFC94E') + '" stroke="' + ln + '" stroke-width="3.4"/>';
-      }
-      ears += mane + rnd(92, 52, 20, 0) + rnd(208, 52, 20, 0);
-    } else if (k === 'red_panda') {
-      ears += '<path d="M68 94 L50 30 Q48 20 60 26 L118 62 Z" fill="' + h + '" stroke="' + ln + '" stroke-width="4" stroke-linejoin="round"/><path d="M77 80 L67 46 L100 66 Z" fill="' + hl + '"/>' +
-        '<path d="M232 94 L250 30 Q252 20 240 26 L182 62 Z" fill="' + h + '" stroke="' + ln + '" stroke-width="4" stroke-linejoin="round"/><path d="M223 80 L233 46 L200 66 Z" fill="' + hl + '"/>';
-    } else if (k === 'gold_bear' || k === 'bear') {
-      ears += rnd(90, 48, 27, 12) + rnd(210, 48, 27, 12);
-    } else {
-      ears += rnd(92, 54, 20, 10) + rnd(208, 54, 20, 10);
-    }
-    return '<svg class="hg-me-svg" viewBox="0 0 300 260" aria-hidden="true" focusable="false">' +
-      '<defs>' +
-      '<radialGradient id="hgMeH" cx="36%" cy="24%" r="86%"><stop offset="0" stop-color="' + hl + '"/><stop offset=".45" stop-color="' + h + '"/><stop offset="1" stop-color="' + hd + '"/></radialGradient>' +
-      '<radialGradient id="hgMeB" cx="38%" cy="18%" r="90%"><stop offset="0" stop-color="' + hl + '"/><stop offset=".5" stop-color="' + bd + '"/><stop offset="1" stop-color="' + bdd + '"/></radialGradient>' +
-      '<radialGradient id="hgMeSh" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="#2A140A" stop-opacity=".48"/><stop offset=".7" stop-color="#2A140A" stop-opacity=".22"/><stop offset="1" stop-color="#2A140A" stop-opacity="0"/></radialGradient>' +
-      '</defs>' +
-      '<ellipse cx="150" cy="250" rx="130" ry="16" fill="url(#hgMeSh)"/>' +
-      ears +
-      '<path d="M24 260 Q16 198 68 166 Q106 144 150 144 Q194 144 232 166 Q284 198 276 260 Z" fill="url(#hgMeB)" stroke="' + ln + '" stroke-width="4.4" stroke-linejoin="round"/>' +
-      '<ellipse cx="150" cy="210" rx="66" ry="42" fill="' + hl + '" opacity=".2"/>' +
-      '<circle cx="150" cy="116" r="86" fill="url(#hgMeH)" stroke="' + ln + '" stroke-width="4.4"/>' +
-      '<ellipse cx="106" cy="70" rx="34" ry="20" fill="#FFFFFF" opacity=".3" transform="rotate(-24 106 70)"/>' +
-      '<path d="M84 156 Q150 180 216 156" fill="none" stroke="' + hd + '" stroke-width="5" opacity=".32" stroke-linecap="round"/>' +
-      '</svg>';
-  }
-
-  /* ============================================================
      FX 엔진 — rAF 는 활성 애니메이션이 있을 때만 · 모든 모션은 transform/opacity 만
      ============================================================ */
   var FX = {
@@ -267,10 +238,10 @@
   var HG = {
     refs: null,
     u: 0.5,
-    lean: {},
     slap: {},
     cardAnim: {},
-    restFlags: {},
+    nod: {},
+    anim: {},
     veil: {},
     lastBellKey: '',
     lastFlipKey: {},
@@ -283,7 +254,7 @@
   window.NB._halliHG = HG;   /* 검증/디버그 노출 */
   HG._slap = function (seat, opt) { return startSlap(seat, opt || {}); };
   HG._ring = function (seat, ok, info) { return playRingFx(seat, ok, info || {}); };
-  HG._late = function (seat) { return latePaw(seat); };
+  HG._late = function (seat) { return lateReact(seat); };
   HG._card = function (seat, card) { return startCardAnim(seat, card || null); };
   HG._reset = function () { resetFx(); };
 
@@ -371,7 +342,7 @@
     HG.preloaded = true;
     try {
       if (typeof Image === 'function') {
-        [BG_URL, FG_URL].forEach(function (src) {
+        [IMG.bg, IMG.chair, IMG.bell, IMG.cat, IMG.bunny, IMG.chick, IMG.meIdle, IMG.meSlap].forEach(function (src) {
           var img = new Image();
           img.src = src;
           if (img.decode) { try { img.decode().catch(function () {}); } catch (e) {} }
@@ -387,51 +358,6 @@
     if (seat === refs.me) return 'me';
     return refs.posOf[seat] || 'center';
   }
-  function restPrimary(seat) {
-    var refs = HG.refs;
-    if (!refs) return null;
-    var arr = refs.restPaws[seat] || [];
-    if (!arr.length) return null;
-    var pick = seat === refs.me ? arr[arr.length - 1] : arr[0];
-    return centerOfRect(nodeRect(pick) || { left: 0, top: 0, width: 1, height: 1 });
-  }
-  function seatGeom(seat) {
-    var refs = HG.refs;
-    if (!refs) return null;
-    var fig = refs.figs[seat];
-    var fr = nodeRect(fig);
-    if (!fr) return null;
-    var pos = posTypeOf(seat);
-    var sh = [];
-    if (pos === 'me') {
-      sh.push({ x: fr.left + fr.width * 0.24, y: fr.top + fr.height * 0.84 });   /* 왼쪽 어깨 */
-      sh.push({ x: fr.left + fr.width * 0.76, y: fr.top + fr.height * 0.84 });   /* 오른쪽 어깨 */
-    } else if (pos === 'left') {
-      sh.push({ x: fr.left + fr.width * 0.76, y: fr.top + fr.height * 0.72 });
-      sh.push({ x: fr.left + fr.width * 0.62, y: fr.top + fr.height * 0.78 });
-    } else if (pos === 'right') {
-      sh.push({ x: fr.left + fr.width * 0.24, y: fr.top + fr.height * 0.72 });
-      sh.push({ x: fr.left + fr.width * 0.38, y: fr.top + fr.height * 0.78 });
-    } else {
-      sh.push({ x: fr.left + fr.width * 0.33, y: fr.top + fr.height * 0.78 });
-      sh.push({ x: fr.left + fr.width * 0.67, y: fr.top + fr.height * 0.78 });
-    }
-    var rest = restPrimary(seat) || { x: fr.left + fr.width * 0.5, y: fr.top + fr.height * 0.85 };
-    return {
-      pos: pos,
-      fig: { l: fr.left, t: fr.top, w: fr.width, h: fr.height, cx: fr.left + fr.width / 2, cy: fr.top + fr.height / 2, b: fr.top + fr.height },
-      shoulders: sh,
-      rest: { x: rest.x, y: rest.y }
-    };
-  }
-  function shoulderFor(geo, pt) {
-    var sh = geo.shoulders || [];
-    if (!sh.length) return { x: geo.fig.cx, y: geo.fig.cy };
-    if (sh.length === 1) return sh[0];
-    var d0 = Math.pow(sh[0].x - pt.x, 2) + Math.pow(sh[0].y - pt.y, 2);
-    var d1 = Math.pow(sh[1].x - pt.x, 2) + Math.pow(sh[1].y - pt.y, 2);
-    return d1 < d0 ? sh[1] : sh[0];
-  }
   function bellCenter() {
     var refs = HG.refs;
     if (!refs || !refs.bellEl) return null;
@@ -439,34 +365,12 @@
     if (!r) return null;
     return { x: r.left + r.width / 2, y: r.top + r.height / 2, w: r.width, h: r.height, top: r.top };
   }
-
-  function applyLean(seat) {
+  function oppImgRect(seat) {
     var refs = HG.refs;
-    if (!refs) return;
-    var node = refs.lean[seat];
-    if (!node) return;
-    var l = HG.lean[seat];
-    if (!l || (!l.x && !l.y && !l.r)) { node.style.transform = ''; return; }
-    node.style.transform = 'translate3d(' + l.x.toFixed(2) + 'px,' + l.y.toFixed(2) + 'px,0) rotate(' + l.r.toFixed(2) + 'deg)';
-  }
-  function setLean(seat, x, y, r) {
-    HG.lean[seat] = { x: x, y: y, r: r };
-    applyLean(seat);
-  }
-  function applyRestFlags(seat) {
-    var refs = HG.refs;
-    if (!refs) return;
-    var f = HG.restFlags[seat] || {};
-    var hide = !!(f.slap || f.card || f.late);
-    var arr = refs.restPaws[seat] || [];
-    for (var i = 0; i < arr.length; i++) {
-      if (arr[i] && arr[i].classList) arr[i].classList.toggle('hg-rest-hide', hide);
-    }
-  }
-  function restFlag(seat, key, on) {
-    if (!HG.restFlags[seat]) HG.restFlags[seat] = {};
-    HG.restFlags[seat][key] = !!on;
-    applyRestFlags(seat);
+    if (!refs) return null;
+    var el = refs.seatEls ? refs.seatEls[seat] : null;
+    var img = el && el.querySelector ? el.querySelector('.hg-oppimg') : null;
+    return nodeRect(img);
   }
   function applyVeil(seat) {
     var refs = HG.refs;
@@ -478,45 +382,57 @@
     HG.veil[seat] = !!on;
     applyVeil(seat);
   }
-
-  /* ---- 팔(앞발) 노드 ---- */
-  function makeArm(seat, pal, L0, W, P, u) {
-    var root = fnode('div', 'hg-arm hg-arm-' + posTypeOf(seat));
-    var seg = fnode('div', 'hg-arm-seg');
-    seg.style.width = W.toFixed(1) + 'px';
-    seg.style.height = L0.toFixed(1) + 'px';
-    seg.style.top = (-L0).toFixed(1) + 'px';
-    /* 어깨는 넓고 손목으로 갈수록 가늘어지는 둥근 팔 (preserveAspectRatio=none 로 길이만 늘고 굵기는 유지) */
-    seg.innerHTML = '<svg viewBox="0 0 60 200" preserveAspectRatio="none" aria-hidden="true" focusable="false">' +
-      '<path d="M8 200 C6 150 15 92 21 16 Q30 2 39 16 C45 92 54 150 52 200 Z" style="fill:var(--fur,#EDC08A);stroke:var(--line,#6B4A2A);stroke-opacity:.78" stroke-width="2.6" vector-effect="non-scaling-stroke" stroke-linejoin="round"/>' +
-      '<path d="M13 196 C12 150 19 94 24 24" fill="none" style="stroke:var(--furD,#D39A5C)" stroke-width="10" stroke-linecap="round" opacity=".5" vector-effect="non-scaling-stroke"/>' +
-      '<path d="M40 190 C45 150 48 100 43 34" fill="none" style="stroke:var(--furL,#FBEBCC)" stroke-width="7" stroke-linecap="round" opacity=".6" vector-effect="non-scaling-stroke"/>' +
-      '</svg>';
-    var paw = fnode('div', 'hg-paw');
-    paw.style.width = P.toFixed(1) + 'px';
-    paw.style.height = P.toFixed(1) + 'px';
-    paw.style.borderWidth = Math.max(1.4, 2.2 * u).toFixed(2) + 'px';
-    paw.innerHTML = '<svg viewBox="0 0 100 100" aria-hidden="true" focusable="false">' +
-      '<ellipse cx="35" cy="30" rx="22" ry="13" fill="#FFFFFF" opacity=".36" transform="rotate(-26 35 30)"/>' +
-      '<path d="M36 11 Q38 22 38 32 M64 11 Q62 22 62 32" fill="none" stroke="rgba(40,20,6,.26)" stroke-width="5" stroke-linecap="round"/>' +
-      '<path d="M22 74 Q30 88 50 90" fill="none" stroke="rgba(40,20,6,.16)" stroke-width="5" stroke-linecap="round"/>' +
-      '</svg>';
-    root.appendChild(seg);
-    root.appendChild(paw);
-    root.style.setProperty('--fur', pal.fur);
-    root.style.setProperty('--furD', pal.furD);
-    root.style.setProperty('--furL', pal.furL);
-    root.style.setProperty('--line', pal.line || '#6B4A2A');
-    return { root: root, seg: seg, paw: paw, L0: L0 };
+  function restartClass(el, cls, ms) {
+    if (!el || !el.classList) return;
+    el.classList.remove(cls);
+    void el.offsetWidth;
+    el.classList.add(cls);
+    if (ms) later(ms, function () { if (el.classList) el.classList.remove(cls); });
   }
-  function armPose(arm, sx, sy, px, py, scale) {
-    var dx = px - sx, dy = py - sy;
-    var D = Math.sqrt(dx * dx + dy * dy) || 0.001;
-    var ang = Math.atan2(dy, dx) * 180 / Math.PI + 90;
-    arm.root.style.transform = 'translate3d(' + sx.toFixed(1) + 'px,' + sy.toFixed(1) + 'px,0) rotate(' + ang.toFixed(2) + 'deg)';
-    var k = clamp(D / arm.L0, 0.22, 1.6);
-    arm.seg.style.transform = 'translateX(-50%) scaleY(' + k.toFixed(3) + ')';
-    arm.paw.style.transform = 'translate(-50%,-50%) translateY(' + (-D).toFixed(1) + 'px) scale(' + (scale || 1).toFixed(3) + ')';
+  /* 좌석 스프라이트 모션(스프라이트 교차·리액션)을 상태로 관리해 재렌더에도 끊기지 않게 이어간다 */
+  var SEAT_ANIM = {
+    'hg-slap': 560, 'hg-leap': 520, 'hg-latefr': 860, 'hg-nod': 480
+  };
+  function seatAnimRemove(seat, cls) {
+    var el = HG.refs && HG.refs.seatEls ? HG.refs.seatEls[seat] : null;
+    if (el && el.classList) el.classList.remove(cls);
+  }
+  function seatAnimApply(seat, cls, elapsed) {
+    var refs = HG.refs;
+    var el = refs && refs.seatEls ? refs.seatEls[seat] : null;
+    if (!el || !el.classList) return;
+    if (!el.classList.contains(cls)) {
+      void el.offsetWidth;
+      el.classList.add(cls);
+    }
+    var isMe = (refs.me !== null && refs.me !== undefined && Number(seat) === Number(refs.me));
+    var sel = cls === 'hg-slap' ? '.hg-me-slap' : ((cls === 'hg-nod' && isMe) ? '.hg-me-idle' : '.hg-oppimg');
+    var t = el.querySelector ? el.querySelector(sel) : null;
+    if (t && t.style) t.style.animationDelay = (-Math.max(0, elapsed)).toFixed(0) + 'ms';
+  }
+  function seatAnimStart(seat, cls) {
+    var dur = SEAT_ANIM[cls] || 480;
+    if (!HG.anim[seat]) HG.anim[seat] = {};
+    HG.anim[seat][cls] = { start: fxNow(), dur: dur };
+    seatAnimApply(seat, cls, 0);
+    later(dur + 40, function () {
+      if (HG.anim[seat] && HG.anim[seat][cls]) {
+        delete HG.anim[seat][cls];
+        seatAnimRemove(seat, cls);
+      }
+    });
+  }
+  function seatAnimReapply() {
+    var now = fxNow();
+    for (var s in HG.anim) {
+      if (!Object.prototype.hasOwnProperty.call(HG.anim, s)) continue;
+      var m = HG.anim[s];
+      for (var cls in m) {
+        if (!Object.prototype.hasOwnProperty.call(m, cls)) continue;
+        var e = now - m[cls].start;
+        if (e < m[cls].dur) seatAnimApply(s, cls, e);
+      }
+    }
   }
 
   /* ---- 카메라 펀치(보드 스케일) ---- */
@@ -541,22 +457,9 @@
   }
 
   /* ============================================================
-     벨 슬랩 (앞발이 벨을 먼저 내리침) — 예비동작 → 스냅 → 임팩트 → 반동 → 복귀
+     벨 슬랩 — pointerdown 즉시(0ms) 스프라이트 전환 + 몸 숙임 스냅 → 임팩트 → 복귀
      ============================================================ */
-  var SLAP_IMPACT = 190, SLAP_DUR = 540;
-
-  function bellImpactFx(bx, by, u, ok) {
-    var lay = fxLayer();
-    if (!lay) return;
-    /* 탁! 별 모양 임팩트 */
-    var tap = fnode('div', 'hg-tap' + (ok === false ? ' bad' : ''));
-    tap.style.left = bx.toFixed(1) + 'px';
-    tap.style.top = (by - 24 * u).toFixed(1) + 'px';
-    tap.appendChild(fnode('span', 'hg-tap-star'));
-    tap.appendChild(fnode('span', 'hg-tap-txt', ok === false ? '땡!' : '탁!'));
-    lay.appendChild(tap);
-    later(900, function () { if (tap.parentNode) tap.parentNode.removeChild(tap); });
-  }
+  var SLAP_IMPACT = 120, SLAP_DUR = 520, OPP_LEAP_DUR = 460;
 
   function startSlap(seat, opt) {
     opt = opt || {};
@@ -564,158 +467,77 @@
     if (!refs) return null;
     var cur = HG.slap[seat];
     var now = fxNow();
-    if (cur && (now - cur.start) < 200) return cur;   /* 같은 동작 중복 방지 */
-    var geo = seatGeom(seat);
+    if (cur && (now - cur.start) < 170) return cur;   /* 같은 동작 중복 방지 */
     var bc = bellCenter();
-    if (!geo || !bc) return null;
-    var u = HG.u;
-    var target = { x: bc.x, y: bc.y - bc.h * 0.05 };
-    var S = shoulderFor(geo, target), R = geo.rest;
-    var pal = seatPalette(seat);
-    var dxT = target.x - S.x, dyT = target.y - S.y;
-    var distT = Math.sqrt(dxT * dxT + dyT * dyT) || 1;
-    var ux = dxT / distT, uy = dyT / distT;
-    var isMe = geo.pos === 'me';
-    var pawP = (isMe ? 78 : 64) * u;
-    var armW = (isMe ? 62 : 52) * u;
-    var dr = Math.sqrt((R.x - S.x) * (R.x - S.x) + (R.y - S.y) * (R.y - S.y));
-    var L0 = Math.max(distT, dr, 40) * 1.02;
-    var arm = makeArm(seat, pal, L0, armW, pawP, u);
-    var lay = fxLayer();
-    if (!lay) return null;
-    lay.appendChild(arm.root);
-    restFlag(seat, 'slap', true);
-    var t0 = fxNow();
-    var rec = { start: t0, impactAt: t0 + SLAP_IMPACT, bell: bc };
+    if (!bc) return null;
+    var isMe = (seat === refs.me);
+    var seatEl = refs.seatEls ? refs.seatEls[seat] : null;
+    var rec = { start: now, impactAt: now + SLAP_IMPACT, seat: seat, bell: bc };
     HG.slap[seat] = rec;
     var impacted = false;
-    var leanMax = isMe ? Math.min(distT * 0.26, 46 * u + 8) : Math.min(distT * 0.27, 42 * u + 8);
-    var cockX = R.x - ux * 13 * u, cockY = R.y - uy * 13 * u - 11 * u;
-    var cx0 = target.x, cy0 = target.y;
-
-    addAnim(t0, SLAP_DUR + 40, function (p) {
-      var ms = p * (SLAP_DUR + 40);
-      var px, py, sc = 1, la = 0, lr = 0;
-      if (ms < 90) {                       /* 1) 예비동작 — 몸을 살짝 뒤로 당기며 앞발을 든다 */
-        var q = eOut(ms / 90);
-        px = lerp(R.x, cockX, q); py = lerp(R.y, cockY, q);
-        la = -0.30 * q; lr = -2.6 * q; sc = 1 - 0.05 * q;
-      } else if (ms < SLAP_IMPACT) {       /* 2) 스냅 — 가속하며 벨 위로 쭉! */
-        var q2 = eIn((ms - 90) / (SLAP_IMPACT - 90));
-        var arc = Math.sin(Math.PI * q2) * 10 * u;
-        px = lerp(cockX, cx0, q2); py = lerp(cockY, cy0, q2) - arc;
-        la = -0.30 + 1.30 * q2; lr = -2.6 + 6.6 * q2; sc = 1 + 0.09 * q2;
-      } else if (ms < 262) {               /* 3) 임팩트 정지 — 눌림(찌그러짐) */
-        px = cx0; py = cy0 + 3 * u; sc = 0.88;
-        la = 1; lr = 4;
-        if (!impacted) {
-          impacted = true;
-          var bEl = HG.refs && HG.refs.bellEl;
-          if (bEl && bEl.classList) {
-            bEl.classList.remove('ringing', 'pressed');
-            void bEl.offsetWidth;
-            bEl.classList.add('ringing', 'pressed', 'hg-hit');
-            later(620, function () { if (bEl.classList) bEl.classList.remove('hg-hit'); });
-          }
-          punchBoard(0.018);
-          bellImpactFx(bc.x, bc.y, u, opt.ok);
-          if (opt.onImpact) { try { opt.onImpact(); } catch (eI) {} }
+    if (isMe) seatAnimStart(seat, 'hg-slap');
+    else seatAnimStart(seat, 'hg-leap');
+    var u = HG.u;
+    addAnim(now, SLAP_DUR, function (p) {
+      var ms = p * SLAP_DUR;
+      if (!impacted && ms >= SLAP_IMPACT) {
+        impacted = true;
+        var bEl = HG.refs && HG.refs.bellEl;
+        if (bEl && bEl.classList) {
+          bEl.classList.remove('ringing', 'pressed');
+          void bEl.offsetWidth;
+          bEl.classList.add('ringing', 'pressed', 'hg-hit');
+          later(620, function () { if (bEl.classList) bEl.classList.remove('hg-hit'); });
         }
-      } else if (ms < 356) {               /* 4) 반동 — 살짝 튕겨 오르며 풀림 */
-        var q3 = eOut((ms - 262) / 94);
-        px = cx0 + ux * 9 * u * q3; py = cy0 - 12 * u * q3; sc = 0.88 + 0.18 * q3;
-        la = 1 - 0.16 * q3; lr = 4 - 0.9 * q3;
-      } else {                             /* 5) 복귀 — 자연스럽게 원위치 */
-        var q4 = eInOut((ms - 356) / (SLAP_DUR - 356));
-        var sx0 = cx0 + ux * 9 * u, sy0 = cy0 - 12 * u;
-        px = lerp(sx0, R.x, q4); py = lerp(sy0, R.y, q4);
-        sc = 1.06 - 0.06 * q4;
-        la = 0.84 * (1 - q4); lr = 3.1 * (1 - q4);
+        punchBoard(isMe ? 0.022 : 0.016);
+        if (opt.onImpact) { try { opt.onImpact(); } catch (eI) {} }
       }
-      var lx = ux * leanMax * la, ly = uy * leanMax * la;
-      armPose(arm, S.x + lx, S.y + ly, px, py, sc);
-      setLean(seat, lx, ly, lr);
     }, function () {
-      if (arm.root.parentNode) arm.root.parentNode.removeChild(arm.root);
-      restFlag(seat, 'slap', false);
       if (HG.slap[seat] === rec) delete HG.slap[seat];
-      if (!HG.cardAnim[seat]) setLean(seat, 0, 0, 0);
     });
     return rec;
   }
 
-  /* ---- 늦게 뻗었다가 머쓱하게 빠지는 경쟁자 앞발 ---- */
-  function latePaw(seat) {
-    var geo = seatGeom(seat);
-    var bc = bellCenter();
+  /* ---- 늦은 반응: 상대 스프라이트가 머쓱하게 움찔 + 땀방울 (막대기 팔 금지) ---- */
+  function lateReact(seat) {
+    var refs = HG.refs;
+    if (!refs) return;
+    var seatEl = refs.seatEls ? refs.seatEls[seat] : null;
     var lay = fxLayer();
-    if (!geo || !bc || !lay) return;
+    if (!seatEl || !lay) return;
+    seatAnimStart(seat, 'hg-latefr');
+    var r = oppImgRect(seat);
+    if (!r) return;
     var u = HG.u;
-    var hover = { x: bc.x, y: bc.y - bc.h * 0.03 };
-    var S = shoulderFor(geo, hover), R = geo.rest;
-    var pal = seatPalette(seat);
-    var dx = bc.x - S.x, dy = bc.y - S.y;
-    var dist = Math.sqrt(dx * dx + dy * dy) || 1;
-    var ux = dx / dist, uy = dy / dist;
-    hover = { x: bc.x - ux * 46 * u, y: bc.y - uy * 46 * u - bc.h * 0.02 };
-    var pawP = (geo.pos === 'me' ? 72 : 60) * u, armW = (geo.pos === 'me' ? 58 : 48) * u;
-    var L0 = Math.max(dist, 40) * 1.03;
-    var arm = makeArm(seat, pal, L0, armW, pawP, u);
-    lay.appendChild(arm.root);
-    restFlag(seat, 'late', true);
-    /* 땀방울 */
     var sweat = fnode('div', 'hg-sweat', '<svg viewBox="0 0 24 32" aria-hidden="true"><path d="M12 2C7 10 4 15 4 20a8 8 0 0 0 16 0c0-5-3-10-8-18z" fill="#8FD3FF" stroke="#3D8FD0" stroke-width="2.4"/><ellipse cx="9" cy="20" rx="2" ry="3" fill="#FFFFFF" opacity=".7"/></svg>');
-    sweat.style.left = (geo.fig.cx + geo.fig.w * 0.22).toFixed(1) + 'px';
-    sweat.style.top = (geo.fig.t + geo.fig.h * 0.16).toFixed(1) + 'px';
+    sweat.style.left = (r.left + r.width * 0.76).toFixed(1) + 'px';
+    sweat.style.top = (r.top + r.height * 0.10).toFixed(1) + 'px';
+    sweat.style.width = (32 * u).toFixed(1) + 'px';
+    sweat.style.height = (44 * u).toFixed(1) + 'px';
     lay.appendChild(sweat);
-    var t0 = fxNow();
-    var dur = 640;
-    addAnim(t0, dur, function (p) {
-      var ms = p * dur;
-      var px, py, la = 0, lr = 0;
-      if (ms < 200) {
-        var q = eOut(ms / 200);
-        px = lerp(R.x, hover.x, q); py = lerp(R.y, hover.y, q) - Math.sin(Math.PI * q) * 10 * u;
-        la = 0.62 * q; lr = 2.2 * q;
-      } else if (ms < 400) {
-        var w = Math.sin((ms - 200) / 28) * 2.2 * u;
-        px = hover.x + ux * w; py = hover.y + uy * w;
-        la = 0.62; lr = 2.2;
-      } else {
-        var q2 = eInOut((ms - 400) / (dur - 400));
-        px = lerp(hover.x, R.x, q2); py = lerp(hover.y, R.y, q2);
-        la = 0.62 * (1 - q2); lr = 2.2 * (1 - q2);
-      }
-      armPose(arm, S.x + ux * 16 * u * la, S.y + uy * 16 * u * la, px, py, 1);
-      setLean(seat, ux * 16 * u * la, uy * 16 * u * la, lr);
-    }, function () {
-      if (arm.root.parentNode) arm.root.parentNode.removeChild(arm.root);
-      if (sweat.parentNode) sweat.parentNode.removeChild(sweat);
-      restFlag(seat, 'late', false);
-      if (!HG.slap[seat] && !HG.cardAnim[seat]) setLean(seat, 0, 0, 0);
-    });
+    later(1000, function () { if (sweat.parentNode) sweat.parentNode.removeChild(sweat); });
   }
 
-  /* ---- 판정 임팩트: 정답 = 황금 방사형 충격파 링 + 스파클 / 오답 = 붉은 경고 링 ---- */
+  /* ---- 판정 임팩트: 정답 = 황금 방사형 충격파 링 + 스파클 / 오답 = 붉은 경고 링 (벨 중심) ---- */
   function playRingFx(seat, ok, info) {
     var bc = bellCenter();
     var lay = fxLayer();
     if (!bc || !lay) return;
     var u = HG.u;
-    var bx = bc.x, by = bc.y;
+    var bx = bc.x, by = bc.y + bc.h * 0.10;
     var col = ok ? 'gold' : 'bad';
     var wrap = fnode('div', 'hg-impact ' + col);
     /* 플래시 */
     var flash = fnode('div', 'hg-flash ' + col);
-    var fs = Math.round(bc.w * 3.4);
+    var fs = Math.round(bc.w * 4.2);
     flash.style.width = fs + 'px'; flash.style.height = fs + 'px';
     flash.style.left = (bx - fs / 2).toFixed(1) + 'px';
     flash.style.top = (by - fs / 2).toFixed(1) + 'px';
     wrap.appendChild(flash);
-    /* 충격파 링 3겹 */
+    /* 충격파 링 3겹 — 벨 받침을 감싸는 황금 링 */
     for (var i = 0; i < 3; i++) {
       var ring = fnode('div', 'hg-ring ' + col);
-      var rsI = Math.round(bc.w * (ok ? 1.15 : 0.95));
+      var rsI = Math.round(bc.w * (ok ? 1.5 : 1.25));
       ring.style.width = rsI + 'px'; ring.style.height = rsI + 'px';
       ring.style.left = (bx - rsI / 2).toFixed(1) + 'px';
       ring.style.top = (by - rsI / 2).toFixed(1) + 'px';
@@ -726,8 +548,8 @@
     var nS = ok ? 18 : 8;
     for (var s = 0; s < nS; s++) {
       var ang = (Math.PI * 2 * s / nS) + (s % 2 ? 0.16 : -0.1);
-      var d0 = (ok ? 54 : 36) * u + ((s * 37) % 26) * u;
-      var d1 = (ok ? 120 : 70) * u + ((s * 53) % 56) * u;
+      var d0 = (ok ? 64 : 40) * u + ((s * 37) % 26) * u;
+      var d1 = (ok ? 132 : 78) * u + ((s * 53) % 56) * u;
       var sp = fnode('span', 'hg-spark ' + col);
       var sz = ((s % 3 === 0 ? 26 : 18) + (s % 2) * 4) * u;
       sp.style.width = sz.toFixed(1) + 'px'; sp.style.height = sz.toFixed(1) + 'px';
@@ -741,25 +563,26 @@
       sp.style.top = (by - sz / 2).toFixed(1) + 'px';
       wrap.appendChild(sp);
     }
-    /* 판정 배지 */
+    /* 판정 버스트 — 상단 토스트 자리(얼굴·벨·곰팔과 겹침 0) */
+    var vw = (typeof window !== 'undefined' && window.innerWidth) ? window.innerWidth : 390;
     var badge = fnode('div', 'hg-burst ' + col);
-    badge.style.left = bx.toFixed(1) + 'px';
-    badge.style.top = (by - bc.h * 0.86).toFixed(1) + 'px';
+    badge.style.left = (vw / 2).toFixed(1) + 'px';
+    badge.style.top = (66 + 30 + 50) + 'px';
     badge.appendChild(fnode('span', 'hg-burst-main', ok ? '정답!' : '뻔!'));
     badge.appendChild(fnode('span', 'hg-burst-sub', ok ? ('+' + ((info && info.got) || 0) + '장') : ('오벨 -' + ((info && info.paid) || 0) + '장')));
     wrap.appendChild(badge);
     lay.appendChild(wrap);
-    punchBoard(ok ? 0.026 : 0.02);
+    punchBoard(ok ? 0.024 : 0.018);
     if (!ok) cushionBoard(5);
-    later(2200, function () { if (wrap.parentNode) wrap.parentNode.removeChild(wrap); });
+    later(2300, function () { if (wrap.parentNode) wrap.parentNode.removeChild(wrap); });
 
-    /* 정답이면 경쟁자 한 명이 늦게 뻗었다가 머쓱하게 빠지는 손 */
+    /* 정답이면 경쟁자 한 명이 늦게 반응(움찔 + 땀) */
     if (ok && !HG.lateSeatBusy) {
       var other = pickLateSeat(seat);
       if (other !== null) {
         HG.lateSeatBusy = true;
-        later(210, function () { latePaw(other); });
-        later(1600, function () { HG.lateSeatBusy = false; });
+        later(210, function () { lateReact(other); });
+        later(1700, function () { HG.lateSeatBusy = false; });
       }
     }
   }
@@ -786,14 +609,14 @@
     var delay = Math.max(0, at - fxNow());
     if (rec.__ringScheduled) return;
     rec.__ringScheduled = true;
-    if (delay > 6) later(delay, function () { if (HG.slap[seat] === rec || true) playRingFx(seat, res.ok, res); });
+    if (delay > 6) later(delay, function () { playRingFx(seat, res.ok, res); });
     else playRingFx(seat, res.ok, res);
   }
 
   /* ============================================================
-     카드 공개 모션 — 앞발로 덱에서 카드를 집어 올려(그림자 확장) 포물선 호 + 3D 플립 → 착지 → 복귀
+     카드 공개 모션 — 덱에서 포물선 호 + 3D 원근 플립 → 슬롯에 쿠션 착지 (막대기 팔 없음)
      ============================================================ */
-  var CARD_DUR = 780;
+  var CARD_DUR = 760;
 
   function setCardFace(anim, card) {
     if (!anim || !card || anim.card) return;
@@ -810,21 +633,22 @@
     if (HG.cardAnim[seat]) { if (card) setCardFace(HG.cardAnim[seat], card); return HG.cardAnim[seat]; }
     var lay = fxLayer();
     if (!lay) return null;
-    var slotEl = refs.cardSlots[seat], deckEl = refs.decks[seat];
+    var slotEl = refs.cardSlots[seat], deckEl = refs.decks[seat], seatEl = refs.seatEls ? refs.seatEls[seat] : null;
     var sr = nodeRect(slotEl);
     var dr = nodeRect(deckEl);
-    var geo = seatGeom(seat);
-    if (!sr || !dr || !geo) return null;
+    if (!sr || !dr) return null;
     var u = HG.u;
-    var R = geo.rest;
-    var cardW = sr.width, cardH = sr.height;
+    var pos = posTypeOf(seat);
+    var isMe = pos === 'me';
+    var L = isMe ? LAY.me.card : (LAY.opps[pos] || LAY.opps.center).card;
+    var cardW = L.cw * u * 0.9, cardH = L.ch * u * 0.9;
     var P0 = { x: dr.left + dr.width / 2, y: dr.top + dr.height / 2 };
-    var S = shoulderFor(geo, P0);
     var P2 = { x: sr.left + sr.width / 2, y: sr.top + sr.height / 2 };
-    var slotTilt = refs.cardTilt[seat] || 0;
+    var slotTilt = L.rz || 0;
+    var landSX = sr.width / Math.max(1, cardW), landSY = sr.height / Math.max(1, cardH);
     var dx = P2.x - P0.x, dy = P2.y - P0.y;
     var dist = Math.sqrt(dx * dx + dy * dy) || 1;
-    var arcH = Math.min(dist * 0.55, 190 * u) + 30 * u;
+    var arcH = Math.min(dist * 0.5, 170 * u) + 26 * u;
     var ctrlX = (P0.x + P2.x) / 2 + (dy / dist) * 12 * u;
     var ctrlY = (P0.y + P2.y) / 2 - arcH;
     function bez(q) {
@@ -833,14 +657,14 @@
     }
     /* 그림자 */
     var sh = fnode('div', 'hg-cshadow');
-    sh.style.width = (cardW * 1.15).toFixed(1) + 'px';
-    sh.style.height = (cardW * 0.42).toFixed(1) + 'px';
+    sh.style.width = (cardW * 1.25).toFixed(1) + 'px';
+    sh.style.height = (cardW * 0.44).toFixed(1) + 'px';
     lay.appendChild(sh);
-    /* 카드 (3D 뒤집기) */
+    /* 카드 (3D 뒤집기 + 착지 시 눕기) */
     var cardWrap = fnode('div', 'hg-fcard');
     cardWrap.style.width = cardW.toFixed(1) + 'px';
     cardWrap.style.height = cardH.toFixed(1) + 'px';
-    cardWrap.style.perspective = (cardH * 5.2).toFixed(0) + 'px';
+    cardWrap.style.perspective = (cardH * 3.4).toFixed(0) + 'px';
     var cardIn = fnode('div', 'hg-fcard-in');
     var back = fnode('div', 'hg-fcard-back', '<span class="hg-fcard-emblem"><svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="17" fill="none" stroke="currentColor" stroke-width="2.2" stroke-dasharray="2.6 3.2"/><path d="M20 8.2c-4.8 0-8.2 3.6-8.2 8.4v5c0 1.6-.8 2.8-2 3.8h20.4c-1.2-1-2-2.2-2-3.8v-5c0-4.8-3.4-8.4-8.2-8.4z" fill="currentColor"/><circle cx="20" cy="29.4" r="2.8" fill="currentColor"/></svg></span>');
     var face = fnode('div', 'hg-fcard-face hface');
@@ -848,115 +672,81 @@
     cardIn.appendChild(face);
     cardWrap.appendChild(cardIn);
     lay.appendChild(cardWrap);
-    /* 팔 */
-    var pal = seatPalette(seat);
-    var isMe = geo.pos === 'me';
-    var pawP = (isMe ? 70 : 58) * u, armW = (isMe ? 56 : 46) * u;
-    var dDeck = Math.sqrt((P0.x - S.x) * (P0.x - S.x) + (P0.y - S.y) * (P0.y - S.y));
-    var L0 = Math.max(dDeck, Math.sqrt((P2.x - S.x) * (P2.x - S.x) + (P2.y - S.y) * (P2.y - S.y)), 60) * 1.03;
-    var arm = makeArm(seat, pal, L0, armW, pawP, u);
-    lay.appendChild(arm.root);
-    restFlag(seat, 'card', true);
     setVeil(seat, true);
+    /* 좌석 스프라이트가 살짝 까딱 */
+    seatAnimStart(seat, 'hg-nod');
 
     var t0 = fxNow();
-    var anim = { seat: seat, card: null, back: back, face: face, cardWrap: cardWrap, shadow: sh, arm: arm, t0: t0, done: false };
+    var anim = { seat: seat, card: null, back: back, face: face, cardWrap: cardWrap, shadow: sh, t0: t0, done: false };
     if (card) setCardFace(anim, card);
     HG.cardAnim[seat] = anim;
-    /* 방향(몸 기울기) */
-    var dxD = P0.x - S.x, dyD = P0.y - S.y;
-    var dD = Math.sqrt(dxD * dxD + dyD * dyD) || 1;
-    var uxD = dxD / dD, uyD = dyD / dD;
-    var leanAmt = Math.min(dD * 0.16, 26 * u + 4);
-    var grabY = P0.y - cardH * 0.30;
     var deckPressed = false, landed = false;
 
     addAnim(t0, CARD_DUR, function (p) {
       var ms = p * CARD_DUR;
-      var px, py, sc = 1, la = 0, lr = 0;
       /* 카드 상태 기본(아직 덱 위) */
-      var cx = P0.x, cy = P0.y, cs = 0.58, crz = 0, cry = 0, cop = 0;
-      var shx = P0.x, shy = P0.y + cardH * 0.16, shs = 0.8, shp = 0;
-      if (ms < 130) {                       /* 1) 앞발이 덱으로 쓱 이동 */
-        var q = eOut(ms / 130);
-        px = lerp(R.x, P0.x, q); py = lerp(R.y, grabY, q) - Math.sin(Math.PI * q) * 12 * u;
-        la = 0.45 * q; lr = 2.4 * q;
-      } else if (ms < 205) {                /* 2) 덱을 살짝 누르며 잡기 */
-        var q2 = eOut((ms - 130) / 75);
-        px = P0.x; py = grabY + 3 * u * q2;
-        la = 0.45 + 0.2 * q2; lr = 2.4 + 0.8 * q2;
-        cx = P0.x; cy = P0.y - 1 * u; cs = 0.58 + 0.03 * q2; cop = q2;
+      var cx = P0.x, cy = P0.y, cs = 0.56, crz = slotTilt * 0.4, cry = 0, csx = 1, csy = 1, cop = 0;
+      var shx = P0.x, shy = P0.y + cardH * 0.16, shs = 0.72, shp = 0;
+      if (ms < 110) {                       /* 1) 덱에서 카드가 살짝 들리며 시작 */
+        var q = eOut(ms / 110);
+        cx = P0.x; cy = P0.y - 4 * u * q; cs = 0.56 + 0.06 * q; cop = q;
+        shs = 0.72 + 0.1 * q; shp = 0.55 * q;
         if (!deckPressed) {
           deckPressed = true;
-          if (deckEl && deckEl.classList) {
-            deckEl.classList.add('hg-press');
-            later(260, function () { if (deckEl.classList) deckEl.classList.remove('hg-press'); });
-          }
+          if (deckEl && deckEl.classList) restartClass(deckEl, 'hg-press', 280);
         }
-      } else if (ms < 285) {                /* 3) 카드와 함께 살짝 들려 오르기 (그림자 확장) */
-        var q3 = eOut((ms - 205) / 80);
-        cx = lerp(P0.x, P0.x + (dx / dist) * 30 * u, q3);
-        cy = lerp(P0.y, P0.y + (dy / dist) * 30 * u - 36 * u, q3);
-        cs = 0.62 + 0.12 * q3; cop = 1;
-        shx = P0.x + (cx - P0.x) * 0.5; shy = P0.y + cardH * 0.2;
-        shs = 0.85 + 0.8 * q3; shp = 0.9 * (1 - 0.45 * q3);
-        px = cx; py = cy - cardH * 0.30 * cs;
-        la = 0.65; lr = 3.2;
-      } else if (ms < 606) {                /* 4) 포물선 호 + 3D 플립 */
-        var q4 = eInOut((ms - 285) / 321);
+      } else if (ms < 200) {                /* 2) 살짝 들려 오르기 (그림자 확장) */
+        var q2 = eOut((ms - 110) / 90);
+        cx = lerp(P0.x, P0.x + (dx / dist) * 26 * u, q2);
+        cy = lerp(P0.y, P0.y + (dy / dist) * 26 * u - 40 * u, q2);
+        cs = 0.62 + 0.1 * q2; cop = 1;
+        shx = P0.x + (cx - P0.x) * 0.5; shy = P0.y + cardH * 0.18;
+        shs = 0.82 + 0.7 * q2; shp = 0.75 * (1 - 0.4 * q2);
+        crz = slotTilt * 0.4;
+      } else if (ms < 596) {                /* 3) 포물선 호 + 3D 플립 */
+        var q4 = eInOut((ms - 200) / 396);
         var bp = bez(q4);
         var flipP = eInOut((q4 - 0.10) / 0.72);
         cx = bp.x; cy = bp.y;
-        cs = 0.74 + 0.26 * q4;
-        crz = slotTilt * q4;
+        cs = 0.72 + 0.28 * q4;
+        crz = slotTilt * (0.4 + 0.6 * q4);
         cry = -180 * flipP;
         cop = 1;
-        shx = bp.x; shy = bp.y + cardH * 0.34 * cs;
-        shs = 1.6 - 0.66 * q4; shp = 0.62 + 0.3 * q4;
-        px = cx; py = cy - cardH * 0.30 * cs;
-        la = 0.65 - 0.1 * q4; lr = 3.2 - 0.6 * q4;
-      } else if (ms < 664) {                /* 5) 착지 — 쿠션 바운스 + 그림자 수축 */
-        var q5 = (ms - 606) / 58;
-        cx = P2.x; cy = P2.y + (1 - eOut(q5)) * 5 * u;
-        cs = 1.12 - 0.12 * eBack(q5); crz = slotTilt; cry = -180; cop = 1 - q5;
-        shx = P2.x; shy = P2.y + cardH * 0.36; shs = 1.02 - 0.1 * q5; shp = 0.6;
-        px = cx; py = cy - cardH * 0.30 - 12 * u * eOut(q5);
-        la = 0.55 - 0.1 * q5; lr = 2.6 - 0.4 * q5;
+        shx = bp.x; shy = bp.y + cardH * 0.30 * cs;
+        shs = 1.55 - 0.7 * q4; shp = 0.62 + 0.28 * q4;
+      } else if (ms < 660) {                /* 4) 착지 — 눕기(rotateX) + 쿠션 바운스 + 그림자 수축 */
+        var q5 = (ms - 596) / 64;
+        cx = P2.x; cy = P2.y + (1 - eOut(q5)) * 4 * u;
+        cs = 1.08 - 0.08 * eBack(q5); crz = slotTilt; cry = -180;
+        var qe5 = eOut(q5);
+        csx = lerp(1, landSX, qe5); csy = lerp(1, landSY, qe5);
+        cop = 1 - q5;
+        shx = P2.x; shy = P2.y + sr.height * 0.30; shs = 1.0 - 0.08 * q5; shp = 0.6;
         if (!landed && q5 > 0.42) {
           landed = true;
           setVeil(seat, false);
           var puff = fnode('div', 'hg-puff');
           puff.style.left = P2.x.toFixed(1) + 'px';
-          puff.style.top = P2.y.toFixed(1) + 'px';
+          puff.style.top = (P2.y + sr.height * 0.12).toFixed(1) + 'px';
           puff.innerHTML = '<i></i><i></i><i></i><i></i><i></i>';
           lay.appendChild(puff);
           later(700, function () { if (puff.parentNode) puff.parentNode.removeChild(puff); });
         }
-      } else {                              /* 6) 앞발 원위치 복귀 */
-        var q6 = eInOut((ms - 664) / (CARD_DUR - 664));
-        cx = P2.x; cy = P2.y; cs = 1; crz = slotTilt; cry = -180; cop = 0;
-        shx = P2.x; shy = P2.y + cardH * 0.36; shs = 0.92; shp = 0.55 * (1 - q6);
-        px = lerp(P2.x, R.x, q6); py = lerp(P2.y - cardH * 0.30 - 12 * u, R.y, q6) - Math.sin(Math.PI * q6) * 14 * u;
-        la = 0.45 * (1 - q6); lr = 2.2 * (1 - q6);
+      } else {                              /* 5) 마무리(잔상 제거) */
+        cx = P2.x; cy = P2.y; cs = 1; crz = slotTilt; cry = -180; csx = landSX; csy = landSY; cop = 0;
+        shx = P2.x; shy = P2.y + sr.height * 0.30; shs = 0.92; shp = 0.55 * (1 - (ms - 660) / (CARD_DUR - 660));
       }
-      var lx = uxD * leanAmt * la, ly = uyD * leanAmt * la;
-      armPose(arm, S.x + lx, S.y + ly, px, py, 1);
-      setLean(seat, lx, ly, lr);
-      /* 카드 그리기 */
-      cardWrap.style.opacity = cop ? '1' : '0';
-      cardWrap.style.transform = 'translate3d(' + cx.toFixed(1) + 'px,' + cy.toFixed(1) + 'px,0) translate(-50%,-50%) rotateZ(' + crz.toFixed(2) + 'deg) scale(' + cs.toFixed(3) + ')';
+      cardWrap.style.opacity = cop > 0.01 ? '1' : '0';
+      cardWrap.style.transform = 'translate3d(' + cx.toFixed(1) + 'px,' + cy.toFixed(1) + 'px,0) translate(-50%,-50%) rotateZ(' + crz.toFixed(2) + 'deg) scale(' + (cs * csx).toFixed(3) + ',' + (cs * csy).toFixed(3) + ')';
       cardIn.style.transform = 'rotateY(' + cry.toFixed(1) + 'deg)';
-      sh.style.opacity = (shp * (cop ? 1 : 0)).toFixed(3);
+      sh.style.opacity = (shp * (cop > 0.01 ? 1 : 0)).toFixed(3);
       sh.style.transform = 'translate3d(' + shx.toFixed(1) + 'px,' + shy.toFixed(1) + 'px,0) translate(-50%,-50%) scale(' + shs.toFixed(3) + ')';
     }, function () {
       anim.done = true;
-      if (arm.root.parentNode) arm.root.parentNode.removeChild(arm.root);
       if (cardWrap.parentNode) cardWrap.parentNode.removeChild(cardWrap);
       if (sh.parentNode) sh.parentNode.removeChild(sh);
-      restFlag(seat, 'card', false);
       setVeil(seat, false);
       if (HG.cardAnim[seat] === anim) delete HG.cardAnim[seat];
-      if (!HG.slap[seat]) setLean(seat, 0, 0, 0);
     });
     return anim;
   }
@@ -967,7 +757,14 @@
     FX.running = false;
     try { if (FX.raf && typeof cancelAnimationFrame === 'function') cancelAnimationFrame(FX.raf); } catch (e0) {}
     if (FX.layer && FX.layer.parentNode) { while (FX.layer.firstChild) FX.layer.removeChild(FX.layer.firstChild); }
-    HG.lean = {}; HG.slap = {}; HG.cardAnim = {}; HG.restFlags = {}; HG.veil = {};
+    if (HG.refs && HG.refs.seatEls) {
+      for (var s in HG.refs.seatEls) {
+        if (!Object.prototype.hasOwnProperty.call(HG.refs.seatEls, s)) continue;
+        var el = HG.refs.seatEls[s];
+        if (el && el.classList) el.classList.remove('hg-slap', 'hg-leap', 'hg-latefr', 'hg-nod');
+      }
+    }
+    HG.slap = {}; HG.cardAnim = {}; HG.veil = {}; HG.nod = {}; HG.anim = {};
     HG.lastBellKey = ''; HG.lastFlipKey = {}; HG.lastBellFalseKey = ''; HG.lateSeatBusy = false;
     var board = document.getElementById('board');
     if (board) board.style.transform = '';
@@ -1028,7 +825,7 @@
   }
 
   /* ============================================================
-     렌더 후처리 — 카메라 피트 · 앵커 · 애니메이션 트리거
+     렌더 후처리 — 카메라 피트 · 애니메이션 트리거
      ============================================================ */
   function fitCam(refs) {
     if (!refs || !refs.stage) return;
@@ -1052,15 +849,13 @@
     var ui = ctx.ui || {};
     var rkey = (NB.code || '') + ':' + (view.round || 1) + ':' + (view.phase || '');
     if (rkey !== HG.roundKey) {
-      /* 라운드가 바뀌면 이전 라운드 연출 정리(단, 같은 라운드의 phase 변화는 유지) */
       var prevRound = HG.roundKey.split(':')[1];
       if (prevRound !== String(view.round || 1)) resetFx();
       HG.roundKey = rkey;
     }
     /* 활성 애니메이션 상태를 새 DOM 에 다시 반영 */
-    for (var s in HG.lean) if (Object.prototype.hasOwnProperty.call(HG.lean, s)) applyLean(s);
+    seatAnimReapply();
     for (var s2 in HG.veil) if (Object.prototype.hasOwnProperty.call(HG.veil, s2)) applyVeil(s2);
-    for (var s3 in HG.restFlags) if (Object.prototype.hasOwnProperty.call(HG.restFlags, s3)) applyRestFlags(s3);
 
     /* 1) 벨 판정 결과 → 슬랩 + 충격파 */
     var bellRes = ui._bellResult;
@@ -1071,7 +866,7 @@
         ringTrigger(bellRes, bellRes.seat);
       }
     }
-    /* 2) 카드 뒤집기 → 손으로 집어 공개 모션 */
+    /* 2) 카드 뒤집기 → 카드 공개 모션 */
     if (ui._flipQ) {
       for (var seatK in ui._flipQ) {
         if (!Object.prototype.hasOwnProperty.call(ui._flipQ, seatK)) continue;
@@ -1084,7 +879,7 @@
       }
       ui._flipQ = {};
     }
-    /* 3) 부정 출발 → 벨 살짝 흔들림 */
+    /* 3) 부정 출발 → 벨 살짝 흔들림 + 슬랩 */
     var bf = ui._bellFalse;
     if (bf && view.phase === 'playing') {
       var fk = (bf.at || 0) + '|' + (bf.n || 0);
@@ -1093,10 +888,7 @@
         var rec = HG.slap[bf.seat];
         if (!rec || (fxNow() - rec.start) > 900) startSlap(bf.seat, { ok: false });
         var bEl = refs.bellEl;
-        if (bEl && bEl.classList) {
-          bEl.classList.add('hg-shake');
-          later(520, function () { if (bEl.classList) bEl.classList.remove('hg-shake'); });
-        }
+        if (bEl && bEl.classList) restartClass(bEl, 'hg-shake', 520);
       }
     }
   }
@@ -1229,7 +1021,7 @@
       if (stg.table && stg.table.style) stg.table.style.display = 'none';
 
       var bg = el('img', 'hg-bg');
-      bg.src = BG_URL; bg.alt = ''; bg.draggable = false;
+      bg.src = IMG.bg; bg.alt = ''; bg.draggable = false;
       bg.setAttribute('aria-hidden', 'true');
       scene.appendChild(bg);
       scene.appendChild(el('div', 'hg-vignette'));
@@ -1245,36 +1037,78 @@
 
       var oppsRow = el('div', 'halli-opps');
       var tableLayer = el('div', 'hg-table');
-      var refs = { cardSlots: {}, cardTops: {}, decks: {}, figs: {}, lean: {}, restPaws: {}, cardTilt: {}, posOf: posOf, players: players, me: me };
+      var refs = { cardSlots: {}, cardTops: {}, decks: {}, cardTilt: {}, seatEls: {}, posOf: posOf, players: players, me: me };
       opps.forEach(function (seat, k) {
         var p = players[seat];
         var pos = posList[k] || 'center';
-        var g = GEO[pos] || GEO.center;
+        var L = LAY.opps[pos] || LAY.opps.center;
         var seatBell = resFresh && bellRes.seat === seat;
         var pendBub = NB.toy.actOf(ui, seat, roundKey);
         var thinking = p.isTurn && view.phase === 'playing' && !p.out && (p.bot || p.auto) ? 'think' : null;
         var myDeckFx = deckFxOf(seat, p.deck);
-        var seatEl = NB.toy.oppSeat(el, {
-          seat: seat, pos: pos, p: p, uid: 'hl', isTurn: p.isTurn && view.phase === 'playing',
-          dim: !!p.out,
-          sub: p.out ? T.common.out : (p.deck + T.halli.cardUnit),
-          bubbleAct: pendBub, bubbleKey: 'hlb' + seat,
-          thinking: thinking,
-          cls: (seatBell ? (bellRes.ok ? ' bell-ok' : ' bell-bad') : ''),
-        });
+        /* 좌석 껍데기(팔레트·이름표·말풍선 훅 유지) */
+        var tp = (NB.toy && NB.toy.toyOf) ? NB.toy.toyOf(seat) : null;
+        var seatEl = el('div', 'tt-seat tt-opp tt-pos-' + pos +
+          (p.isTurn && view.phase === 'playing' ? ' turn' : '') + (p.out ? ' folded out' : '') +
+          (seatBell ? (bellRes.ok ? ' bell-ok' : ' bell-bad') : ''));
+        seatEl.setAttribute('data-seat', String(seat));
+        if (tp) {
+          seatEl.style.setProperty('--pc', tp.main);
+          seatEl.style.setProperty('--pcd', tp.dark);
+          seatEl.style.setProperty('--pcl', tp.light);
+          seatEl.style.setProperty('--ptdot', tp.dot || tp.main);
+        }
+        seatEl.style.setProperty('--sx', L.spr[0]); seatEl.style.setProperty('--sy', L.spr[1]);
+        seatEl.style.setProperty('--sw', L.spr[2]); seatEl.style.setProperty('--sh', L.spr[3]);
+        var tint = seatTint(seat);
+        if (tint) seatEl.style.setProperty('--tint', tint);
+        /* 이름표 자리(머리 위) */
+        var plY = pos === 'center' ? 322 : 420;
+        var plX = pos === 'center' ? 382 : (pos === 'left' ? 132 : 628);
+        seatEl.style.setProperty('--plx', plX);
+        seatEl.style.setProperty('--ply', plY);
+        seatEl.style.setProperty('--bly', plY - 36);
+        seatEl.style.setProperty('--tky', plY - 84);
+        seatEl.style.setProperty('--gx', (L.card.cx));
+        seatEl.style.setProperty('--gy', (L.card.cy - 64));
+        /* 호환용 SVG 버스트(숨김) + 3D 스프라이트 */
+        var fig = el('div', 'tt-figure');
+        var bust = el('div', 'tt-bust');
+        var ava = (NB.avatar && NB.avatar.ofSeat) ? NB.avatar.ofSeat(seat) : null;
+        if (ava && NB.avatar.svg) bust.innerHTML = NB.avatar.svg(ava, { uid: 'hl' + seat, cls: 'av-bust' });
+        else if (NB.toy && NB.toy.toySvg) bust.innerHTML = NB.toy.toySvg('hl' + seat, tp || { main: '#F6DE8E', dark: '#D2AD47', light: '#FDF3CF', ear: 'round' });
+        fig.appendChild(bust);
+        var spr = el('img', 'hg-oppimg');
+        spr.src = IMG[L.img]; spr.alt = ''; spr.draggable = false;
+        spr.setAttribute('aria-hidden', 'true');
+        fig.appendChild(spr);
+        seatEl.appendChild(fig);
+        seatEl.appendChild(NB.toy.plate(el, p, seat, { sub: p.out ? T.common.out : (p.deck + T.halli.cardUnit) }));
+        if (pendBub) seatEl.appendChild(NB.toy.bubbleFor(el, pendBub, 'hlb' + seat));
+        if (thinking) seatEl.appendChild(NB.toy.thinking(el, thinking));
         decorateCount(seatEl, seat, p.deck, p.out, p.combo || 0);
-        refs.figs[seat] = seatEl.__fig || (seatEl.querySelector ? seatEl.querySelector('.tt-figure') : null);
-        refs.lean[seat] = seatEl.querySelector ? seatEl.querySelector('.tt-bust') : null;
+        if (seatBell && bellRes.ok) {
+          var gain = el('div', 'halli-gain');
+          for (var gg = 0; gg < 3; gg++) gain.appendChild(el('i', 'hg-card'));
+          gain.appendChild(el('span', 'hg-num', '+' + (bellRes.got || 0)));
+          seatEl.appendChild(gain);
+        }
+        if (seatBell && !bellRes.ok) seatEl.appendChild(el('span', 'halli-pay-chip', '-' + bellRes.paid));
+        seatEls[seat] = seatEl;
+        oppsRow.appendChild(seatEl);
 
-        /* 상대 덱(뒷면 미니 더미) + 남은 장수 배지 */
+        /* 상대 미니 덱(빨간 카드 뒤) — 오픈 카드 슬롯 옆에 납작하게 */
         var odeck = el('div', 'halli-odeck hg-pos-' + pos);
         odeck.appendChild(bellBackMark());
-        if (!p.out) odeck.appendChild(el('span', 'halli-deckcnt opp' + (myDeckFx ? ' pop' : ''), String(p.deck)));
         tableLayer.appendChild(odeck);
         refs.decks[seat] = odeck;
+        if (!p.out) {
+          var cnt = el('span', 'halli-deckcnt opp hg-pos-' + pos + (myDeckFx ? ' pop' : ''), String(p.deck));
+          tableLayer.appendChild(cnt);
+        }
 
         /* 상대 앞 공개 과일 카드 슬롯 */
-        var cardWrap = el('div', 'halli-ocard');
+        var cardWrap = el('div', 'halli-ocard hg-pos-' + pos);
         var curSig = p.top ? (p.top[0] + p.top[1] + ':' + p.pile) : '';
         var freshFlip = flipAnimOn && (!!(flips[seat]) || (!!curSig && !!prevTop['s' + seat] && prevTop['s' + seat] !== curSig));
         if (gateSeat === seat) {
@@ -1294,59 +1128,16 @@
           refs.cardTops[seat] = emp;
         }
         prevTop['s' + seat] = curSig;
-        cardWrap.className = 'halli-ocard hg-pos-' + pos;
         tableLayer.appendChild(cardWrap);
         refs.cardSlots[seat] = cardWrap;
-        refs.cardTilt[seat] = g.card[2];
-        if (seatBell && bellRes.ok) {
-          var gain = el('div', 'halli-gain');
-          for (var gg = 0; gg < 3; gg++) gain.appendChild(el('i', 'hg-card'));
-          gain.appendChild(el('span', 'hg-num', '+' + (bellRes.got || 0)));
-          seatEl.appendChild(gain);
-        }
-        if (seatBell && !bellRes.ok) seatEl.appendChild(el('span', 'halli-pay-chip', '-' + bellRes.paid));
-        seatEls[seat] = seatEl;
-        oppsRow.appendChild(seatEl);
+        refs.cardTilt[seat] = L.card.rz;
       });
       scene.appendChild(oppsRow);
 
-      /* ---- 테이블 앞면(원탁) 오버레이 — 상대 피규어는 원탁 뒤에 앉아 다리가 가려진다 ---- */
-      var fg = el('img', 'hg-fg');
-      fg.src = FG_URL; fg.alt = ''; fg.draggable = false;
-      fg.setAttribute('aria-hidden', 'true');
-      scene.appendChild(fg);
+      /* ---- 원탁 위 레이어(상대 카드·덱) ---- */
       scene.appendChild(tableLayer);
 
-      /* ---- 원탁 위에 얹힌 앞발(대기 자세) ---- */
-      var pawsLayer = el('div', 'hg-paws');
-      scene.appendChild(pawsLayer);
-      function addRestPaw(seat, pt, size, pal) {
-        var pw = el('div', 'hg-rest');
-        pw.style.left = (pt[0] / REF_W * 100).toFixed(3) + '%';
-        pw.style.top = (pt[1] / REF_H * 100).toFixed(3) + '%';
-        pw.style.width = 'calc(var(--u) * ' + size + 'px)';
-        pw.style.height = 'calc(var(--u) * ' + (size * 0.86) + 'px)';
-        pw.style.setProperty('--fur', pal.fur);
-        pw.style.setProperty('--furD', pal.furD);
-        pw.style.setProperty('--furL', pal.furL);
-        pw.style.setProperty('--line', pal.line || '#6B4A2A');
-        pawsLayer.appendChild(pw);
-        if (!refs.restPaws[seat]) refs.restPaws[seat] = [];
-        refs.restPaws[seat].push(pw);
-      }
-      opps.forEach(function (seat) {
-        var pos = posOf[seat];
-        var g = GEO[pos] || GEO.center;
-        if (players[seat].out) return;
-        var pal = seatPalette(seat);
-        for (var i = 0; i < g.rest.length; i++) addRestPaw(seat, g.rest[i], pos === 'center' ? 40 : 44, pal);
-      });
-      if (me !== null && me !== undefined && players[me] && !players[me].out) {
-        var mePal0 = seatPalette(me);
-        for (var rp = 0; rp < GEO.me.rest.length; rp++) addRestPaw(me, GEO.me.rest[rp], 62, mePal0);
-      }
-
-      /* ---- 정중앙: 빨간 받침 · 은색 돔 벨 ---- */
+      /* ---- 정중앙: 3D 벨 스프라이트 ---- */
       var hasFive = gateFives && Object.keys(gateFives).length > 0;
       var bellWrap = el('div', 'halli-bellwrap');
       var fsRes = ui._bellFalse && (Date.now() - ui._bellFalse.at) < 1600 ? ui._bellFalse : null;
@@ -1354,44 +1145,17 @@
         (resFresh && bellRes.ok ? ' ringing' : '') + (resFresh && !bellRes.ok ? ' bell-bad' : '') + (fsRes ? ' bell-bad' : ''), null);
       bell.type = 'button';
       bell.setAttribute('aria-label', T.halli.bellAria);
-      /* 벨 3D 일러스트: 붉은 원형 받침 + 은색 돔 + 빨간 꼭지 (두 겹 SVG 레이어) */
-      var baseSvg = '<span class="bell-base"><svg viewBox="0 0 220 200" aria-hidden="true" focusable="false">' +
-        '<defs>' +
-        '<radialGradient id="hgBaseG" cx="38%" cy="34%" r="78%"><stop offset="0" stop-color="#FF7566"/><stop offset=".45" stop-color="#E63426"/><stop offset=".82" stop-color="#B4180F"/><stop offset="1" stop-color="#7C0E08"/></radialGradient>' +
-        '<radialGradient id="hgBaseTop" cx="50%" cy="40%" r="60%"><stop offset="0" stop-color="#8E120C"/><stop offset=".7" stop-color="#B01A11"/><stop offset="1" stop-color="#D8301F"/></radialGradient>' +
-        '<radialGradient id="hgGround" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="#2A1206" stop-opacity=".55"/><stop offset=".72" stop-color="#2A1206" stop-opacity=".28"/><stop offset="1" stop-color="#2A1206" stop-opacity="0"/></radialGradient>' +
-        '</defs>' +
-        '<ellipse cx="110" cy="164" rx="104" ry="30" fill="url(#hgGround)"/>' +
-        '<ellipse cx="110" cy="142" rx="90" ry="44" fill="url(#hgBaseG)"/>' +
-        '<ellipse cx="110" cy="142" rx="90" ry="44" fill="none" stroke="#5E0A06" stroke-width="2.6" opacity=".8"/>' +
-        '<ellipse cx="110" cy="136" rx="76" ry="34" fill="url(#hgBaseTop)"/>' +
-        '<ellipse cx="110" cy="130" rx="64" ry="27" fill="#5A0A06" opacity=".55"/>' +
-        '</svg></span>';
-      var domeSvg = '<span class="bell-dome"><svg viewBox="0 0 220 170" aria-hidden="true" focusable="false">' +
-        '<defs>' +
-        '<radialGradient id="hgDomeG" cx="34%" cy="22%" r="88%"><stop offset="0" stop-color="#FFFFFF"/><stop offset=".16" stop-color="#F4F7FB"/><stop offset=".38" stop-color="#CFD7E2"/><stop offset=".64" stop-color="#9BA6B6"/><stop offset=".86" stop-color="#6F7A8C"/><stop offset="1" stop-color="#4C5567"/></radialGradient>' +
-        '<linearGradient id="hgRimG" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#F2F5F9"/><stop offset=".45" stop-color="#B7C0CE"/><stop offset="1" stop-color="#6B7586"/></linearGradient>' +
-        '<radialGradient id="hgKnobG" cx="36%" cy="30%" r="80%"><stop offset="0" stop-color="#FFA69A"/><stop offset=".4" stop-color="#EE4030"/><stop offset="1" stop-color="#8E0E08"/></radialGradient>' +
-        '</defs>' +
-        '<path d="M28 122 C28 70 63 30 110 30 C157 30 192 70 192 122 Z" fill="url(#hgDomeG)" stroke="#3E4657" stroke-width="2.6"/>' +
-        '<ellipse cx="110" cy="122" rx="84" ry="24" fill="url(#hgRimG)" stroke="#3E4657" stroke-width="2.4"/>' +
-        '<ellipse cx="110" cy="117" rx="74" ry="17" fill="#DDE4EE" opacity=".55"/>' +
-        '<path d="M52 96 C56 64 78 44 104 40" fill="none" stroke="#FFFFFF" stroke-width="11" stroke-linecap="round" opacity=".9"/>' +
-        '<path d="M150 60 C164 74 172 92 174 108" fill="none" stroke="#FFFFFF" stroke-width="6" stroke-linecap="round" opacity=".55"/>' +
-        '<ellipse cx="152" cy="114" rx="16" ry="5" fill="#FFFFFF" opacity=".45"/>' +
-        '<ellipse cx="110" cy="26" rx="20" ry="6" fill="#6B7586" opacity=".8"/>' +
-        '<circle cx="110" cy="16" r="17" fill="url(#hgKnobG)" stroke="#6E0A06" stroke-width="2.4"/>' +
-        '<ellipse cx="104" cy="9" rx="6" ry="4" fill="#FFFFFF" opacity=".75"/>' +
-        '</svg></span>';
-      bell.innerHTML = baseSvg + domeSvg;
-      bell.appendChild(el('span', 'bell-gloss'));
+      var bellImg = el('img', 'hg-bell-img');
+      bellImg.src = IMG.bell; bellImg.alt = ''; bellImg.draggable = false;
+      bellImg.setAttribute('aria-hidden', 'true');
+      bell.appendChild(bellImg);
       NB.press(bell, function () {
         if (view.phase !== 'playing') return;
         if (me !== null && me !== undefined && players[me] && players[me].out) return;
         if (pend && !gateOpen) return;
         if (ui._ringAt && (Date.now() - ui._ringAt) < 160) return;
         ui._ringAt = Date.now();
-        /* Optimistic: pointerdown 즉시(0ms) 앞발 슬랩 + 벨 눌림 + 서버 요청 병렬 전송 */
+        /* Optimistic: pointerdown 즉시(0ms) 곰 슬랩 스프라이트 + 벨 눌림 + 서버 요청 병렬 전송 */
         bell.classList.remove('ringing');
         void bell.offsetWidth;
         bell.classList.add('ringing', 'pressed');
@@ -1409,8 +1173,11 @@
         }
         bellWrap.appendChild(clock);
       }
-      if (view.phase === 'playing' && hasFive && gateSeat < 0) bellWrap.appendChild(el('span', 'bell-hint hot', T.halli.now));
+      /* v2.8.1 — 스포일러 '지금!' 배지 없음: 과일 5개가 돼도 벨 위에 텍스트 힌트를 띄우지 않는다 (본인이 보고 먼저 치는 게임) */
       if (fsRes) bellWrap.appendChild(el('span', 'bell-hint bad halli-fs', T.halli.falseStart || '부정 출발!'));
+      scene.appendChild(bellWrap);
+
+      /* ---- 결과 배지: 상단 토스트 (얼굴·벨·곰팔과 절대 겹치지 않음) ---- */
       if (resFresh) {
         var rline = el('div', 'bell-result ' + (bellRes.ok ? 'ok' : 'bad'));
         var rtext = bellRes.ok
@@ -1430,9 +1197,8 @@
         thinkEl.classList.add('hg-thinkbar');
         wrap.appendChild(thinkEl);
       }
-      scene.appendChild(bellWrap);
 
-      /* ---- 내 자리(하단 중앙, 뒷모습 오버더숄더) ---- */
+      /* ---- 내 자리(하단 중앙, 3D 곰 뒷모습) ---- */
       var meP = me !== null && me !== undefined ? players[me] : null;
       function doFlip() {
         if (view.phase !== 'playing' || view.turn !== me) return;
@@ -1441,7 +1207,7 @@
         if (ui._optFlip && (Date.now() - ui._optFlip.at) < 1500) return;
         ui._optFlip = { at: Date.now(), rev: view.tableRev };
         try { ctx.sfx('flip'); } catch (e0) {}
-        /* pointerdown 즉시: 손이 덱으로 미끄러져 카드를 집어 든다 (서버 응답 전 낙관적) */
+        /* pointerdown 즉시: 카드가 덱에서 떠올라 슬롯으로 (서버 응답 전 낙관적) */
         try { startCardAnim(me, null); } catch (eC) {}
         ctx.send({ type: 'flip' });
         if (ctx.rerender) ctx.rerender();
@@ -1450,16 +1216,20 @@
         var canPlay = myTurn && !meP.out && meP.deck > 0;
         var myBub = NB.toy.actOf(ui, me, roundKey);
         var meSeat = el('div', 'tt-seat tt-me halli-me' + (meP.isTurn ? ' turn' : '') + (meP.out ? ' out' : ''));
+        var meTint = seatTint(me);
+        if (meTint) meSeat.style.setProperty('--me-tint', meTint);
+        meSeat.style.setProperty('--gx', 378);
+        meSeat.style.setProperty('--gy', 766);
         if (myBub) meSeat.appendChild(NB.toy.bubbleFor(el, myBub, 'hlbm'));
-        /* 내 뒷모습 피규어 */
-        var mePal = seatPalette(me);
+        /* 내 3D 곰 피규어 — idle / slap 스프라이트 교차 */
         var meFig = el('div', 'hg-mefig');
-        var meBreath = el('div', 'hg-mebreath');
-        meBreath.innerHTML = meBackSvg(mePal);
-        meFig.appendChild(meBreath);
+        var meIdle = el('img', 'hg-me-img hg-me-idle');
+        meIdle.src = IMG.meIdle; meIdle.alt = ''; meIdle.draggable = false; meIdle.setAttribute('aria-hidden', 'true');
+        var meSlap = el('img', 'hg-me-img hg-me-slap');
+        meSlap.src = IMG.meSlap; meSlap.alt = ''; meSlap.draggable = false; meSlap.setAttribute('aria-hidden', 'true');
+        meFig.appendChild(meIdle);
+        meFig.appendChild(meSlap);
         meSeat.appendChild(meFig);
-        refs.figs[me] = meFig;
-        refs.lean[me] = meBreath;
 
         var meRow = el('div', 'halli-me-row');
         var deckLayers = meP.deck >= 10 ? 3 : (meP.deck >= 4 ? 2 : (meP.deck >= 2 ? 1 : 0));
@@ -1512,8 +1282,8 @@
         meSeat.appendChild(meRow);
         refs.decks[me] = deckBtn;
         refs.cardSlots[me] = mySlot;
-        refs.cardTilt[me] = 0;
-        /* 내 이름표(작게) */
+        refs.cardTilt[me] = LAY.me.card.rz;
+        /* 내 이름표 — 하단 내 덱 근처 */
         meSeat.appendChild(NB.toy.plate(el, meP, me, { isMe: true, sub: meP.deck + '장' }));
         decorateCount(meSeat, me, meP.deck, meP.out, meP.combo || 0);
         if (resFresh && bellRes && bellRes.seat === me) {
@@ -1528,6 +1298,12 @@
         }
         seatEls[me] = meSeat;
         scene.appendChild(meSeat);
+
+        /* 의자 등받이 앞면 컷아웃 — 내 곰 몸통 앞을 가린다 */
+        var chairFg = el('img', 'hg-chairfg');
+        chairFg.src = IMG.chair; chairFg.alt = ''; chairFg.draggable = false;
+        chairFg.setAttribute('aria-hidden', 'true');
+        scene.appendChild(chairFg);
       }
       if (ui._flips && gateSeat < 0) ui._flips = {};
       refs.seatEls = seatEls;
@@ -1577,9 +1353,11 @@
           var node = seatEls[seat];
           if (node && node.getBoundingClientRect && scene.getBoundingClientRect) {
             var nr = node.getBoundingClientRect(), sr2 = scene.getBoundingClientRect();
-            if (nr && sr2 && nr.width && sr2.width) {
-              return { x: (nr.left + nr.width / 2) - (sr2.left + sr2.width / 2),
-                       y: (nr.top + nr.height * 0.46) - (sr2.top + sr2.height / 2) };
+            var spr = node.querySelector ? node.querySelector('.hg-oppimg') : null;
+            var gr = spr ? spr.getBoundingClientRect() : nr;
+            if (gr && sr2 && gr.width && sr2.width) {
+              return { x: (gr.left + gr.width / 2) - (sr2.left + sr2.width / 2),
+                       y: (gr.top + gr.height * 0.55) - (sr2.top + sr2.height / 2) };
             }
           }
           return seatOffset(posOf[seat] || 'center');
