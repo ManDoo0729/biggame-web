@@ -1429,7 +1429,7 @@
           mySlot.appendChild(myPendTop);
           refs.cardTops[me] = myPendTop;
         } else if (optFlip) {
-          var optCard = el('div', 'halli-top ' + (flipAnimOn ? 'flip3d ' : 'pending-flip ') + 'halli-opt');
+          var optCard = el('div', 'halli-top ' + (flipAnimOn && !flightCovers(me) ? 'flip3d ' : 'pending-flip ') + 'halli-opt');
           optCard.appendChild(bellBackMark());
           mySlot.appendChild(optCard);
           refs.cardTops[me] = optCard;
