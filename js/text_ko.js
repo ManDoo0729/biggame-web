@@ -9,7 +9,7 @@
   'use strict';
   var NB = (window.NB = window.NB || {});
 
-  NB.APP_VERSION = '2.8.2';
+  NB.APP_VERSION = '2.9.0';
 
   var NB_TEXT = {
     common: {
@@ -227,6 +227,35 @@
       coinBadgePrefix: '+',
       coinBadgeMid: ' 코인! (',
       coinBadgeSuffix: ')'
+    },
+    /* v2.9.0 — 첫 접속 입구 (js/welcome.js · css/welcome.css) */
+    welcome: {
+      aria: '빅게임 시작하기',
+      title: '빅게임',
+      sub: 'BIG GAME',
+      charTitle: '캐릭터 선택',
+      charBear: '곰',
+      charBunny: '토끼',
+      charChick: '병아리',
+      charCat: '고양이',
+      nickLabel: '닉네임',
+      nickPlaceholder: '2~12자 입력',
+      start: '시작하기',
+      restoreLink: '백업 코드로 불러오기',
+      restoreDesc: '전에 받아 둔 백업 코드를 붙여 넣으면\n코인·캐릭터·전적이 그대로 돌아와요.',
+      codeLabel: '백업 코드',
+      codePlaceholder: 'BG21.… 백업 코드를 붙여 넣어 주세요',
+      restoreGo: '불러오기',
+      restoreCancel: '처음부터 새로 시작하기',
+      back: '‹ 돌아가기',
+      restored: '백업 코드로 복원했어요!',
+      errEmpty: '닉네임을 입력해 주세요',
+      errLen: '닉네임은 2~12자로 입력해 주세요',
+      errChars: '닉네임은 한글·영문·숫자만 쓸 수 있어요',
+      errBad: '사용할 수 없는 닉네임이에요',
+      errSave: '저장하지 못했어요 — 잠시 후 다시 시도해 주세요',
+      errCode: '백업 코드를 붙여 넣어 주세요',
+      errCodeBad: '백업 코드가 올바르지 않아요'
     },
     shell: {
       leftRoom: '방에서 나왔어요',
@@ -703,6 +732,18 @@
 
   /* ---------------- 업데이트 공지 게시판 (패치노트) ---------------- */
   var CHANGELOG = [
+    {
+      version: "2.9.0", date: "2027.01.02", title: "《빅게임》 v2.9.0 첫 접속 입구 — 캐릭터 선택 · 닉네임 · 백업 코드 불러오기",
+      items: [
+        "🚪 첫 접속 입구 — 캐릭터 고르고 시작",
+        "🐻🐰🐤🐱 곰·토끼·병아리·고양이 선택",
+        "🏷️ 닉네임 2~12자 입력 규칙 검증",
+        "💾 백업 코드로 불러오기 한 번에 복원",
+        "🔗 초대 링크 첫 입장도 바로 대기방으로",
+        "🐤 기본 무료 캐릭터 병아리 추가",
+        "📱 3화면 비율 검수 · 캐시 v2.9.0",
+      ],
+    },
     {
       version: "2.8.2", date: "2026.12.31", title: "《빅게임》 v2.8.2 할리갈리 카드 한 번만 뒤집기 · 말풍선 겹침 0 · 과일 문양 업그레이드",
       items: [

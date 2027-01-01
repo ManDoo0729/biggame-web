@@ -307,6 +307,30 @@ def apply_nickname(conn, uid, name, now):
     conn.execute("UPDATE presence SET name=? WHERE user_id=?", (name, uid))
 
 
+def apply_welcome(conn, uid, name, starter, now=None):
+    """v2.9.0 — 첫 접속 입구: 닉네임 설정 + 시작 캐릭터 장착을 한 번에.
+    시작 캐릭터 4종(곰·토끼·병아리·고양이) 중 무료 기본(곰·병아리)은 그대로,
+    원래 코인으로 사던 일반(N) 캐릭터(토끼·고양이)는 첫 접속 선물로 보유 처리한다."""
+    now = time.time() if now is None else float(now)
+    if starter not in shop_data.STARTER_SKINS or shop_data.get_item("skin", starter) is None:
+        starter = "bear"
+    ensure_account(conn, uid, now)
+    acc = account_dict(_row(conn, uid))
+    owned = list(acc["owned"])
+    it = shop_data.get_item("skin", starter)
+    key = shop_data.item_key("skin", starter)
+    if it is not None and not it["free"] and starter in shop_data.STARTER_GIFT and key not in owned:
+        owned.append(key)
+    owned = shop_data.normalize_owned(owned)
+    apply_nickname(conn, uid, name, now)
+    conn.execute(
+        "UPDATE economy SET owned=?, skin=?, updated_at=? WHERE user_id=?",
+        (json.dumps(owned, ensure_ascii=False), starter, now, uid),
+    )
+    cur = account_dict(_row(conn, uid))
+    return {"avatar": avatar_of(cur), "starter": starter, "owned": owned}
+
+
 # ---------------------------------------------------------------- 서명 스냅샷 · 백업 코드
 
 def _b64e(raw):

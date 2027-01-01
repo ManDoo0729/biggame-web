@@ -179,6 +179,39 @@ def api_avatar_set():
     return jsonify(payload)
 
 
+@bp.post("/api/welcome")
+def api_welcome():
+    """v2.9.0 첫 접속 입구 — 닉네임 설정 + 시작 캐릭터(곰·토끼·병아리·고양이) 장착을 한 번에.
+    닉네임을 한 번도 정하지 않은 계정에서만 동작한다 (이미 시작한 계정은 409)."""
+    uid, role, guest = ident()
+    d = body()
+    name, e = economy.validate_nickname(d.get("name"))
+    if e:
+        return err(e, 400)
+    starter = d.get("starter") or d.get("skin") or "bear"
+    if not isinstance(starter, str) or starter not in shop_data.STARTER_SKINS:
+        return err("알 수 없는 캐릭터입니다", 400)
+    now = time.time()
+    conn = db()
+    conn.execute("BEGIN IMMEDIATE")
+    try:
+        economy.ensure_account(conn, uid, now)
+        prow = conn.execute("SELECT nickname FROM profiles WHERE user_id=?", (uid,)).fetchone()
+        if prow is not None and prow["nickname"]:
+            conn.rollback()
+            conn.close()
+            return err("이미 시작한 계정이에요 — 닉네임은 상점의 내 캐릭터에서 바꿀 수 있어요", 409)
+        res = economy.apply_welcome(conn, uid, name, starter, now)
+        payload = _econ_response(conn, uid, now, {"name": name, "starter": res["starter"], "avatar": res["avatar"]})
+        conn.commit()
+    except Exception:
+        conn.rollback()
+        conn.close()
+        return err("시작 정보를 저장하지 못했어요", 500)
+    conn.close()
+    return jsonify(payload)
+
+
 @bp.post("/api/daily")
 def api_daily():
     """일일 출석 보상 +100코인 (KST 하루 1회)."""

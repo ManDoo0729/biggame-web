@@ -590,10 +590,19 @@
     NB.startLobbyPoll();
     /* v2.1.0 — 상점·경제 초기화: localStorage 서명 스냅샷을 서버로 먼저 자동 동기화한 뒤 프로필을 읽는다 */
     if (NB.shopInit) NB.shopInit();
+    /* v2.9.0 — 프로필을 읽은 뒤 첫 접속 입구(welcome)를 먼저 판정하고,
+       입구가 뜨면 ?room= 초대 링크 입장은 [시작하기] 이후로 미룬다 */
+    function afterProfileBoot() {
+      var held = false;
+      try { if (NB.welcomeCheck) held = !!NB.welcomeCheck(); } catch (eW) {}
+      if (!held && NB.applyInviteFromUrl) NB.applyInviteFromUrl();
+    }
     if (NB.shopBoot) {
-      NB.shopBoot().then(function () { NB.loadProfile(); });
+      NB.shopBoot().then(function () { return NB.loadProfile(); }).then(afterProfileBoot, afterProfileBoot);
     } else {
-      NB.loadProfile();
+      var lp0 = NB.loadProfile();
+      if (lp0 && typeof lp0.then === 'function') lp0.then(afterProfileBoot, afterProfileBoot);
+      else afterProfileBoot();
     }
     NB.refreshRooms();
     /* v1.9.6 — 새로고침/재실행 후 아직 살아 있는 내 방이 있으면 로비 상단에 복귀 배너 */
@@ -614,8 +623,7 @@
       }
     });
 
-    /* ?room=QL2X 카톡 링크로 들어오면 자동으로 그 방에 입장 */
-    NB.applyInviteFromUrl();
+    /* ?room=QL2X 카톡 링크로 들어오면 자동으로 그 방에 입장 — v2.9.0 부터는 첫 접속 입구가 닫힌 뒤(afterProfileBoot) 처리한다 */
 
     document.addEventListener('visibilitychange', function () {
       if (document.hidden) {

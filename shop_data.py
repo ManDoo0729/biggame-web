@@ -1,6 +1,6 @@
-"""《빅게임》 v2.7.0 — 캐릭터·소품·배경 카탈로그 단일 창구 (shop_data.py)
+"""《빅게임》 v2.9.0 — 캐릭터·소품·배경 카탈로그 단일 창구 (shop_data.py)
 
-캐릭터 20종 (일반 N 6 · 레어 R 5 · 에픽 SR 4 · 전설 SSR 3 · 신화 UR 1 · 히든 HYR 1) ·
+캐릭터 21종 (일반 N 7 · 레어 R 5 · 에픽 SR 4 · 전설 SSR 3 · 신화 UR 1 · 히든 HYR 1) ·
 소품 3슬롯(hat/face/acc) · 배경 슬롯(bg) 5종 · 등급(N/R/SR/SSR/UR/HYR) ·
 뽑기 확률표(R 65 / SR 24 / SSR 8.5 / UR 2 / HYR 0.5) · 중복 환급표 · 상점 가격을 이 파일 하나에서만 정의한다.
 모든 그래픽은 프론트 js/avatar.js 의 순수 경량 SVG 로 그린다 (이미지·외부 폰트 파일 0개).
@@ -16,6 +16,11 @@
 SLOTS = ("skin", "hat", "face", "acc", "bg")
 SLOT_LABELS = {"skin": "캐릭터", "hat": "모자", "face": "안경", "acc": "효과", "bg": "배경"}
 DEFAULT_AVATAR = {"skin": "bear", "hat": "none", "face": "none", "acc": "none", "bg": "classic_wood"}
+
+# v2.9.0 — 첫 접속 입구에서 고를 수 있는 기본 4종 (곰·토끼·병아리·고양이).
+# STARTER_GIFT: 원래 40코인 일반(N) 캐릭터지만 첫 접속 선물로 무료 보유 처리하는 2종.
+STARTER_SKINS = ("bear", "bunny", "chick", "cat")
+STARTER_GIFT = ("bunny", "cat")
 
 RARITY_ORDER = ("N", "R", "SR", "SSR", "UR", "HYR")
 GACHA_ORDER = ("R", "SR", "SSR", "UR", "HYR")
@@ -48,8 +53,10 @@ HYR_PRICE = 1000
 # price 0 · free=True 는 처음부터 무료 보유 (기본 곰 · '없음' 소품 · 클래식 우드 배경)
 # 일반(N)은 상점 코인 구매 가능(40~80코인), R/SR/SSR/UR 은 가챠 전용(price 0 · buyable False).
 SKINS = [
-    # ---- 일반 (N) 6종 — 상점 구매 가능 ----
+    # ---- 일반 (N) 7종 — 상점 구매 가능 (bear·chick 은 기본 무료) ----
     {"id": "bear", "name": "곰", "rarity": "N", "price": 0, "free": True},
+    # v2.9.0 — 첫 접속 입구(캐릭터 선택)의 기본 무료 캐릭터 '병아리' 추가
+    {"id": "chick", "name": "병아리", "rarity": "N", "price": 0, "free": True},
     {"id": "cat", "name": "고양이", "rarity": "N", "price": 40, "free": False},
     {"id": "bunny", "name": "토끼", "rarity": "N", "price": 40, "free": False},
     {"id": "penguin", "name": "펭귄", "rarity": "N", "price": 60, "free": False},
@@ -251,6 +258,6 @@ def public_catalog():
         "hyrMystery": HYR_MYSTERY_LABEL,
         "shopSpecial": list(SHOP_SPECIAL),
         "items": [dict(ITEMS[k]) for k in POOL]
-        + [dict(ITEMS[k]) for k, v in ITEMS.items() if not v["free"] and v["rarity"] == "N"]
-        + [dict(ITEMS[item_key(slot, DEFAULT_AVATAR[slot])]) for slot in SLOTS],
+        # v2.9.0 — 일반(N) 등급은 무료 기본(곰·병아리·없음·클래식 우드)까지 전부 카탈로그에 포함
+        + [dict(ITEMS[k]) for k, v in ITEMS.items() if v["rarity"] == "N"],
     }

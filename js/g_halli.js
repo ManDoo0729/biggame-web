@@ -15,14 +15,14 @@
 
   var REF_W = 756, REF_H = 1344;
   var IMG = {
-    bg: 'img/halli/halli_bg_cafe.webp?v=2.8.2',
-    chair: 'img/halli/halli_chair_fg.webp?v=2.8.2',
-    bell: 'img/halli/bell_3d.webp?v=2.8.2',
-    cat: 'img/halli/opp_cat_3d.webp?v=2.8.2',
-    bunny: 'img/halli/opp_bunny_3d.webp?v=2.8.2',
-    chick: 'img/halli/opp_chick_3d.webp?v=2.8.2',
-    meIdle: 'img/halli/me_bear_idle_3d.webp?v=2.8.2',
-    meSlap: 'img/halli/me_bear_slap_3d.webp?v=2.8.2'
+    bg: 'img/halli/halli_bg_cafe.webp?v=2.9.0',
+    chair: 'img/halli/halli_chair_fg.webp?v=2.9.0',
+    bell: 'img/halli/bell_3d.webp?v=2.9.0',
+    cat: 'img/halli/opp_cat_3d.webp?v=2.9.0',
+    bunny: 'img/halli/opp_bunny_3d.webp?v=2.9.0',
+    chick: 'img/halli/opp_chick_3d.webp?v=2.9.0',
+    meIdle: 'img/halli/me_bear_idle_3d.webp?v=2.9.0',
+    meSlap: 'img/halli/me_bear_slap_3d.webp?v=2.9.0'
   };
 
   /* 카드 얼굴 과일 배치 — 카드 SVG viewBox 60×84 안의 고정 좌표 [cx, cy, 크기]. (정품 할리갈리 정통 배열)

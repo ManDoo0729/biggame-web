@@ -14,8 +14,10 @@
 
   /* 동물 캐릭터 20종 팔레트 (전부 귀여운 미니멀 토이 · v2.7.0 에서 fox/shiba 제거) */
   var SKINS = {
-    /* ---- 일반 (N) 6종 ---- */
+    /* ---- 일반 (N) 7종 ---- */
     bear: { kind: 'bear', head: '#EDC08A', headD: '#D39A5C', body: '#E8B77E', bodyD: '#CF9558', light: '#FBEBCC', inner: '#F7D9B4', line: '#8A5A2C', nose: '#4B2E16' },
+    /* v2.9.0 — 첫 접속 입구 기본 무료 캐릭터 '병아리' */
+    chick: { kind: 'chick', head: '#FFE27A', headD: '#F0C34E', body: '#FFDA62', bodyD: '#E9B93F', light: '#FFF7D6', inner: '#FFB5A2', line: '#B37A28', nose: '#F58A28' },
     cat: { kind: 'cat', head: '#F8D6A6', headD: '#DEB27A', body: '#F3C58F', bodyD: '#D9A56E', light: '#FFF4E4', inner: '#FFC6D1', line: '#8C6239', nose: '#EF8CA0' },
     bunny: { kind: 'bunny', head: '#FBF4EC', headD: '#E4D6C7', body: '#F8EFE6', bodyD: '#E2D3C3', light: '#FFFFFF', inner: '#FFC9D5', line: '#9A8474', nose: '#F28BA3' },
     penguin: { kind: 'penguin', head: '#414E64', headD: '#2B3547', body: '#3F4B60', bodyD: '#2A3345', light: '#FFFFFF', inner: '#F4A62A', line: '#1F2836', nose: '#F4A62A' },
@@ -117,6 +119,11 @@
         '<ellipse cx="80" cy="15" rx="4.6" ry="14" fill="' + s.inner + '"/></g>';
     }
     if (k === 'penguin') return '';
+    if (k === 'chick') {
+      /* 머리 위 삐죽 깃털 한 줌 */
+      return '<path d="M52 33 Q47 15 56 7 Q59 17 62 8 Q66 17 68 33 Z" fill="' + s.head + '" stroke="' + s.line + '" stroke-width="2.2" stroke-linejoin="round"/>' +
+        '<path d="M56 28 Q54 19 57 14" fill="none" stroke="' + s.headD + '" stroke-width="1.8" stroke-linecap="round"/>';
+    }
     if (k === 'panda') {
       return '<circle cx="29" cy="32" r="12.5" fill="' + s.inner + '" stroke="' + s.line + '" stroke-width="2.4"/>' +
         '<circle cx="91" cy="32" r="12.5" fill="' + s.inner + '" stroke="' + s.line + '" stroke-width="2.4"/>';
@@ -394,6 +401,13 @@
       return out;
     }
     /* 공통 — 곰 · 황금 곰 · 고양이 · 토끼 */
+    if (k === 'chick') {
+      out += eyeDots(47, 60, 73, 60, 4.4, '#3A2A1E');
+      out += '<ellipse cx="34" cy="69" rx="5.6" ry="3.2" fill="#F58F9B" opacity=".45"/><ellipse cx="86" cy="69" rx="5.6" ry="3.2" fill="#F58F9B" opacity=".45"/>';
+      out += '<path d="M53.4 66.6 Q60 64.4 66.6 66.6 Q64.4 73.4 60 76 Q55.6 73.4 53.4 66.6 Z" fill="' + s.nose + '" stroke="#C96A16" stroke-width="1.8" stroke-linejoin="round"/>';
+      out += '<path d="M55.6 69.2 Q60 70.4 64.4 69.2" fill="none" stroke="#C96A16" stroke-width="1.4" stroke-linecap="round"/>';
+      return out;
+    }
     out += eyeDots(47, 60, 73, 60, 4.4, '#3A2A1E');
     out += '<ellipse cx="34" cy="69" rx="5.6" ry="3.2" fill="#F58F9B" opacity=".45"/><ellipse cx="86" cy="69" rx="5.6" ry="3.2" fill="#F58F9B" opacity=".45"/>';
     if (k === 'bear' || k === 'gold_bear') {
@@ -563,6 +577,10 @@
       body += '<ellipse cx="60" cy="113" rx="16" ry="14.5" fill="#FFFFFF"/>' +
         '<ellipse cx="31" cy="106" rx="8" ry="13" fill="#2F2F37" stroke="' + s.line + '" stroke-width="2.2" transform="rotate(18 31 106)"/>' +
         '<ellipse cx="89" cy="106" rx="8" ry="13" fill="#2F2F37" stroke="' + s.line + '" stroke-width="2.2" transform="rotate(-18 89 106)"/>';
+    } else if (s.kind === 'chick') {
+      body += '<ellipse cx="60" cy="113" rx="16" ry="14" fill="' + s.light + '" opacity=".9"/>' +
+        '<ellipse cx="32" cy="108" rx="7.6" ry="13" fill="' + s.head + '" stroke="' + s.line + '" stroke-width="2.2" transform="rotate(16 32 108)"/>' +
+        '<ellipse cx="88" cy="108" rx="7.6" ry="13" fill="' + s.head + '" stroke="' + s.line + '" stroke-width="2.2" transform="rotate(-16 88 108)"/>';
     } else if (s.kind === 'sheep') {
       body += '';
     } else if (s.kind === 'owl') {

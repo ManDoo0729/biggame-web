@@ -32,7 +32,7 @@ import sqlite3
 import time
 
 
-APP_VERSION = "2.8.2"
+APP_VERSION = "2.9.0"
 
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
@@ -425,6 +425,13 @@ def _profile_payload(conn, uid):
         acc = economy.account_dict(None)
     coins = acc["coins"]
     avatar = economy.avatar_of(acc)
+    # v2.9.0 — 첫 접속 입구: 닉네임을 한 번도 정하지 않았고 아직 아무것도 안 한 새 계정이면 입구를 띄운다
+    nickname_set = bool(row is not None and row["nickname"])
+    try:
+        fresh = economy._is_fresh_account(economy._row(conn, uid))
+    except Exception:
+        fresh = False
+    welcome_needed = (not nickname_set) and bool(fresh)
     if row is None:
         return {
             "id": uid,
@@ -438,6 +445,8 @@ def _profile_payload(conn, uid):
             "guest": uid.startswith("guest:"),
             "coins": coins,
             "avatar": avatar,
+            "nicknameSet": nickname_set,
+            "welcomeNeeded": welcome_needed,
         }
     return {
         "id": uid,
@@ -451,6 +460,8 @@ def _profile_payload(conn, uid):
         "guest": uid.startswith("guest:"),
         "coins": coins,
         "avatar": avatar,
+        "nicknameSet": nickname_set,
+        "welcomeNeeded": welcome_needed,
     }
 
 

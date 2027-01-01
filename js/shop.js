@@ -132,6 +132,7 @@
       return res;
     });
   }
+  NB.applyEcon = applyEcon;
   NB.loadEconomy = loadState;
 
   /* 부팅: localStorage 서명 스냅샷 → 서버 자동 동기화(서버가 비었으면 100% 복원) → 없으면 상점 상태만 불러오기 */
